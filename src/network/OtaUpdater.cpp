@@ -27,6 +27,11 @@ namespace {
 // the X4 and X3, which are ESP32-C3; this fork's devices (X4 Pro, Sticky) are
 // S3. Upstream added a guard against exactly that (crosspoint-reader#2880),
 // which says how it ends without one.
+//
+// CROSSBOY: the same reasoning one level down. The URLs now name
+// hakarune/CrossBoy, because a CrossPlay build flashed over CrossBoy loses the
+// Game Boy app and the gamepad stack -- same chip this time, so no guard
+// catches it. See ReleaseSources.h.
 }  // namespace
 
 OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
@@ -38,10 +43,12 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   // OOM there aborts. fetchUrl handles the verified-https GET, redirects, and
   // User-Agent (see HttpDownloader).
   //
-  // Sources in order: the site, which counts the device and answers with
-  // GitHub's JSON verbatim, then GitHub itself when the site does not answer
-  // or answers nothing with a tag in it (ReleaseSources.h says why). One
-  // parser per attempt: a half-fed parser is not reset by feeding it more.
+  // Sources in order: CrossBoy's own releases on GitHub, and only those.
+  // CrossPlay asks its site first so the check can be counted; CrossBoy has no
+  // site, so that source is gone rather than repointed (ReleaseSources.h says
+  // why). The loop below still walks the list, because the list is what says
+  // how many there are. One parser per attempt: a half-fed parser is not reset
+  // by feeding it more.
   //
   // FORK CHANGE: upstream suffixes the asset per board (firmware-x4pro.bin)
   // because one release feeds many devices. This fork's x4pro asks for the

@@ -384,17 +384,27 @@ void testIsOwnHost() {
   check(!devreport::isOwnHost(nullptr), "null is not ours");
 }
 
-// The update check asks the site first and GitHub second (ReleaseSources.h):
-// the first source is one the device reports to, so a check counts it on the
-// board; the second is not, and is the fallback that keeps OTA alive.
+// CROSSBOY: the update check asks GitHub for CrossBoy's releases, and nothing
+// else (ReleaseSources.h). CrossPlay asked its own site first so the check
+// could be counted; CrossBoy has no site, and repointing that source at
+// CrossPlay's would both answer with the wrong firmware and send this fork's
+// device reports to somebody else's host.
+//
+// Two facts are pinned rather than one URL, so this still means something when
+// a source is added: every source names CrossBoy, and no source is a host the
+// device reports to.
 void testReleaseSources() {
-  check(release_sources::kCount == 2, "two sources: the site, then github");
-  check(devreport::reportsTo(true, release_sources::kUrls[0]), "the first source is ours: the check is counted");
-  check(!devreport::reportsTo(true, release_sources::kUrls[1]),
-        "the second source is not: the fallback reports nothing");
-  check(std::string(release_sources::kUrls[0]) == "https://crossplay.ma-r-s.com/api/latest", "the site's /api/latest");
-  check(std::string(release_sources::kUrls[1]) == "https://api.github.com/repos/ma-r-s/crossplay/releases/latest",
-        "github's releases/latest, exactly what the check asked before");
+  check(release_sources::kCount == 1, "one source: github, CrossBoy's releases");
+  check(std::string(release_sources::kUrls[0]) == "https://api.github.com/repos/hakarune/CrossBoy/releases/latest",
+        "github's releases/latest for the fork, not CrossPlay's");
+  for (int i = 0; i < release_sources::kCount; ++i) {
+    const std::string url = release_sources::kUrls[i];
+    check(url.find("hakarune/CrossBoy") != std::string::npos,
+          "every source names CrossBoy: a CrossPlay build flashed here loses the Game Boy app");
+    check(url.find("ma-r-s") == std::string::npos, "no source is CrossPlay's");
+    check(!devreport::reportsTo(true, release_sources::kUrls[i]),
+          "no source is a host the device reports to: a fork does not report to the parent's zone");
+  }
 }
 
 void testReportsTo() {

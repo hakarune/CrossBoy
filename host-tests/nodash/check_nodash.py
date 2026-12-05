@@ -39,6 +39,15 @@ ALLOWED = {
     # was restored without its test, and once by a mechanical rewrite that
     # touched both.
     "server/read-bridge/tests/test_api.py",
+    # CrossBoy's brief, carried verbatim as the record of what was asked for.
+    # Its one em-dash is in the H1, and that heading is a CHECKED CONSTANT: the
+    # run that applies this plan verifies the first line reads
+    # "# PLAN.md — CrossBoy for the Xteink X4 Pro" before doing anything, and
+    # stops if it does not. Rewriting the punctuation would break the gate that
+    # proves the plan in the tree is the plan that was handed over. Only the
+    # heading is allowed to carry it; prose this fork writes about the plan goes
+    # in PROGRESS.md, which is held to the rule like everything else.
+    "PLAN.md",
 }
 
 

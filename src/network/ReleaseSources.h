@@ -2,25 +2,33 @@
 
 // Where the update check asks for the latest release, in the order it asks.
 //
-// The device used to ask GitHub's releases/latest directly, so the one
-// request nearly every device makes was the one nobody could count: a device
-// was seen on the board only when it used Get Books or a bridge. The site's
-// /api/latest answers with GitHub's JSON verbatim, and because its host is
-// ours the request carries the three device headers (DeviceReport.h) and the
-// site posts the events the bridges post (docs/workflow/events.md). GitHub
-// itself comes second: when the site does not answer, or answers nothing
-// with a tag_name in it, the check goes on exactly as it did before, so no
-// device loses OTA to the site, its certificate or its rate limit. Old
-// firmware keeps asking GitHub until it updates once.
+// FORK CHANGE (CrossBoy): this list is CrossBoy's releases, and it is one
+// entry. Left pointing at CrossPlay, "check for update" would fetch a stock
+// CrossPlay build and flash it over the top, losing the Game Boy app, the
+// gamepad stack and every CrossBoy setting -- the same failure CrossPlay
+// itself avoided by repointing away from upstream CrossPoint, one level up the
+// fork chain, where it would also have been a cross-chip flash.
 //
-// A pure header, so host-tests/devreport can pin the two facts that matter:
-// the first source is one the device reports to, the second is not.
+// CrossPlay asks its own site first (`crossplay.ma-r-s.com/api/latest`, which
+// answers with GitHub's JSON verbatim) so that the one request nearly every
+// device makes can be counted on its board, and falls back to GitHub when the
+// site does not answer. CrossBoy drops that first source rather than
+// repointing it, for two independent reasons: the site answers with
+// CrossPlay's releases, which is the wrong firmware, and it is somebody
+// else's host, which a fork must not send its device reports to.
+//
+// That leaves GitHub alone, which is what the check asked before the site was
+// added, and the device reports nothing for it -- `devreport::reportsTo` is
+// false for every host outside `kOwnZone`. Nothing counts a CrossBoy update
+// check, which is the intended trade: there is no board to count it on.
+//
+// A pure header, so host-tests/devreport can pin the facts that matter: every
+// source here is CrossBoy's, and none of them is a host the device reports to.
 
 namespace release_sources {
 
 constexpr const char* const kUrls[] = {
-    "https://crossplay.ma-r-s.com/api/latest",
-    "https://api.github.com/repos/ma-r-s/crossplay/releases/latest",
+    "https://api.github.com/repos/hakarune/CrossBoy/releases/latest",
 };
 constexpr int kCount = static_cast<int>(sizeof(kUrls) / sizeof(kUrls[0]));
 
