@@ -106,15 +106,61 @@ pass now.
 
 ## Per-item status
 
-| Item | Status |
-|---|---|
-| 1. Setup and baseline | in progress |
-| 2. Tic-tac-toe | in progress (core, brain, flow and host test written) |
-| 3. Hangman | not started |
-| 4. Game Boy app | not started |
-| 5. BLE gamepad support | not started |
-| 6. Turbo mode | not started |
-| 7. Release prep | not started |
+| Item | Status | Commit |
+|---|---|---|
+| 1. Setup and baseline | **done, pushed** | `c0d70513` |
+| 2. Tic-tac-toe | **done, pushed** | `3836d685` |
+| 3. Hangman | **done, pushed** | `3836d685` |
+| 4. Game Boy app | **cores done, pushed; app not written** | `43fa9542` |
+| 5. BLE gamepad support | not started (depends on 4) | |
+| 6. Turbo mode | not started (depends on 4) | |
+| 7. Release prep | not started | |
+
+## Pushed
+
+Both pushes done, submodule first so the pinned SDK commit exists on GitHub
+before CrossBoy references it:
+
+- `freeink-sdk` `gb/main` -> `hakarune/freeink-sdk`, at `58ee439` (the commit the
+  superproject already pinned). Verified reachable on the fork, so a
+  `git clone --recursive` resolves.
+- `crossboy/main` -> `hakarune/CrossBoy`, at `35b000a5`.
+
+Items 1 to 3 were reviewed inline before the push rather than by subagents: an
+earlier attempt ran three auditor subagents in parallel, they were killed by a
+session restart before reporting, and the spend bought nothing.
+
+### What the inline review confirmed
+
+- Item 1: one OTA source and it is CrossBoy's; the five remaining
+  `ma-r-s/crossplay` hits in `src/` are three content-pack downloads, one
+  comment and one footer link, none of which drives a firmware update; the
+  submodule pin is unchanged by this run; `[crossboy] version` parses as
+  1.16.1 under `sscanf("%d.%d.%d")` and `[crossplay]` is still present for
+  `host-tests/release`.
+- Items 2 and 3 cost **zero** new upstream code seams. The only file they touch
+  outside `src/apps_local/`, `host-tests/`, `tools_local/` and `docs/` is
+  `README.md`, which LOCAL_SCOPE.md already lists as fork identity and which
+  `host-tests/docsclaims` and `host-tests/site` both require a row in.
+- Suites at the push: tictactoe 297914, hangman 34942, ui 103762, devreport 418,
+  release 119, brand 47, homeshelf 175, shelfhidden 79, docsclaims 135,
+  nodash, vendored, fittedtitle, typefold, fmtwidth, forkoverrides, ci,
+  papermono, picco -- all 0 failed. Plus the gameboy suite (below).
+
+### Two findings from the review
+
+1. **`host-tests/site` is RED and it is this run's doing.** Every shelf game
+   needs an `<article>` on `site/index.html` whose `<h3>` is the title and whose
+   body carries an `assets/shots/` image. TIC TAC TOE and HANGMAN have none.
+   This is a SCREENSHOT deliverable and so deferred: the card convention in that
+   file is a detailed alt text describing the actual rendering, and writing one
+   for an image that does not exist would be inventing it. See "Deferred to
+   build machine".
+2. **A CrossBoy release must bump the PATCH, not the suffix.**
+   `1.16.1-crossboy.0` parses as 1.16.1, so a release tagged
+   `v1.16.1-crossboy.1` also parses as 1.16.1 and `isUpdateNewer()` would refuse
+   it as not newer. The `.0` is decorative. Item 7 has to bump
+   `[crossboy] version`'s third number per release.
 
 ## Item 1: setup and baseline
 
@@ -188,6 +234,7 @@ repeatedly. This run's own setup commits broke it again:
 | Acceptance check | Command |
 |---|---|
 | Clean `x4pro` build | `pio run -e x4pro` |
+| **Site cards for TIC TAC TOE and HANGMAN** (makes `host-tests/site` green) | `scripts_local/sim-shot.sh` each game, save to `site/assets/shots/{tictactoe,hangman}.png`, then add an `<article class="card">` to `site/index.html` with the shot, a `<span class="tag">Game</span>`, an `<h3>` that is exactly the shelf title, and an alt text describing the shot |
 | The release env also builds | `pio run -e gh_release_x4pro` |
 | Simulator boots to Home | `scripts_local/sim.sh` |
 | The full gate, including device builds | `scripts_local/check.sh` |
