@@ -1,4 +1,4 @@
-# PLAN.md — CrossPlay-GB for the Xteink X4 Pro
+# PLAN.md — CrossBoy for the Xteink X4 Pro
 
 A personal fork of **CrossPlay** (itself a fork of CrossPoint Reader) that adds:
 
@@ -53,20 +53,81 @@ firmware 5.x+.
 
 ---
 
+## Unattended mode (overnight runs)
+
+When Trevor starts a run with "unattended mode", the rules below override the
+rest of this plan wherever they disagree.
+
+**Don't wait at hardware checkpoints.** At each `HARDWARE CHECKPOINT`:
+- Build the firmware for that point and copy it to
+  `dist/checkpoint-<N>-<short sha>.bin`.
+- Append the checkpoint's test steps to `CHECKPOINTS.md`, with the .bin path and
+  what to look for.
+- Then keep going with the next item.
+
+**Order and dependencies.** Work through items 1 → 2 → 3 → 4 → 5 → 6. Items 2
+and 3 don't depend on anything but item 1. Items 5 and 6 depend on item 4.
+- Item 5: do everything that runs off-device. For the parser tests, use a
+  synthetic gamepad descriptor plus a Stadia-shaped one built from public
+  descriptions. Mark the real-device capture (3a) as pending in `CHECKPOINTS.md`.
+- Item 6: build it fully, with turbo default OFF. It is only ever tested by
+  Trevor.
+
+**If an item fails 3 audit cycles:**
+- Leave its work on a branch `wip/<item>`.
+- Return to `crossboy/main` and log the failure in `PROGRESS.md`.
+- Continue with the next item that doesn't depend on it.
+- If everything left depends on it, stop.
+
+**Progress log.** After every item, and before any long step, update
+`PROGRESS.md` with:
+- What finished
+- Commit hashes
+- Audit results
+- What's next
+- Anything skipped, and why
+
+If the session restarts, reads `PROGRESS.md` first and resume from there.
+
+**Environment problems are not blockers.**
+- If PlatformIO is missing, install it in a venv without root:
+  `python3 -m venv ~/.venvs/pio && ~/.venvs/pio/bin/pip install platformio`,
+  then use `~/.venvs/pio/bin/pio`.
+- If something needs root (for example SDL2 dev libraries for the simulator),
+  don't try `su` or `sudo`. Log it in `PROGRESS.md` under "Needs Trevor (root)"
+  and continue without it. Treat simulator screenshots as optional in that case:
+  host tests and the device build must still pass.
+
+**Never, in unattended mode:**
+- Flash a device.
+- `git push`, or anything with `gh` that changes GitHub.
+- `git reset --hard`, `git clean -fdx`, a force anything, or history rewrites on
+  `crossboy/main`.
+- Delete files outside the repo, its `.pio/`, or the PlatformIO venv.
+- Change anything outside the CrossBoy folder, except the PlatformIO install
+  under `~/.platformio` and `~/.venvs/pio`.
+
+**Done.** When all items are done or blocked, write a final summary at the top
+of `PROGRESS.md`: per-item status, firmware files to flash and in what order,
+everything in "Needs Trevor", and the next decisions. Then stop.
+
+---
+
 ## 1. Setup and baseline
 
 **Tasks**
-1. Trevor forks `ma-r-s/crossplay` to his GitHub, using whatever name he picks
-   (called `crossplay-gb` here), and clones it.
-2. Trevor forks `ma-r-s/freeink-sdk` too. Repoint `.gitmodules` `freeink-sdk` at
-   his fork, keeping branch `fix/sd-free-space` as the base, and create branch
-   `gb/main`. Work items 4 and 5 patch the SDK there.
+1. Fork `ma-r-s/crossplay` to Trevor's GitHub as **CrossBoy** and clone it
+   (done by the setup prompt; skip if `origin` already points at CrossBoy).
+2. Fork `ma-r-s/freeink-sdk` to Trevor's GitHub (also done by the setup prompt).
+   Repoint `.gitmodules` `freeink-sdk` at his fork, keeping branch
+   `fix/sd-free-space` as the base, and create branch `gb/main`. Work items 4
+   and 5 patch the SDK there.
 3. Repoint OTA at the new fork. `src/network/OtaUpdater.cpp` points its release
    URL at `ma-r-s/crossplay`. Left alone, the device would "update" back to stock
    CrossPlay and lose everything here. This is an existing seam, so update its
    row in `LOCAL_SCOPE.md`.
-4. Set the version suffix in `platformio.ini` so builds read `-gb` (for example
-   `<crossplay version>-gb.0`).
+4. Set the version suffix in `platformio.ini` so builds read `-crossboy` (for example
+   `<crossplay version>-crossboy.0`).
 5. Build `pio run -e x4pro`. Run the simulator (`scripts_local/sim.sh`) and the
    existing host tests (`scripts_local/check.sh`).
 
