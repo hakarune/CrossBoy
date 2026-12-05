@@ -1,0 +1,71 @@
+#!/bin/bash
+# The Game Boy emulator cores, off the device.
+#
+# Ported from Ink-boy's integration/host_smoke/. Nothing here emulates the X4
+# Pro's HAL: what it proves is that the two VENDORED CORES still compute what
+# they computed, which is the half of the Game Boy app that no screen test and
+# no device build can speak for.
+#
+# Four parts:
+#   1. the Walnut-CGB bridge runs a synthetic CGB ROM end to end
+#   2. the luminance tables equal the per-pixel RGB565 conversion for all
+#      65,536 colours, and a run that skips composing most frames ends every
+#      frame with byte-identical emulator state to one that composes them all
+#   3. CgbDither.h produces exactly the framebuffer of the per-pixel
+#      Floyd-Steinberg it replaced, in both orientations and at every scale
+#   4. both cores link into one object with no duplicate public symbols --
+#      PeanutGB and WalnutCGB are the same header lineage, so this is the
+#      check that they can coexist in the firmware at all
+#
+# Ink-boy's build_and_run.sh also compiled a Peanut-GB core smoke test from
+# integration/host_smoke/host_smoke.c. THAT FILE IS NOT IN INK-BOY: the script
+# names it and the repository does not contain it, so it was never ported and
+# part 4 below is what covers the Peanut-GB object instead. Said out loud here
+# rather than silently dropped.
+#
+#   host-tests/gameboy/run.sh
+set -euo pipefail
+cd "$(dirname "$0")"
+HERE="$(pwd)"
+ROOT="$(cd ../.. && pwd)"
+# Keyed to this checkout, not just the suite name: two worktrees sharing one
+# build dir means one tree can run, and pass, a binary the other built.
+BUILD_DIR="${TMPDIR:-/tmp}/$(basename "${CC:-cc}")-gameboy-tests-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1)"
+mkdir -p "$BUILD_DIR"
+
+CORE="$ROOT/src/apps_local/gameboy/core"
+PEANUT="$ROOT/lib/PeanutGB/src"
+WALNUT="$ROOT/lib/WalnutCGB/src"
+
+# -Wno-unused-parameter: the core's callbacks take the full signature whether
+# or not a given build reads every argument, and they are vendored unmodified.
+"${CC:-cc}" -std=gnu17 -Wall -Wextra -Wno-unused-parameter -O2 \
+  -I"$HERE/stubs" -I"$CORE" -I"$WALNUT" \
+  "$CORE/walnut_cgb_impl.c" esp_stubs.c walnut_cgb_smoke.c \
+  -o "$BUILD_DIR/walnut_cgb_smoke"
+"$BUILD_DIR/walnut_cgb_smoke"
+
+# The equiv test INCLUDES walnut_cgb_impl.c (it reads the bridge's statics), so
+# the bridge is not compiled separately here: doing both is a duplicate-symbol
+# link error, not a stricter test.
+"${CC:-cc}" -std=gnu17 -Wall -Wextra -Wno-unused-parameter -O2 \
+  -I"$HERE/stubs" -I"$CORE" -I"$WALNUT" \
+  esp_stubs.c walnut_cgb_equiv_test.c \
+  -o "$BUILD_DIR/walnut_cgb_equiv"
+"$BUILD_DIR/walnut_cgb_equiv"
+
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -O2 \
+  -I"$ROOT/src/apps_local/gameboy" -I"$CORE" \
+  cgb_dither_test.cpp -o "$BUILD_DIR/cgb_dither"
+"$BUILD_DIR/cgb_dither"
+
+# Both cores in one relocatable link. PEANUT_GB_HEADER_ONLY is NOT set here on
+# purpose: this is the compile that emits the core's definitions, and the point
+# is that the two of them do not collide.
+"${CC:-cc}" -std=gnu17 -Wall -Wextra -Wno-unused-parameter -O2 \
+  -I"$PEANUT" -c "$CORE/peanut_gb_impl.c" -o "$BUILD_DIR/peanut_core.o"
+"${CC:-cc}" -std=gnu17 -Wall -Wextra -Wno-unused-parameter -O2 \
+  -I"$HERE/stubs" -I"$CORE" -I"$WALNUT" \
+  -c "$CORE/walnut_cgb_impl.c" -o "$BUILD_DIR/walnut_core.o"
+"${CC:-cc}" -r "$BUILD_DIR/peanut_core.o" "$BUILD_DIR/walnut_core.o" -o "$BUILD_DIR/both_cores.o"
+echo "gameboy: dual-core relocatable link passed (no duplicate symbols)"

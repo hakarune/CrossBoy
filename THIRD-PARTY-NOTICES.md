@@ -62,6 +62,24 @@ paging adapts its design: the page arithmetic in
 `src/apps_local/study/StudyText.h` (`TextPages`) and the page-turn rule in
 `src/apps_local/study/StudyPaging.h`.
 
+**Peanut-GB**, MIT, Copyright (c) 2018-2023 Mahyar Koshkouei, from
+[deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB). The Game Boy
+app's emulator core, vendored unmodified at `lib/PeanutGB/src/peanut_gb.h`. It
+is a single header and carries its own full MIT text at the top, which is how
+the notice reaches a flashed device.
+
+**Walnut-CGB**, MIT, Copyright (c) 2025-2026 Mr. Paul, from
+[Mr-PauI](https://github.com/Mr-PauI). The Game Boy Color half, vendored
+unmodified at `lib/WalnutCGB/src/walnut_cgb.h`. It is itself derived from
+Peanut-GB and reproduces both grants in its own header.
+
+**Ink-boy**, MIT, by thebitsworld, from
+[hellominecraft913-dev/Ink-boy](https://github.com/hellominecraft913-dev/Ink-boy).
+CrossBoy's Game Boy app is a port of Ink-boy's: the activity, the game library,
+the CGB dithering and the host smoke tests are adapted from it, and the two
+emulator cores above came into this tree through it. Reference only, never a
+merge source; the credit also appears in the app's About text and the README.
+
 **Libraries linked into the build**, each under its own licence as published:
 
 | Library               | Author          |
