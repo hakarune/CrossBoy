@@ -22,6 +22,7 @@
 #include "forehead/ForeheadActivity.h"
 #include "go/GoActivity.h"
 #include "hackernews/HackerNewsActivity.h"
+#include "hangman/HangmanActivity.h"
 #include "hearts/HeartsActivity.h"
 #include "hex/HexActivity.h"
 #include "insider/InsiderActivity.h"
@@ -39,6 +40,7 @@
 #include "solitaire/SolitaireActivity.h"
 #include "study/StudyActivity.h"
 #include "sudoku/SudokuActivity.h"
+#include "tictactoe/TicTacToeActivity.h"
 #include "toybattle/ToyBattleActivity.h"
 #include "trivia/TriviaActivity.h"
 #include "ui/ToyboxIcons.h"
@@ -82,6 +84,10 @@ constexpr shelf::Item kGames[] = {
     {"HEX", &icon_hex_32, &HexActivity::create},
     {"UNDERHAND", &icon_underhand_32, &UnderhandActivity::create},
     {"WORDLE", &icon_wordle_32, &WordleActivity::create},
+    // Appended, like RSS and WEATHER in kApps: a row inserted above others
+    // moves every one of them under a thumb that knows where they were.
+    {"TIC TAC TOE", &icon_tictactoe_32, &TicTacToeActivity::create},
+    {"HANGMAN", &icon_hangman_32, &HangmanActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

@@ -27,6 +27,7 @@
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
 #include "../../src/apps_local/go/GoScreens.h"
 #include "../../src/apps_local/hackernews/HackerNewsScreens.h"
+#include "../../src/apps_local/hangman/HangmanScreens.h"
 #include "../../src/apps_local/hearts/HeartsBrain.h"
 #include "../../src/apps_local/hearts/HeartsScreens.h"
 #include "../../src/apps_local/hex/HexScreens.h"
@@ -49,6 +50,7 @@
 #include "../../src/apps_local/solitaire/SolitaireScreens.h"
 #include "../../src/apps_local/study/StudyScreens.h"
 #include "../../src/apps_local/sudoku/SudokuScreens.h"
+#include "../../src/apps_local/tictactoe/TicTacToeScreens.h"
 #include "../../src/apps_local/toybattle/ToyBattleMenus.h"
 #include "../../src/apps_local/toybattle/ToyBattleScreens.h"
 #include "../../src/apps_local/trivia/TriviaScreens.h"
@@ -6521,6 +6523,640 @@ void testMurdleMenuHeadlineIsTheDoorAcrossItsWidth() {
   }
   CHECK(out.target.drew("NEW CASE"));
   CHECK(!out.interactions.overflowed());
+}
+
+// --- hangman ---------------------------------------------------------------
+
+template <typename Model, void (*Build)(toybox::Screen&, const Model&)>
+void buildHm(Rendered& out, const Model& model) {
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, device(), noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  Build(screen, model);
+}
+
+// The load-bearing one. Twenty-six keys do not fit the interaction buffer, so
+// the keyboard is hit-tested arithmetically -- which means keyAt and keyRect
+// are two functions that can disagree, and a disagreement here spends a life on
+// a letter the player did not press. Every pixel of every key, both ways.
+void testEveryPixelOfAKeyResolvesToThatKey() {
+  for (int index = 0; index < hmui::kKeys; ++index) {
+    const fui::Rect box = hmui::keyRect(device(), index);
+    CHECK(box.width > 0 && box.height > 0);
+    // Corners and centre, which is where an off-by-one lives.
+    const int probes[5][2] = {
+        {box.x, box.y},
+        {box.x + box.width - 1, box.y},
+        {box.x, box.y + box.height - 1},
+        {box.x + box.width - 1, box.y + box.height - 1},
+        {box.x + box.width / 2, box.y + box.height / 2},
+    };
+    for (const auto& probe : probes) CHECK(hmui::keyAt(device(), probe[0], probe[1]) == index);
+    // And just outside each edge is NOT this key.
+    CHECK(hmui::keyAt(device(), box.x - 1, box.y + box.height / 2) != index);
+    CHECK(hmui::keyAt(device(), box.x + box.width, box.y + box.height / 2) != index);
+    CHECK(hmui::keyAt(device(), box.x + box.width / 2, box.y - 1) != index);
+    CHECK(hmui::keyAt(device(), box.x + box.width / 2, box.y + box.height) != index);
+  }
+}
+
+// No two keys may overlap, or one letter is unreachable and another answers for
+// it. Checked as rectangles rather than by sampling, so it holds everywhere and
+// not only where the probes above happened to land.
+void testNoTwoKeysOverlapAndAllTwentySixExist() {
+  for (int a = 0; a < hmui::kKeys; ++a) {
+    const fui::Rect ra = hmui::keyRect(device(), a);
+    for (int b = a + 1; b < hmui::kKeys; ++b) {
+      const fui::Rect rb = hmui::keyRect(device(), b);
+      const bool apart =
+          ra.x + ra.width <= rb.x || rb.x + rb.width <= ra.x || ra.y + ra.height <= rb.y || rb.y + rb.height <= ra.y;
+      CHECK(apart);
+    }
+  }
+  // Out of range answers with an empty rect rather than reading off the end.
+  CHECK(hmui::keyRect(device(), -1).width == 0);
+  CHECK(hmui::keyRect(device(), hmui::kKeys).width == 0);
+  CHECK(hmui::kKeys == 26);
+}
+
+void testTheKeyboardStaysOnThePanelAndOffTheChrome() {
+  const fui::Rect kb = hmui::keyboardRect(device());
+  CHECK(kb.x >= 0);
+  CHECK(kb.x + kb.width <= 480);
+  CHECK(kb.y > toybox::kChromeHeight);
+  CHECK(kb.y + kb.height <= 800);
+  // Every key is inside the keyboard's own box.
+  for (int index = 0; index < hmui::kKeys; ++index) {
+    const fui::Rect box = hmui::keyRect(device(), index);
+    CHECK(box.x >= kb.x);
+    CHECK(box.x + box.width <= kb.x + kb.width);
+    CHECK(box.y >= kb.y);
+    CHECK(box.y + box.height <= kb.y + kb.height);
+  }
+  // Nothing above the keyboard routes to a key, so a tap on the word or the
+  // gallows cannot spend a life.
+  CHECK(hmui::keyAt(device(), 240, kb.y - 2) == -1);
+  CHECK(hmui::keyAt(device(), 240, toybox::kChromeHeight + 10) == -1);
+  CHECK(hmui::keyAt(device(), 2, kb.y + 10) == -1);
+}
+
+// A key already asked for keeps its PLACE and its letter and loses only its
+// solidity. A key that vanished would move every key after it under a thumb
+// that knew where they were, which is the failure Connect Four's lip recorded.
+void testAnAskedKeyKeepsItsPlaceAndItsLetter() {
+  hmui::BoardModel model;
+  CHECK(hangman::start(model.game, "PENCIL"));
+  CHECK(hangman::guess(model.game, 'Z') == hangman::Guess::Miss);
+
+  Rendered out;
+  buildHm<hmui::BoardModel, hmui::buildBoard>(out, model);
+  // 'Z' is still drawn and still in its own place.
+  CHECK(out.target.drew("Z"));
+  const fui::Rect z = hmui::keyRect(device(), 'Z' - 'A');
+  Rendered fresh;
+  hmui::BoardModel clean;
+  CHECK(hangman::start(clean.game, "PENCIL"));
+  buildHm<hmui::BoardModel, hmui::buildBoard>(fresh, clean);
+  CHECK(hmui::keyRect(device(), 'Z' - 'A').x == z.x);
+  CHECK(hmui::keyRect(device(), 'Z' - 'A').y == z.y);
+  // The spent key is dithered, which is this fork's disabled treatment, so the
+  // spent board draws a fill the clean one does not.
+  CHECK(out.target.fills.size() > fresh.target.fills.size());
+  // Every letter is on the board in both states.
+  for (int i = 0; i < hmui::kKeys; ++i) {
+    const char text[2] = {static_cast<char>('A' + i), '\0'};
+    CHECK(out.target.drew(text));
+  }
+}
+
+void testTheBoardShowsTheLivesTheWordAndTheMisses() {
+  hmui::BoardModel model;
+  CHECK(hangman::start(model.game, "PENCIL"));
+  model.category = "EVERYDAY";
+
+  Rendered fresh;
+  buildHm<hmui::BoardModel, hmui::buildBoard>(fresh, model);
+  // The lives ride in the band's right label, so they cost no body space.
+  CHECK(fresh.target.drew("6 LEFT"));
+  CHECK(fresh.target.drew("EVERYDAY"));
+
+  CHECK(hangman::guess(model.game, 'Z') == hangman::Guess::Miss);
+  CHECK(hangman::guess(model.game, 'Q') == hangman::Guess::Miss);
+  CHECK(hangman::guess(model.game, 'P') == hangman::Guess::Hit);
+  Rendered played;
+  buildHm<hmui::BoardModel, hmui::buildBoard>(played, model);
+  CHECK(played.target.drew("4 LEFT"));
+  // The spent letters, alphabetical, and hits are not among them.
+  CHECK(played.target.drew("QZ"));
+  // The revealed letter is on its slot; the hidden ones are not spelled out.
+  CHECK(played.target.drew("P"));
+  CHECK(!played.target.drew("PENCIL"));
+  CHECK(!played.interactions.overflowed());
+}
+
+// Six wrong guesses is a complete gallows, and the stage count comes from the
+// rules' own constant. More ink at every stage, so no stage is a no-op: a
+// drawing that stopped growing at four would still look like it was working.
+void testTheGallowsGrowsWithEveryWrongGuess() {
+  size_t ink[hangman::kMaxWrong + 1] = {};
+  for (int wrong = 0; wrong <= hangman::kMaxWrong; ++wrong) {
+    hmui::BoardModel model;
+    CHECK(hangman::start(model.game, "PENCIL"));
+    const char* misses = "ZQWRTY";
+    for (int i = 0; i < wrong; ++i) CHECK(hangman::guess(model.game, misses[i]) == hangman::Guess::Miss);
+    CHECK(static_cast<int>(model.game.wrong) == wrong);
+    Rendered out;
+    buildHm<hmui::BoardModel, hmui::buildBoard>(out, model);
+    ink[wrong] = out.target.fills.size();
+  }
+  for (int wrong = 1; wrong <= hangman::kMaxWrong; ++wrong) CHECK(ink[wrong] > ink[wrong - 1]);
+  // And the frame is there before any mistake, so the area has a shape to read
+  // at zero wrong rather than being blank until you get something wrong.
+  CHECK(ink[0] > 0);
+}
+
+void testTheResultShowsTheWordWhicheverWayItWent() {
+  hmui::ResultModel lost;
+  CHECK(hangman::start(lost.game, "PENCIL"));
+  const char* misses = "ZQWRTY";
+  for (int i = 0; i < hangman::kMaxWrong; ++i) hangman::guess(lost.game, misses[i]);
+  lost.outcome = lost.game.outcome;
+  CHECK(lost.outcome == hangman::Outcome::Lost);
+  Rendered a;
+  buildHm<hmui::ResultModel, hmui::buildResult>(a, lost);
+  CHECK(a.target.drew("OUT OF LIVES"));
+  // The word, which is the one thing the player wants on a loss and what
+  // PLAN.md asks for by name.
+  CHECK(a.target.drew("PENCIL"));
+
+  hmui::ResultModel won;
+  CHECK(hangman::start(won.game, "CAT"));
+  hangman::guess(won.game, 'C');
+  hangman::guess(won.game, 'A');
+  hangman::guess(won.game, 'T');
+  won.outcome = won.game.outcome;
+  CHECK(won.outcome == hangman::Outcome::Won);
+  Rendered b;
+  buildHm<hmui::ResultModel, hmui::buildResult>(b, won);
+  CHECK(b.target.drew("YOU GOT IT"));
+  CHECK(b.target.drew("CAT"));
+  CHECK(!b.target.drew("OUT OF LIVES"));
+}
+
+void testBothHangmanResultDoorsRouteAcrossTheirWholeWidth() {
+  hmui::ResultModel model;
+  CHECK(hangman::start(model.game, "CAT"));
+  Rendered out;
+  buildHm<hmui::ResultModel, hmui::buildResult>(out, model);
+  CHECK(out.has(hmui::ActionAgain));
+  CHECK(out.has(hmui::ActionDone));
+  for (const char* label : {"PLAY AGAIN", "DONE"}) {
+    const FakeTarget::TextRun* run = out.target.find(label);
+    CHECK(run != nullptr);
+    if (run == nullptr) continue;
+    const int y = run->rect.y + run->rect.height / 2;
+    const fui::ActionId want = std::string(label) == "PLAY AGAIN" ? hmui::ActionAgain : hmui::ActionDone;
+    CHECK(out.tap(run->rect.x + 2, y).action == want);
+    CHECK(out.tap(run->rect.x + run->rect.width - 2, y).action == want);
+  }
+  CHECK(!out.interactions.overflowed());
+}
+
+// The picker is the front door, so its rows have to route: a category that
+// draws and cannot be tapped is an app with nothing to play.
+void testThePickerRoutesEveryCategoryAndTheHowTo() {
+  hmui::CategoryRow rows[3];
+  rows[0].name = "ANIMALS";
+  rows[0].words = 40;
+  rows[1].name = "CITIES";
+  rows[1].words = 12;
+  rows[2].name = "EVERYDAY";
+  rows[2].words = 56;
+  rows[2].builtIn = true;
+
+  hmui::CategoriesModel model;
+  model.rows = rows;
+  model.count = 3;
+  Rendered out;
+  buildHm<hmui::CategoriesModel, hmui::buildCategories>(out, model);
+  CHECK(out.target.drew("ANIMALS"));
+  CHECK(out.target.drew("CITIES"));
+  CHECK(out.target.drew("EVERYDAY"));
+  CHECK(out.target.drew("HOW TO PLAY"));
+  // The word counts, because a four-word category and a ninety-word one play
+  // very differently and nothing else on the screen says so.
+  CHECK(out.target.drew("40"));
+  CHECK(out.target.drew("12"));
+  CHECK(out.has(hmui::ActionCategoryRow));
+  CHECK(!out.interactions.overflowed());
+
+  for (int i = 0; i < 3; ++i) {
+    const FakeTarget::TextRun* run = out.target.find(rows[i].name);
+    CHECK(run != nullptr);
+    if (run == nullptr) continue;
+    const fui::ActionEvent event = out.tap(run->rect.x + 2, run->rect.y + run->rect.height / 2);
+    CHECK(event.action == hmui::ActionCategoryRow);
+    CHECK(event.value == i);
+  }
+  // HOW TO PLAY carries -1, the one value no category index can take.
+  const FakeTarget::TextRun* howTo = out.target.find("HOW TO PLAY");
+  CHECK(howTo != nullptr);
+  if (howTo != nullptr) {
+    const fui::ActionEvent event = out.tap(howTo->rect.x + 2, howTo->rect.y + howTo->rect.height / 2);
+    CHECK(event.action == hmui::ActionCategoryRow);
+    CHECK(event.value == -1);
+  }
+}
+
+// The fallback says so out loud. A player who put a file on the card and sees
+// only the built-in category otherwise has no way to tell it was not read.
+void testThePickerSaysWhenTheCardHadNothing() {
+  hmui::CategoryRow row;
+  row.name = "EVERYDAY";
+  row.words = 56;
+  row.builtIn = true;
+  hmui::CategoriesModel model;
+  model.rows = &row;
+  model.count = 1;
+  model.fallback = true;
+  Rendered out;
+  buildHm<hmui::CategoriesModel, hmui::buildCategories>(out, model);
+  CHECK(out.target.drew("NO WORD LISTS ON THE CARD"));
+  CHECK(out.target.drew("EVERYDAY"));
+
+  // With a card's lists present it says nothing of the sort.
+  model.fallback = false;
+  Rendered found;
+  buildHm<hmui::CategoriesModel, hmui::buildCategories>(found, model);
+  CHECK(!found.target.drew("NO WORD LISTS ON THE CARD"));
+  CHECK(found.target.drew("PICK A CATEGORY"));
+
+  // And once there is a record, that is what the line carries instead.
+  model.record.won = 3;
+  model.record.lost = 1;
+  Rendered played;
+  buildHm<hmui::CategoriesModel, hmui::buildCategories>(played, model);
+  CHECK(played.target.drew("4 PLAYED   3 GOT"));
+}
+
+void testEveryHangmanHowToPageDrawsAndEndsWithGotIt() {
+  for (int page = 0; page < hmui::howToPages(); ++page) {
+    hmui::HowToModel model;
+    model.page = page;
+    Rendered out;
+    buildHm<hmui::HowToModel, hmui::buildHowTo>(out, model);
+    CHECK(out.has(hmui::ActionHowToNext));
+    CHECK(out.target.drew(page + 1 < hmui::howToPages() ? "NEXT" : "GOT IT"));
+    CHECK(!out.interactions.overflowed());
+  }
+  // Out of range is clamped rather than reading off the end of the string
+  // table, because the side keys drive this screen.
+  hmui::HowToModel over;
+  over.page = hmui::howToPages() + 4;
+  Rendered a;
+  buildHm<hmui::HowToModel, hmui::buildHowTo>(a, over);
+  CHECK(a.target.drew("GOT IT"));
+  hmui::HowToModel under;
+  under.page = -2;
+  Rendered b;
+  buildHm<hmui::HowToModel, hmui::buildHowTo>(b, under);
+  CHECK(b.has(hmui::ActionHowToNext));
+}
+
+// An eighteen-letter word has to fit between the margins, because the renderer
+// would simply clip what did not and the player would be guessing a word with
+// letters off the edge of the panel.
+void testTheLongestWordFitsBetweenTheMargins() {
+  hmui::BoardModel model;
+  CHECK(hangman::start(model.game, "ABCDEFGHIJKLMNOPQR"));
+  CHECK(model.game.length == hangman::kMaxWordLength);
+  // Reveal it all, so every slot draws its letter.
+  for (int i = 0; i < hangman::kAlphabet; ++i) hangman::guess(model.game, static_cast<char>('A' + i));
+
+  Rendered out;
+  buildHm<hmui::BoardModel, hmui::buildBoard>(out, model);
+  // Every slot rule and every letter is inside the panel.
+  for (const auto& fill : out.target.fills) {
+    CHECK(fill.x >= 0);
+    CHECK(fill.x + fill.width <= 480);
+  }
+  for (const auto& run : out.target.texts) {
+    CHECK(run.rect.x >= 0);
+    CHECK(run.rect.x + run.rect.width <= 480);
+  }
+}
+
+// --- tic tac toe -----------------------------------------------------------
+
+template <typename Model, void (*Build)(toybox::Screen&, const Model&)>
+void buildTtt(Rendered& out, const Model& model) {
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, device(), noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  Build(screen, model);
+}
+
+// The load-bearing one. Nine cells are REGISTERED from the rects that drew
+// them, so every pixel of a cell must route to that cell and the value the
+// rules get must be the index the eye is looking at. A board whose hit table is
+// off by one row is a game that plays somewhere else entirely, and nothing
+// outside this test would say so.
+void testTheTicTacToeCellYouTapIsTheCellTheRulesGet() {
+  tttui::BoardModel model;
+  tictactoe::start(model.game);
+  model.open = tictactoe::openCells(model.game);
+  model.awaitingTap = true;
+  Rendered out;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(out, model);
+
+  for (int cell = 0; cell < tictactoe::kCells; ++cell) {
+    const fui::Rect box = tttui::cellRect(device(), cell);
+    const int probes[5][2] = {
+        {box.x, box.y},
+        {box.x + box.width - 1, box.y},
+        {box.x, box.y + box.height - 1},
+        {box.x + box.width - 1, box.y + box.height - 1},
+        {box.x + box.width / 2, box.y + box.height / 2},
+    };
+    for (const auto& probe : probes) {
+      const fui::ActionEvent event = out.tap(probe[0], probe[1]);
+      CHECK(event.action == tttui::ActionCell);
+      CHECK(event.value == cell);
+    }
+  }
+  CHECK(!out.interactions.overflowed());
+}
+
+// Cell 0 is the top-left and the index runs in reading order, the same way the
+// rules store it. There is no flip in this app, and this is what says so: if
+// one ever appeared, every row of the board would be mirrored vertically and
+// the game would still look completely normal.
+void testTheGridIsLaidOutInReadingOrder() {
+  for (int row = 0; row + 1 < tictactoe::kSide; ++row) {
+    for (int column = 0; column < tictactoe::kSide; ++column) {
+      const fui::Rect here = tttui::cellRect(device(), row * tictactoe::kSide + column);
+      const fui::Rect below = tttui::cellRect(device(), (row + 1) * tictactoe::kSide + column);
+      CHECK(below.y > here.y);
+      CHECK(below.y - here.y == here.height);
+      CHECK(below.x == here.x);
+    }
+  }
+  for (int row = 0; row < tictactoe::kSide; ++row) {
+    for (int column = 0; column + 1 < tictactoe::kSide; ++column) {
+      const fui::Rect here = tttui::cellRect(device(), row * tictactoe::kSide + column);
+      const fui::Rect right = tttui::cellRect(device(), row * tictactoe::kSide + column + 1);
+      // Neighbours abut exactly: the cells tile the grid with no gap and no
+      // overlap, so no tap can fall between two of them.
+      CHECK(right.x - here.x == here.width);
+      CHECK(right.y == here.y);
+    }
+  }
+  // And the nine cells fill the grid rect exactly.
+  const fui::Rect grid = tttui::gridRect(device());
+  const fui::Rect first = tttui::cellRect(device(), 0);
+  const fui::Rect last = tttui::cellRect(device(), tictactoe::kCells - 1);
+  CHECK(first.x == grid.x && first.y == grid.y);
+  CHECK(last.x + last.width == grid.x + grid.width);
+  CHECK(last.y + last.height == grid.y + grid.height);
+}
+
+void testTheTicTacToeGridKeepsOffTheChrome() {
+  const fui::Rect grid = tttui::gridRect(device());
+  // Clears the band, its gap and its rule, by a gutter.
+  CHECK(grid.y >= toybox::kChromeHeight + toybox::kGutter);
+  // And clears the capsule at the bottom, with the record band between them.
+  CHECK(grid.y + grid.height + toybox::kBoardFrame + toybox::kPillHeight + toybox::kGutter * 2 <= 800);
+  // Inside the panel, with the frame it is about to be drawn with.
+  CHECK(grid.x - toybox::kBoardFrame >= 0);
+  CHECK(grid.x + grid.width + toybox::kBoardFrame <= 480);
+}
+
+// An occupied cell is not a target, and neither is any cell while the brain is
+// thinking. A registered control that does nothing takes a tap and repaints an
+// identical screen, which is what a bug looks like.
+void testOnlyFreeCellsOnYourOwnTurnAreTargets() {
+  tttui::BoardModel model;
+  tictactoe::start(model.game);
+  CHECK(tictactoe::play(model.game, 4));
+  model.open = tictactoe::openCells(model.game);
+  model.mode = tictactoe::Mode::PassAndPlay;
+  model.awaitingTap = true;
+
+  Rendered out;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(out, model);
+  const fui::Rect centre = tttui::cellRect(device(), 4);
+  // The taken centre routes to nothing, while its neighbour still routes.
+  CHECK(out.tap(centre.x + centre.width / 2, centre.y + centre.height / 2).action != tttui::ActionCell);
+  const fui::Rect free = tttui::cellRect(device(), 0);
+  CHECK(out.tap(free.x + free.width / 2, free.y + free.height / 2).action == tttui::ActionCell);
+
+  // On the device's turn nothing on the board is a target at all.
+  tttui::BoardModel thinking = model;
+  thinking.mode = tictactoe::Mode::Device;
+  thinking.awaitingTap = false;
+  Rendered busy;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(busy, thinking);
+  CHECK(!busy.has(tttui::ActionCell));
+  for (int cell = 0; cell < tictactoe::kCells; ++cell) {
+    const fui::Rect box = tttui::cellRect(device(), cell);
+    CHECK(busy.tap(box.x + box.width / 2, box.y + box.height / 2).action != tttui::ActionCell);
+  }
+}
+
+// The capsule is the only thing on the board screen that says whose move it is,
+// and it has to say it differently in the two modes: "YOUR TURN" is a lie when
+// two people are passing the device across.
+void testTheBoardSaysWhoseTurnInBothModes() {
+  tttui::BoardModel model;
+  tictactoe::start(model.game);
+  model.open = tictactoe::openCells(model.game);
+  model.mode = tictactoe::Mode::Device;
+  model.awaitingTap = true;
+  Rendered mine;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(mine, model);
+  CHECK(mine.target.drew("YOUR TURN"));
+
+  model.awaitingTap = false;
+  Rendered theirs;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(theirs, model);
+  CHECK(theirs.target.drew("THINKING"));
+  CHECK(!theirs.target.drew("YOUR TURN"));
+
+  model.mode = tictactoe::Mode::PassAndPlay;
+  model.awaitingTap = true;
+  Rendered x;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(x, model);
+  CHECK(x.target.drew("X TO PLAY"));
+  CHECK(!x.target.drew("YOUR TURN"));
+
+  CHECK(tictactoe::play(model.game, 0));
+  model.open = tictactoe::openCells(model.game);
+  Rendered o;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(o, model);
+  CHECK(o.target.drew("O TO PLAY"));
+}
+
+void testTheTicTacToeResultNamesTheOutcomePerMode() {
+  tttui::ResultModel won;
+  tictactoe::start(won.game);
+  won.outcome = tictactoe::Outcome::CrossWins;
+  won.mode = tictactoe::Mode::Device;
+  Rendered a;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(a, won);
+  CHECK(a.target.drew("YOU WIN"));
+
+  tttui::ResultModel lost = won;
+  lost.outcome = tictactoe::Outcome::NoughtWins;
+  Rendered b;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(b, lost);
+  CHECK(b.target.drew("DEVICE WINS"));
+  CHECK(!b.target.drew("YOU WIN"));
+
+  // Between two people the mark is named, because nothing on the device knows
+  // which chair won.
+  tttui::ResultModel pass = won;
+  pass.mode = tictactoe::Mode::PassAndPlay;
+  Rendered c;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(c, pass);
+  CHECK(c.target.drew("X WINS"));
+  CHECK(!c.target.drew("YOU WIN"));
+
+  tttui::ResultModel drawn = won;
+  drawn.outcome = tictactoe::Outcome::Draw;
+  Rendered d;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(d, drawn);
+  CHECK(d.target.drew("A DRAW"));
+}
+
+// Both doors on the result screen, at their FAR EDGES. This is the PLAY AGAIN
+// bug by name: pill() once painted a capsule full width while pillRect()
+// hit-tested a narrower centred one, so the outer thirds of the button were
+// dead. Asserting "it was drawn" would have passed that happily.
+void testBothResultDoorsRouteAcrossTheirWholeWidth() {
+  tttui::ResultModel model;
+  tictactoe::start(model.game);
+  model.outcome = tictactoe::Outcome::Draw;
+  Rendered out;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(out, model);
+
+  CHECK(out.has(tttui::ActionAgain));
+  CHECK(out.has(tttui::ActionDone));
+  for (const char* label : {"PLAY AGAIN", "DONE"}) {
+    const FakeTarget::TextRun* run = out.target.find(label);
+    CHECK(run != nullptr);
+    if (run == nullptr) continue;
+    const int y = run->rect.y + run->rect.height / 2;
+    const fui::ActionId want = std::string(label) == "PLAY AGAIN" ? tttui::ActionAgain : tttui::ActionDone;
+    CHECK(out.tap(run->rect.x + 2, y).action == want);
+    CHECK(out.tap(run->rect.x + run->rect.width - 2, y).action == want);
+  }
+  CHECK(!out.interactions.overflowed());
+}
+
+// The strike through the winning three is the one mark that says WHERE the game
+// was won, and a draw must not draw it. Asked of the fills rather than of a
+// flag: the strike is a square brush stepped along the run, so it is many fills
+// that a draw of the same board does not make.
+void testTheStrikeIsDrawnOnlyForAWin() {
+  tttui::ResultModel won;
+  tictactoe::start(won.game);
+  for (int i = 0; i < tictactoe::kLine; ++i) won.game.cell[tictactoe::kLines[6][i]] = tictactoe::kCross;
+  won.outcome = tictactoe::Outcome::CrossWins;
+  for (int i = 0; i < tictactoe::kLine; ++i) won.line[i] = tictactoe::kLines[6][i];
+  Rendered a;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(a, won);
+
+  // The same board, presented as a draw. Same marks, same grid, no strike.
+  tttui::ResultModel drawn = won;
+  drawn.outcome = tictactoe::Outcome::Draw;
+  Rendered b;
+  buildTtt<tttui::ResultModel, tttui::buildResult>(b, drawn);
+
+  CHECK(a.target.fills.size() > b.target.fills.size());
+}
+
+// The difficulty is a value row, so the strength is readable without opening
+// anything and PLAY stays one tap. Both states have to show, and the row has to
+// route: a label that cannot be tapped is a setting nobody can change.
+void testTheMenuShowsAndRoutesTheDifficulty() {
+  tttui::MenuModel model;
+  model.difficulty = tictactoe::Difficulty::Hard;
+  Rendered hard;
+  buildTtt<tttui::MenuModel, tttui::buildMenu>(hard, model);
+  CHECK(hard.target.drew("HARD"));
+  CHECK(hard.target.drew("DIFFICULTY"));
+  CHECK(hard.target.drew("PLAY"));
+  CHECK(hard.target.drew("2 PLAYERS"));
+  CHECK(hard.target.drew("HOW TO PLAY"));
+  CHECK(hard.has(tttui::ActionMenuRow));
+  CHECK(!hard.interactions.overflowed());
+
+  model.difficulty = tictactoe::Difficulty::Easy;
+  Rendered easy;
+  buildTtt<tttui::MenuModel, tttui::buildMenu>(easy, model);
+  CHECK(easy.target.drew("EASY"));
+  CHECK(!easy.target.drew("HARD"));
+
+  // The DIFFICULTY row routes with its own value, which is what lets one tap
+  // toggle it rather than starting a game.
+  const FakeTarget::TextRun* row = easy.target.find("DIFFICULTY");
+  CHECK(row != nullptr);
+  if (row != nullptr) {
+    const fui::ActionEvent event = easy.tap(row->rect.x + 2, row->rect.y + row->rect.height / 2);
+    CHECK(event.action == tttui::ActionMenuRow);
+    CHECK(event.value == static_cast<int16_t>(tttui::MenuRow::Difficulty));
+  }
+}
+
+// The record is counted per mark and LABELLED per mode, and it is absent before
+// the first game rather than drawn as three zeroes.
+void testTheRecordIsLabelledForTheModeItBelongsTo() {
+  tttui::BoardModel model;
+  tictactoe::start(model.game);
+  model.open = tictactoe::openCells(model.game);
+  model.awaitingTap = true;
+
+  Rendered fresh;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(fresh, model);
+  CHECK(!fresh.target.drew("DRAWN 0"));
+
+  model.mode = tictactoe::Mode::Device;
+  model.tally.crossWins = 2;
+  model.tally.noughtWins = 1;
+  model.tally.draws = 3;
+  Rendered solo;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(solo, model);
+  CHECK(solo.target.drew("YOU 2    DEVICE 1    DRAWN 3"));
+
+  model.mode = tictactoe::Mode::PassAndPlay;
+  Rendered pass;
+  buildTtt<tttui::BoardModel, tttui::buildBoard>(pass, model);
+  CHECK(pass.target.drew("X 2    O 1    DRAWN 3"));
+  CHECK(!pass.target.drew("YOU 2    DEVICE 1    DRAWN 3"));
+}
+
+void testEveryTicTacToeHowToPageDrawsAndEndsWithGotIt() {
+  for (int page = 0; page < tttui::howToPages(); ++page) {
+    tttui::HowToModel model;
+    model.page = page;
+    Rendered out;
+    buildTtt<tttui::HowToModel, tttui::buildHowTo>(out, model);
+    CHECK(out.has(tttui::ActionHowToNext));
+    CHECK(out.target.drew(page + 1 < tttui::howToPages() ? "NEXT" : "GOT IT"));
+    CHECK(!out.interactions.overflowed());
+  }
+  // An out-of-range page is clamped rather than reading off the end of the
+  // string table, because the side keys drive this screen.
+  tttui::HowToModel over;
+  over.page = tttui::howToPages() + 5;
+  Rendered a;
+  buildTtt<tttui::HowToModel, tttui::buildHowTo>(a, over);
+  CHECK(a.target.drew("GOT IT"));
+  tttui::HowToModel under;
+  under.page = -3;
+  Rendered b;
+  buildTtt<tttui::HowToModel, tttui::buildHowTo>(b, under);
+  CHECK(b.has(tttui::ActionHowToNext));
 }
 
 // --- connect four ----------------------------------------------------------
@@ -18327,6 +18963,29 @@ int main() {
   testTheConnectFourGridKeepsOffTheChrome();
   testTheBoardSaysWhoseDrop();
   testTheConnectFourResultNamesTheOutcomeFromYourSeat();
+  testTheTicTacToeCellYouTapIsTheCellTheRulesGet();
+  testEveryPixelOfAKeyResolvesToThatKey();
+  testNoTwoKeysOverlapAndAllTwentySixExist();
+  testTheKeyboardStaysOnThePanelAndOffTheChrome();
+  testAnAskedKeyKeepsItsPlaceAndItsLetter();
+  testTheBoardShowsTheLivesTheWordAndTheMisses();
+  testTheGallowsGrowsWithEveryWrongGuess();
+  testTheResultShowsTheWordWhicheverWayItWent();
+  testBothHangmanResultDoorsRouteAcrossTheirWholeWidth();
+  testThePickerRoutesEveryCategoryAndTheHowTo();
+  testThePickerSaysWhenTheCardHadNothing();
+  testEveryHangmanHowToPageDrawsAndEndsWithGotIt();
+  testTheLongestWordFitsBetweenTheMargins();
+  testTheGridIsLaidOutInReadingOrder();
+  testTheTicTacToeGridKeepsOffTheChrome();
+  testOnlyFreeCellsOnYourOwnTurnAreTargets();
+  testTheBoardSaysWhoseTurnInBothModes();
+  testTheTicTacToeResultNamesTheOutcomePerMode();
+  testBothResultDoorsRouteAcrossTheirWholeWidth();
+  testTheStrikeIsDrawnOnlyForAWin();
+  testTheMenuShowsAndRoutesTheDifficulty();
+  testTheRecordIsLabelledForTheModeItBelongsTo();
+  testEveryTicTacToeHowToPageDrawsAndEndsWithGotIt();
   testTheConnectFourLipDimsWithoutChangingShape();
   testTheRackShowsEveryTroopYouHold();
   testTheRackTileYouTapIsTheTroopYouGet();

@@ -481,3 +481,18 @@ weather       = cloud-sun
 # was the literal pick and reads as Study's sibling at 32px; `chart-column`
 # carries axes that fill in at one bit.
 readingstats = chart-no-axes-column-increasing
+
+# TIC TAC TOE: a grid with the game's own mark played in it. `grid-2x2` is
+# CONNECTIONS and `grid-3x3` is the Go board, so a bare grid was taken twice
+# over; the X is what makes this one its own silhouette and it is the thing the
+# game is about. `square-x` was the other candidate and reads as a close button,
+# which is the `x` trap icons.txt warns about. Spliced into ToyboxIcons.h by
+# hand per the warning at the top of this file.
+tictactoe = grid-2x2-x
+
+# HANGMAN: a letter standing on a baseline rule, which IS the game's blanks row.
+# The shelf's other word games are already taken: `spell-check` is WORDLE and
+# `grid-2x2` is CONNECTIONS. `case-upper` ("AB") and `whole-word` were the other
+# candidates and both read as text-editing controls rather than as a game.
+# Spliced into ToyboxIcons.h by hand per the warning at the top of this file.
+hangman = baseline
