@@ -45,9 +45,13 @@ Game Boy app, which has never been compiled for the target.
    the constructed descriptor the gamepad tests currently lean on. It needs its
    own build flag, so it is a separate flash.
 
-Checkpoints 3b and 4 belong to work that is not written yet (the pairing path
-and the Controllers screen for 3b, the panel driver for 4); they are listed at
-the foot so the order is visible, but there is nothing to flash for them.
+4. **Checkpoint 4**, turbo mode. Reachable now that the panel driver is
+   ported. It is the same `.bin` as checkpoint 2, so no extra flash: do it in
+   the same session, right after measuring the stock update rate.
+
+Checkpoint 3b belongs to work that is not written yet (the pairing path and the
+Controllers screen); it is listed at the foot so the order is visible, but
+there is nothing to flash for it.
 
 Install with crosspointreader.com/install, X4 Pro, Advanced options, Custom
 `.bin`. The partition table only changes on a full serial flash, so a first
@@ -188,14 +192,58 @@ Reachable now. The other two below are not.
   in `BleKeyboardHost.cpp` is 8000ms and is the one knob to raise; it was left
   alone because raising it affects page turners too and there was no Stadia to
   measure against.
+---
+
+## CHECKPOINT 4 -- turbo mode
+
+**Build:** the same `.bin` as checkpoint 2. Do the two together, because
+checkpoint 2 asks you to measure the stock update rate and this one is that
+measurement repeated with turbo on.
+
+Turbo drives the panel outside its rated limits and **may shorten the screen's
+life**. It is off by default, resets to off at every boot, and only arms on the
+emulator screen. What the host tests prove is which bytes reach the panel; what
+nobody can know without this checkpoint is what the panel does with them.
+
+The three things turbo changes: the PLL frame rate to `0x0F`, the DU waveform to
+40% of its frame counts (host-loaded, replacing the panel's built-in one), and
+the display SPI to 20MHz from the driver's 10.
+
+Check, in order:
+
+- [ ] **Game Boy settings shows a TURBO row**, and it names the panel it found.
+      Turbo was validated only on UC8279 variant `0x68`. On any other
+      controller or variant the row is greyed and says which one it saw --
+      which is the expected result on a different panel revision, not a bug.
+- [ ] Turning it on the first time shows a **confirm dialog** with the
+      shortened-life warning. Decline it and turbo stays off. Accept, and the
+      dialog does not appear again.
+- [ ] **The update rate with turbo on.** Expected about **3 pictures a second**
+      against checkpoint 2's ~1.3. Report the number you actually see; it is
+      the only real measurement of this item.
+- [ ] **Ghosting.** Look at it honestly after a few minutes of play, especially
+      on scrolling backgrounds. A shortened DU waveform ghosts more than a full
+      one -- the question is whether it is acceptable, and if it is not, the knob
+      is `kTurboDuPercent` in `GameBoyActivity.h` (raise it toward 100, which is a
+      no-op scale and a useful A/B control).
+- [ ] **Leaving the game restores the reader.** Quit, then turn pages in an
+      EPUB. Page turns must look exactly as they did at checkpoint 1 -- the
+      driver writes the stock frame rate back on the first non-Fast refresh. If
+      reader page turns stay fast or start ghosting, that restore is the thing
+      to look at.
+- [ ] **The six ways out all drop turbo**, each followed by a page turn in the
+      reader to confirm: quit, open the in-game menu, sleep and wake, let the
+      battery get low, and start an OTA check.
+- [ ] **A reboot leaves turbo off as a driving state** even though the
+      preference is remembered: turn turbo on, play, reboot, open a book first.
+      Page turns must be stock before you ever enter the game again.
+- [ ] A full refresh during a game -- the periodic de-ghost -- should look like
+      a normal full refresh, not a fast one. Turbo is Fast-only by design.
+
 ## Not yet reachable
 
-Nothing to flash for these; the work is not written.
+Nothing to flash for this; the work is not written.
 
 - **CHECKPOINT 3b (play)** -- item 5. Pair, map, play; then leave the game and
   confirm a page turner still works in the reader; re-enter and confirm the
   Stadia reconnects without re-pairing.
-- **CHECKPOINT 4 (turbo)** -- item 6. Check the panel ID shown on the turbo row,
-  then with turbo on report the update rate (expected about 3 a second) and any
-  ghosting, and confirm leaving the game returns the reader's page turns to
-  normal.
