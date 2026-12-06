@@ -240,22 +240,34 @@ void GameBoyActivity::readPanelForTurbo() {
   turbo.restore(settings.refresh == 2, settings.refresh == 2);
 }
 
-// The one place PLAN.md item 6's SDK calls will go.
+// The one place the display is told about turbo.
 //
-// They do NOT exist in this fork's SDK yet -- setFastRefreshTuning,
-// setFastRefreshDuScale, setFastRefreshDiffWindow and setDisplaySpiHz are all
-// still to be ported onto gb/main -- so this currently only logs. That is
-// deliberate rather than a stub left by accident: the state machine, the
-// confirm dialog and the panel gate are all real and tested now, so landing
-// the driver is a change to this function and nothing else.
+// The four values are Ink-boy's measured preset: the stock X3 UC8279 DU bank at
+// 40% of its frame counts, the PLL at 0x0F, and the display SPI at the
+// controller's 20MHz rating instead of the driver's 10. Together they take a
+// refresh from about 680ms to about 276ms on the validated panel.
+//
+// STOCK IS ALL ZEROES, and that is the whole safety property: tuning (0, 0),
+// DU scale 0, diff window off and SPI 0 is exactly what the driver did before
+// this API existed, and every PanelDriver base implementation is a no-op. So a
+// panel that has not implemented turbo is unaffected by either branch, and
+// leaving the game restores stock by passing zeroes rather than by remembering
+// what the values used to be.
 void GameBoyActivity::applyTurboToDisplay() {
-  LOG_INF(TAG, "turbo: %s (panel %s)", turbo.driving() ? "driving" : "stock", turbo.panelLabel());
-  // TODO(item 6): with the SDK additions on gb/main, this becomes
-  //   display.setFastRefreshTuning(driving ? 0 : 0, driving ? 0x0F : 0);
-  //   display.setFastRefreshDuScale(driving ? 40 : 0);
-  //   display.setFastRefreshDiffWindow(driving);
-  //   display.setDisplaySpiHz(driving ? 20000000 : 0);
-  // and nothing else in the app changes.
+  const bool driving = turbo.driving();
+  LOG_INF(TAG, "turbo: %s (panel %s)", driving ? "driving" : "stock", turbo.panelLabel());
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  // Under the render lock: a refresh may be running, and setDisplaySpiHz must
+  // not change the clock mid-transfer.
+  RenderLock lock(*this);
+  display.setFastRefreshTuning(0, driving ? kTurboPll : 0);
+  display.setFastRefreshDuScale(driving ? kTurboDuPercent : 0);
+  display.setFastRefreshDiffWindow(driving);
+  display.setDisplaySpiHz(driving ? kTurboSpiHz : 0);
+#endif
+  // A cleaning refresh next, either way: entering turbo changes how the panel
+  // is driven and leaving it changes back, and both want the ghosting scrubbed.
+  fullRefreshDue.store(true, std::memory_order_release);
 }
 
 // --- the library -----------------------------------------------------------

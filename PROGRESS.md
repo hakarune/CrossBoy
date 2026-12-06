@@ -116,7 +116,7 @@ pass now.
 | 3. Hangman | **done, pushed** | `3836d685` |
 | 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
 | 5. BLE gamepad support | **parser, decoder and scan done; connect and app screens not started** | SDK `a715d04` `3dbfc8b` |
-| 6. Turbo mode | **app half done + tested; SDK driver patch NOT ported** | `(pending)` |
+| 6. Turbo mode | **state machine, gate, dialog and SDK API done; UC8279 driver impl held back** | `d39fedcc` + SDK `59ca9f8` |
 | 7. Release prep | not started | |
 
 ## Pushed
@@ -423,22 +423,52 @@ Done, and host-tested (1088 checks in `host-tests/gameboy`, 103887 in
 - `goTo()` is the single chokepoint: every screen change arms or drops turbo, so
   there is no path that enters the emulator without arming it.
 
-**Not done: the SDK driver patch.** `applyTurboToDisplay()` is the one place
-the SDK calls go, and today it only logs. The five additions still have to be
-ported onto `freeink-sdk` `gb/main` from Ink-boy:
+### Also done: the SDK API (`59ca9f8`)
 
-| Call | Where |
-|---|---|
-| `setFastRefreshTuning` | `FreeInkDisplay.{h,cpp}` |
-| `setFastRefreshDuScale` | `FreeInkDisplay.{h,cpp}` |
-| `setFastRefreshDiffWindow` | `FreeInkDisplay.{h,cpp}` |
-| `setDisplaySpiHz` | `FreeInkDisplay.{h,cpp}` |
-| `lastRefreshTimings` | `FreeInkDisplay.{h,cpp}`, plus `PanelDriver.h` and `Uc8279X4Driver.{h,cpp}` |
+- `EpdBus::setSpiHz()`, public beside `begin()`.
+- `PanelDriver`: `setFastRefreshTuning`, `setFastRefreshDuScale`,
+  `setFastRefreshDiffWindow`, `RefreshTimings` and `lastRefreshTimings` --
+  **all no-ops by default**, which IS the plan's "defaults are untouched"
+  guarantee: stock is all zeroes, so a caller restores stock by passing zeroes
+  rather than remembering the old values.
+- `FreeInkDisplay`: five forwarders. `setDisplaySpiHz(0)` restores the driver's
+  own clock through `PanelDriver::spiHz()`.
+- `applyTurboToDisplay()` now calls the real API under a `RenderLock`, with
+  Ink-boy's measured preset (`PLL 0x0F`, DU scale 40%, SPI 20MHz).
 
-Then `HalDisplay` passthroughs, which are **a new upstream seam needing a
-LOCAL_SCOPE.md row**, and the TODO in `applyTurboToDisplay()` becomes four
-lines. Nothing else in the app changes: that is what the state machine being
-done first bought.
+All eight display host suites pass: bus, pro, uc8279, text_aa, picco,
+uc8253_murphy, uc8253_power, uc8279c_a4.
+
+**No `HalDisplay` seam was needed.** PLAN.md item 6 task 3 predicted one;
+`display` is already a global the app can use, so the four calls live in one
+fork-owned function. Recorded in LOCAL_SCOPE.md precisely because the plan
+predicted a seam and there is none.
+
+### HELD BACK: the UC8279 driver implementation
+
+This is where the TSSET/PLL register writes, the scaled DU LUT and the
+changed-rectangle refresh actually live, and it is **deliberately not ported**.
+
+The two drivers have DIVERGED. This fork's `Uc8279X4Driver` has
+`displayWindow()`, `X4ProTextAa`, `writeGrayscalePlaneStrip()` and
+`setReaderRefresh()`; Ink-boy's has **none** of them -- its SDK forked before
+they existed. Worse, Ink-boy's turbo `_diffWindow` is its own independent
+changed-rectangle path that **overlaps this fork's `displayWindow()`**.
+
+So porting it is not a cherry-pick, it is a merge of two implementations of
+overlapping behaviour, at panel-register level, on hardware this machine does
+not have and cannot compile for. PLAN.md warned about exactly this: "port only
+the additions, not Ink-boy's older copies of unrelated code."
+
+What that costs: turbo is a complete, tested, safe no-op until somebody does
+that merge on the build machine. What it buys: turbo-OFF is provably identical
+to stock today, because every base virtual is a no-op, so nothing in this run
+can have changed how the reader drives its screen.
+
+The reference for the merge is
+`../inkboy/freeink-sdk/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.{h,cpp}`
+(a 632-line diff, of which the pulse-drive half is out of scope), and
+CHECKPOINT 4 is the only way to validate it.
 
 Two things confirmed while scoping it:
 

@@ -217,6 +217,14 @@ class GameBoyActivity final : public Activity {
   // place they go and today it only logs -- which keeps the state machine, the
   // dialog and the gate all testable and real before the driver lands.
   gameboy::Turbo turbo;
+  // Ink-boy's measured preset for the validated panel: the stock X3 UC8279 DU
+  // bank at 40% of its frame counts, the PLL at 0x0F, and the display SPI at
+  // the controller's 20MHz rating rather than the driver's 10MHz. Named here
+  // rather than spelled at the call site because they are the numbers
+  // CHECKPOINT 4 is measuring.
+  static constexpr uint8_t kTurboPll = 0x0F;
+  static constexpr uint8_t kTurboDuPercent = 40;
+  static constexpr uint32_t kTurboSpiHz = 20000000;
   void readPanelForTurbo();
   void applyTurboToDisplay();
 
