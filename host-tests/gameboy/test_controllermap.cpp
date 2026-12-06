@@ -26,13 +26,13 @@ using gameboy::MapLearner;
 namespace {
 
 unsigned checks = 0;
-#define CHECK(cond)                                                             \
-  do {                                                                          \
-    ++checks;                                                                   \
-    if (!(cond)) {                                                              \
-      std::fprintf(stderr, "%s:%d: FAILED %s\n", __FILE__, __LINE__, #cond);    \
-      std::abort();                                                             \
-    }                                                                           \
+#define CHECK(cond)                                                          \
+  do {                                                                       \
+    ++checks;                                                                \
+    if (!(cond)) {                                                           \
+      std::fprintf(stderr, "%s:%d: FAILED %s\n", __FILE__, __LINE__, #cond); \
+      std::abort();                                                          \
+    }                                                                        \
   } while (0)
 
 freeink::GamepadState stateWith(const uint16_t buttons, const int8_t hat = freeink::kHatNeutral, const int16_t x = 0,
@@ -131,8 +131,8 @@ void testTheLearnerAsksForFourInputsAndTakesRisingEdges() {
   CHECK(l.result().at(GbInput::A) == 0);
   CHECK(l.asking() == GbInput::B);
 
-  // The same held press cannot answer the next question either, because each
-  // question takes its own baseline.
+  // The same HELD press cannot answer the next question: its rising edge is
+  // already spent.
   CHECK(!l.offer(0x0001));
   CHECK(!l.offer(0x0001));
   CHECK(l.asking() == GbInput::B);
@@ -158,6 +158,37 @@ void testTheLearnerAsksForFourInputsAndTakesRisingEdges() {
   CHECK(!l.result().mapped(GbInput::Up));
   // A report after the end changes nothing.
   CHECK(!l.offer(0xFFFF));
+}
+
+void testAReleaseAndAPressInOneReportStillCounts() {
+  // Reports arrive on the pad's schedule, not the player's. Releasing A and
+  // pressing B between two reports sends ONE report with B down and A up, and
+  // that is an ordinary way to answer a question -- a player should not have to
+  // press B twice because of how the samples happened to land.
+  //
+  // This is the case a per-question baseline would swallow, which is why there
+  // is no per-question baseline.
+  MapLearner l;
+  l.start(false);
+  CHECK(!l.offer(0x0000));
+  CHECK(l.offer(0x0001));  // A = bit 0
+  CHECK(l.asking() == GbInput::B);
+
+  CHECK(l.offer(0x0002));  // A up and B down in the same report
+  CHECK(l.result().at(GbInput::B) == 1);
+  CHECK(l.asking() == GbInput::Start);
+
+  // And the held-button protection is untouched by that: B is still down, and
+  // it must not answer Start.
+  CHECK(!l.offer(0x0002));
+  CHECK(!l.offer(0x0002));
+  CHECK(l.asking() == GbInput::Start);
+  CHECK(!l.result().mapped(GbInput::Start));
+
+  // A third input arriving beside the two already held is a rising edge, so it
+  // answers.
+  CHECK(l.offer(0x0006));  // bit 2 joins the held bit 1
+  CHECK(l.result().at(GbInput::Start) == 2);
 }
 
 void testOneLongPressCannotFillEveryInput() {
@@ -233,7 +264,7 @@ void testADirectionlessPadIsAskedForItsDirectionsToo() {
   MapLearner l;
   l.start(true);
   const GbInput order[] = {GbInput::A,  GbInput::B,    GbInput::Start, GbInput::Select,
-                            GbInput::Up, GbInput::Down, GbInput::Left,  GbInput::Right};
+                           GbInput::Up, GbInput::Down, GbInput::Left,  GbInput::Right};
   for (uint8_t i = 0; i < 8; ++i) {
     CHECK(l.running());
     CHECK(l.asking() == order[i]);
@@ -305,10 +336,10 @@ void testTheHatAndTheStickBothDriveTheDpad() {
     int8_t hat;
     bool up, down, left, right;
   } hats[] = {
-      {freeink::kHatUp, true, false, false, false},        {freeink::kHatUpRight, true, false, false, true},
-      {freeink::kHatRight, false, false, false, true},     {freeink::kHatDownRight, false, true, false, true},
-      {freeink::kHatDown, false, true, false, false},      {freeink::kHatDownLeft, false, true, true, false},
-      {freeink::kHatLeft, false, false, true, false},      {freeink::kHatUpLeft, true, false, true, false},
+      {freeink::kHatUp, true, false, false, false},       {freeink::kHatUpRight, true, false, false, true},
+      {freeink::kHatRight, false, false, false, true},    {freeink::kHatDownRight, false, true, false, true},
+      {freeink::kHatDown, false, true, false, false},     {freeink::kHatDownLeft, false, true, true, false},
+      {freeink::kHatLeft, false, false, true, false},     {freeink::kHatUpLeft, true, false, true, false},
       {freeink::kHatNeutral, false, false, false, false},
   };
   for (const auto& h : hats) {
@@ -380,13 +411,12 @@ void testTheMergeIsEverythingAtOnce() {
   bool* const fields[] = {&pad.up, &pad.down, &pad.left, &pad.right, &pad.a, &pad.b, &pad.start, &pad.select};
   for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i) {
     GbPad one{};
-    bool* const oneFields[] = {&one.up,    &one.down, &one.left,  &one.right,
-                               &one.a,     &one.b,    &one.start, &one.select};
+    bool* const oneFields[] = {&one.up, &one.down, &one.left, &one.right, &one.a, &one.b, &one.start, &one.select};
     *oneFields[i] = true;
     for (const bool firstOperand : {true, false}) {
       const GbPad got = firstOperand ? gameboy::merge(one, GbPad{}) : gameboy::merge(GbPad{}, one);
-      const bool* const gotFields[] = {&got.up,    &got.down, &got.left,  &got.right,
-                                       &got.a,     &got.b,    &got.start, &got.select};
+      const bool* const gotFields[] = {&got.up, &got.down, &got.left,  &got.right,
+                                       &got.a,  &got.b,    &got.start, &got.select};
       for (size_t j = 0; j < sizeof(gotFields) / sizeof(gotFields[0]); ++j) {
         CHECK(*gotFields[j] == (i == j));
       }
@@ -407,6 +437,7 @@ int main() {
   testAnEmptyMapIsEmptyAndSaysSo();
   testTheDefaultTablesArePinnedByName();
   testTheLearnerAsksForFourInputsAndTakesRisingEdges();
+  testAReleaseAndAPressInOneReportStillCounts();
   testOneLongPressCannotFillEveryInput();
   testAButtonAlreadyUsedIsRefusedRatherThanStolen();
   testSkipLeavesAnInputUnmappedAndMovesOn();
