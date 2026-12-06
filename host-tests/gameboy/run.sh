@@ -80,6 +80,16 @@ BLEHID="$ROOT/freeink-sdk/libs/network/BleKeyboardHost"
   -o "$BUILD_DIR/test_gamepad"
 "$BUILD_DIR/test_gamepad"
 
+# Which of those buttons the PLAYER wants to be A: the default tables, the
+# "press the button for A" learner, and the merge that lets a pad, a finger and
+# the two side keys drive one game at once. Freestanding over the SDK's decoder,
+# so the whole of it runs without a radio.
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 \
+  -I"$APP" -I"$BLEHID/include" \
+  "$BLEHID/src/HidGamepad.cpp" "$APP/ControllerMap.cpp" test_controllermap.cpp \
+  -o "$BUILD_DIR/test_controllermap"
+"$BUILD_DIR/test_controllermap"
+
 # Both cores in one relocatable link. PEANUT_GB_HEADER_ONLY is NOT set here on
 # purpose: this is the compile that emits the core's definitions, and the point
 # is that the two of them do not collide.
