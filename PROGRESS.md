@@ -57,10 +57,13 @@ done
 
 ## Setup
 
-- **PLAN.md replacement: deviation, carried over from the first session.** The
-  new plan was specified at `/storage/emulated/0/Download/PLAN.md`. **That file
-  does not exist**, and does not exist on this session's recheck either; the
-  whole of `/storage/emulated/0/Download` was listed and searched. The repo's
+- **PLAN.md: RESOLVED.** Trevor moved the file out of Downloads and into the
+  repository himself, which is why the working tree already held it when the
+  first session started and why `/storage/emulated/0/Download/PLAN.md` was
+  missing. The plan in the tree IS the intended file; the earlier deviation note
+  is kept below for the record only. Original note: **that file did not exist**,
+  and did not exist on a later recheck either; the whole of
+  `/storage/emulated/0/Download` was listed and searched. The repo's
   working tree already held the new version, and both gates the run specifies
   pass on it: the H1 is the exact heading the run names (checked character for
   character, and not requoted here because it carries the one em-dash this file
@@ -111,7 +114,7 @@ pass now.
 | 1. Setup and baseline | **done, pushed** | `c0d70513` |
 | 2. Tic-tac-toe | **done, pushed** | `3836d685` |
 | 3. Hangman | **done, pushed** | `3836d685` |
-| 4. Game Boy app | **cores done, pushed; app not written** | `43fa9542` |
+| 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
 | 5. BLE gamepad support | not started (depends on 4) | |
 | 6. Turbo mode | not started (depends on 4) | |
 | 7. Release prep | not started | |
@@ -234,10 +237,74 @@ repeatedly. This run's own setup commits broke it again:
 | Acceptance check | Command |
 |---|---|
 | Clean `x4pro` build | `pio run -e x4pro` |
-| **Site cards for TIC TAC TOE and HANGMAN** (makes `host-tests/site` green) | `scripts_local/sim-shot.sh` each game, save to `site/assets/shots/{tictactoe,hangman}.png`, then add an `<article class="card">` to `site/index.html` with the shot, a `<span class="tag">Game</span>`, an `<h3>` that is exactly the shelf title, and an alt text describing the shot |
+| **The whole Game Boy app's first compile** | `pio run -e x4pro` -- the app has never been through an ESP32 compiler; expect errors here first |
+| Game Boy simulator run with a test ROM | `scripts_local/sim.sh`, then the shelf, GAME BOY |
+| **Site cards for TIC TAC TOE, HANGMAN and GAME BOY** (makes `host-tests/site` green) | `scripts_local/sim-shot.sh` each game, save to `site/assets/shots/{tictactoe,hangman}.png`, then add an `<article class="card">` to `site/index.html` with the shot, a `<span class="tag">Game</span>`, an `<h3>` that is exactly the shelf title, and an alt text describing the shot |
 | The release env also builds | `pio run -e gh_release_x4pro` |
 | Simulator boots to Home | `scripts_local/sim.sh` |
 | The full gate, including device builds | `scripts_local/check.sh` |
+
+## Item 4: the Game Boy app
+
+Written and pushed, in three commits: the vendored cores plus their host tests
+(`43fa9542`), the cartridge/save/settings/library logic (`b2dbd8a3`), and the
+app (`8e3f5cc8`).
+
+**Nothing in it has been compiled for the ESP32.** That is the single most
+important fact about this item. What IS verified here:
+
+- the two emulator cores run: a synthetic CGB ROM for 900 frames with
+  byte-identical state between a run that composes every frame and one that
+  skips most, all 65,536 colours through the luminance tables, and CgbDither
+  byte-identical to the per-pixel Floyd-Steinberg it replaced;
+- the app's own logic, 933 checks: ROM bank counts, battery-backed cartridge
+  types exhaustively, save-path derivation, the settings file across all four
+  format versions, and the library's row-to-ROM conversion;
+- the three screens, through `host-tests/ui`.
+
+What is NOT verified is a single line of the device glue: the emulator task,
+the frame handoff, the dither into the panel framebuffer, the touch layout, the
+SD reads. `pio run -e x4pro` is where that starts.
+
+### Deliberate deviations from Ink-boy
+
+| What | Why |
+|---|---|
+| One activity with a screen enum, not two activities | No parameterised activity push here, and every multi-screen app in this fork is one activity. Avoids an ActivityManager edit. |
+| Settings via `HalFile`, not raw `FsFile` | AGENTS.md requires it; SdFat is not thread-safe and this app runs a second task. |
+| A fatal core error shows an error screen | Ink-boy calls `ESP.restart()`. A reader that reboots over a bad cartridge loses whatever else it was doing. |
+| `char battery[16]`, was 8 | `host-tests/fmtwidth` caught it: `"%u%%"` can print twelve characters. |
+| No `TouchRegistry` | CrossInk-only, and the activity hit-tests its own controls anyway. |
+| No perf log | It measured the fast-refresh paths through `lastRefreshTimings` and logged against `AppVersion`, neither of which exists here. Item 6 owns refresh measurement. |
+
+### The known gap: one finger at a time
+
+The touch controls read a SINGLE contact, so B and A cannot be held together by
+touch; the two side keys are how you hold a button while a finger is on the
+D-pad. PLAN.md task 6 asks for a D-pad plus side keys mapped to A/B, which is
+what was built, so this is within scope -- but Ink-boy does better and the
+hardware can.
+
+The capability is already in this fork's SDK: `InputManager::supportsMultiTouch()`
+and `getTouchSnapshot()` report up to four contacts. What stops it being a
+one-line addition is that the snapshot carries RAW controller coordinates, and
+`InputManager::normalizeTouchPoint()` -- which maps them into the 0..1 frame
+every other touch accessor uses, against `BoardConfig::ACTIVE.touch`'s per-board
+calibration -- is **private**. Normalising in the app would duplicate that
+calibration and drift from it.
+
+Doing it properly costs three layers:
+
+1. `freeink-sdk` (`gb/main`, which this fork owns): a public accessor returning
+   the contacts already normalised.
+2. `lib/hal/HalGPIO.{h,cpp}`: surface it. **A new seam row in LOCAL_SCOPE.md.**
+3. `src/MappedInputManager.{h,cpp}`: `getTwoFingerTouch()` / `getOneFingerTouch()`.
+   This file is ALREADY a seam (it carries `swallowCurrentTouch()`), so this
+   extends an existing row rather than adding one.
+
+Ink-boy's own implementations of (3) are a direct model, though its snapshot
+struct spells the contacts differently (`contacts[i].nx` against this fork's
+`points[i].point`).
 
 ## Needs Trevor
 
