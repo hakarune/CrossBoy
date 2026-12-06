@@ -12,6 +12,7 @@
 #include <ctime>
 
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+#include <BoardConfig.h>
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
 #endif
@@ -147,11 +148,16 @@ void GameBoyActivity::onEnter() {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   (void)gb::load(settings, settingsAreColour);
 #endif
+  readPanelForTurbo();
   scanLibrary();
   requestUpdate();
 }
 
 void GameBoyActivity::onExit() {
+  // Turbo first: the panel must be back to stock before anything else happens,
+  // because leaving this activity is one of PLAN.md's six exit paths.
+  turbo.leaveGameScreen();
+  applyTurboToDisplay();
   stopGame();
   renderer.setOrientation(GfxRenderer::Portrait);
   Activity::onExit();
@@ -162,16 +168,94 @@ void GameBoyActivity::onExit() {
 // emulator task has to be stopped before the save touches its cartridge RAM.
 void GameBoyActivity::prepareForSleep() {
   if (screen == Screen::Playing || running.load(std::memory_order_acquire)) {
+    turbo.onSleep();
+    applyTurboToDisplay();
     stopEmuTask();
     if (!saveCartRam()) LOG_ERR(TAG, "Save failed before sleep: %s", savePath);
   }
 }
 
 void GameBoyActivity::goTo(const Screen next) {
+  // The ONE place turbo is armed or dropped. Every screen change goes through
+  // here, so there is no path that enters the emulator without arming it or
+  // leaves without dropping it -- which is what makes PLAN.md's "reset on every
+  // exit path" structural rather than six things to remember.
+  const bool wasDriving = turbo.driving();
+  if (next == Screen::Playing && running.load(std::memory_order_acquire)) {
+    turbo.enterGameScreen();
+  } else {
+    turbo.leaveGameScreen();
+  }
+  if (turbo.driving() != wasDriving) applyTurboToDisplay();
+
   screen = next;
   displayDue.store(true, std::memory_order_release);
   fullRefreshDue.store(true, std::memory_order_release);
   requestUpdate();
+}
+
+// --- turbo -----------------------------------------------------------------
+
+// Which panel this reader has, read ONCE at entry. Ink-boy's
+// `fastRefreshValidated()`: UC8279 at variant 0x68 and nothing else. The label
+// is carried so the settings row can name what it found rather than refusing
+// mysteriously.
+void GameBoyActivity::readPanelForTurbo() {
+  // 32, not 24. host-tests/fmtwidth reasons about the format rather than the
+  // values: "%s-%02X" against the longest controller name can print 29
+  // characters, so 24 was provably too small even though every real label is
+  // nine. Ink-boy's panelName() uses 24 and nothing in its tree checks.
+  static char label[32] = "simulator";
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  const char* name = "other";
+  switch (BoardConfig::ACTIVE.displayController) {
+    case BoardConfig::DisplayController::SSD1677:
+      name = "SSD1677";
+      break;
+    case BoardConfig::DisplayController::UC8179:
+      name = "UC8179";
+      break;
+    case BoardConfig::DisplayController::UC8279:
+      name = "UC8279";
+      break;
+    case BoardConfig::DisplayController::UC8253:
+      name = "UC8253";
+      break;
+    default:
+      break;
+  }
+  const uint8_t variant = BoardConfig::ACTIVE.displayControllerVariant;
+  std::snprintf(label, sizeof(label), "%s-%02X", name, variant);
+  const bool supported = BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279 &&
+                         variant == gb::kValidatedVariant;
+#else
+  // The simulator has no panel to validate, so turbo is never offered there.
+  const bool supported = false;
+#endif
+  turbo.setPanel(supported, label);
+  // The preference comes from the settings file's `refresh` field: 2 is
+  // "fast if supported", which is the value Ink-boy wrote. The acknowledgement
+  // rides on the same field, because a card that already holds 2 was written by
+  // somebody who had seen a warning.
+  turbo.restore(settings.refresh == 2, settings.refresh == 2);
+}
+
+// The one place PLAN.md item 6's SDK calls will go.
+//
+// They do NOT exist in this fork's SDK yet -- setFastRefreshTuning,
+// setFastRefreshDuScale, setFastRefreshDiffWindow and setDisplaySpiHz are all
+// still to be ported onto gb/main -- so this currently only logs. That is
+// deliberate rather than a stub left by accident: the state machine, the
+// confirm dialog and the panel gate are all real and tested now, so landing
+// the driver is a change to this function and nothing else.
+void GameBoyActivity::applyTurboToDisplay() {
+  LOG_INF(TAG, "turbo: %s (panel %s)", turbo.driving() ? "driving" : "stock", turbo.panelLabel());
+  // TODO(item 6): with the SDK additions on gb/main, this becomes
+  //   display.setFastRefreshTuning(driving ? 0 : 0, driving ? 0x0F : 0);
+  //   display.setFastRefreshDuScale(driving ? 40 : 0);
+  //   display.setFastRefreshDiffWindow(driving);
+  //   display.setDisplaySpiHz(driving ? 20000000 : 0);
+  // and nothing else in the app changes.
 }
 
 // --- the library -----------------------------------------------------------
@@ -600,6 +684,10 @@ void GameBoyActivity::cleanup() {
 }
 
 void GameBoyActivity::showError(const char* message) {
+  // A crash is an exit path too: the panel goes back to stock before the error
+  // screen is drawn.
+  turbo.onCrash();
+  applyTurboToDisplay();
   std::snprintf(error, sizeof(error), "%s", message != nullptr ? message : "Game Boy error");
   running.store(false, std::memory_order_release);
   displayDue.store(true, std::memory_order_release);
@@ -924,6 +1012,14 @@ void GameBoyActivity::loop() {
       case Screen::Settings:
         goTo(Screen::Menu);
         return;
+      case Screen::TurboConfirm:
+        // Back out of the warning is a CANCEL, not a dismissal: the player saw
+        // it either way, and leaving the setting on would be the one outcome
+        // nobody asked for.
+        turbo.cancel();
+        settings.refresh = 1;
+        goTo(Screen::Settings);
+        return;
     }
     return;
   }
@@ -1024,6 +1120,8 @@ void GameBoyActivity::loop() {
           return;
         case gbui::MenuRow::Quit:
           // Quit SAVES first, which is what the row says it does.
+          turbo.onQuit();
+          applyTurboToDisplay();
           stopGame();
           scanLibrary();
           goTo(Screen::Library);
@@ -1048,6 +1146,16 @@ void GameBoyActivity::loop() {
         case gbui::SettingRow::SideKeys:
           sideKeysSwapped = !sideKeysSwapped;
           break;
+        case gbui::SettingRow::Turbo: {
+          const gb::Turbo::Request request = turbo.toggle();
+          if (request == gb::Turbo::Request::Refused) return;  // unsupported panel
+          if (request == gb::Turbo::Request::NeedsConfirmation) {
+            goTo(Screen::TurboConfirm);
+            return;
+          }
+          settings.refresh = turbo.enabled() ? 2 : 1;
+          break;
+        }
         case gbui::SettingRow::Count:
           return;
       }
@@ -1058,6 +1166,26 @@ void GameBoyActivity::loop() {
       requestUpdate();
       return;
     }
+
+    case gbui::ActionTurboEnable:
+      turbo.confirm();
+      settings.refresh = turbo.enabled() ? 2 : 1;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+      (void)gb::save(settings, settingsAreColour);
+#endif
+      goTo(Screen::Settings);
+      return;
+
+    case gbui::ActionTurboCancel:
+      // Cancel records that the warning was READ, so it is not shown again,
+      // and leaves the setting off.
+      turbo.cancel();
+      settings.refresh = 1;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+      (void)gb::save(settings, settingsAreColour);
+#endif
+      goTo(Screen::Settings);
+      return;
 
     case gbui::ActionBackToMenu:
       goTo(running.load(std::memory_order_acquire) ? Screen::Menu : Screen::Library);
@@ -1216,7 +1344,16 @@ void GameBoyActivity::renderChrome() {
       model.settings = settings;
       model.selected = settingsSelected;
       model.sideKeysSwapped = sideKeysSwapped;
+      model.turboEnabled = turbo.enabled();
+      model.turboSupported = turbo.panelSupported();
+      model.panelLabel = turbo.panelLabel();
       gbui::buildSettings(surface, model);
+      break;
+    }
+    case Screen::TurboConfirm: {
+      gbui::TurboConfirmModel model;
+      model.panelLabel = turbo.panelLabel();
+      gbui::buildTurboConfirm(surface, model);
       break;
     }
     case Screen::Playing:

@@ -169,6 +169,24 @@ void buildSettings(toybox::Screen& screen, const SettingsModel& model) {
   rows[static_cast<int>(SettingRow::SideKeys)].value = model.sideKeysSwapped ? "B / A" : "A / B";
   rows[static_cast<int>(SettingRow::SideKeys)].actionValue = static_cast<int16_t>(SettingRow::SideKeys);
 
+  // TURBO. On an unvalidated panel the row is GREYED and says which panel it
+  // found, rather than being hidden: PLAN.md asks for exactly that, and a row
+  // that vanishes leaves the player unable to tell an unsupported screen from
+  // a missing feature.
+  char turboValue[72];
+  rows[static_cast<int>(SettingRow::Turbo)].label = "TURBO";
+  rows[static_cast<int>(SettingRow::Turbo)].actionValue = static_cast<int16_t>(SettingRow::Turbo);
+  if (model.turboSupported) {
+    rows[static_cast<int>(SettingRow::Turbo)].toggle = true;
+    rows[static_cast<int>(SettingRow::Turbo)].toggleChecked = model.turboEnabled;
+    rows[static_cast<int>(SettingRow::Turbo)].subtitle = "FASTER UPDATES, FOR GAMES ONLY";
+  } else {
+    std::snprintf(turboValue, sizeof(turboValue), "NOT SUPPORTED ON THIS SCREEN (%s)",
+                  model.panelLabel != nullptr ? model.panelLabel : "?");
+    rows[static_cast<int>(SettingRow::Turbo)].enabled = false;
+    rows[static_cast<int>(SettingRow::Turbo)].subtitle = turboValue;
+  }
+
   fui::ListProps list;
   list.items = rows;
   list.count = static_cast<uint16_t>(SettingRow::Count);
@@ -192,11 +210,41 @@ void buildSettings(toybox::Screen& screen, const SettingsModel& model) {
   credit.maxLines = 2;
   const fui::Rect line = screen.takeBottom(34, toybox::kGutter);
   screen.target().text(line, "PORTED FROM INK-BOY BY THEBITSWORLD. CORES: PEANUT-GB, WALNUT-CGB.", credit);
+}
 
-  // Turbo belongs here, and it is deliberately absent in item 4: PLAN.md
-  // strips every fast-refresh path until item 6 puts them back behind the
-  // confirm dialog and the panel gate. The settings FIELD survives
-  // (gameboy::Settings::refresh), so nothing has to change shape then.
+void buildTurboConfirm(toybox::Screen& screen, const TurboConfirmModel& model) {
+  toyboxChrome(screen, "TURBO");
+
+  // Cancel on the BOTTOM, Enable above it: the same order every other
+  // two-door screen in this fork uses, so the destructive-sounding one is not
+  // where the finger expects the safe one.
+  fui::ButtonProps cancel;
+  cancel.label = "CANCEL";
+  cancel.action = ActionTurboCancel;
+  screen.button(cancel, screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+
+  fui::ButtonProps enable;
+  enable.label = "ENABLE";
+  enable.action = ActionTurboEnable;
+  screen.button(enable, screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+
+  const fui::Rect area = screen.body();
+  fui::TextStyle body;
+  body.font = toybox::kBodyFont;
+  body.align = fui::TextAlign::Left;
+  body.maxLines = 8;
+  // The warning verbatim from gameboy::kTurboWarning, so the dialog and the
+  // state machine's test cannot disagree about what the player was told.
+  screen.target().text(fui::makeRect(area.x, area.y, area.width, 220), gameboy::kTurboWarning, body);
+
+  if (model.panelLabel != nullptr && model.panelLabel[0] != '\0') {
+    char panel[48];
+    std::snprintf(panel, sizeof(panel), "THIS SCREEN: %s", model.panelLabel);
+    fui::TextStyle small;
+    small.font = toybox::kTileFont;
+    small.align = fui::TextAlign::Left;
+    screen.target().text(fui::makeRect(area.x, static_cast<int16_t>(area.y + 232), area.width, 26), panel, small);
+  }
 }
 
 }  // namespace gbui

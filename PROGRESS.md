@@ -116,7 +116,7 @@ pass now.
 | 3. Hangman | **done, pushed** | `3836d685` |
 | 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
 | 5. BLE gamepad support | not started (depends on 4) | |
-| 6. Turbo mode | not started (depends on 4) | |
+| 6. Turbo mode | **app half done + tested; SDK driver patch NOT ported** | `(pending)` |
 | 7. Release prep | not started | |
 
 ## Pushed
@@ -305,6 +305,67 @@ Doing it properly costs three layers:
 Ink-boy's own implementations of (3) are a direct model, though its snapshot
 struct spells the contacts differently (`contacts[i].nx` against this fork's
 `points[i].point`).
+
+## Item 6: turbo mode
+
+**Half done, and the half that is done is the half with teeth.**
+
+Done, and host-tested (1088 checks in `host-tests/gameboy`, 103887 in
+`host-tests/ui`):
+
+- `GameBoyTurbo.h`, the state machine. It keeps FOUR facts apart that a single
+  bool conflates: the panel is validated, the player's preference, the warning
+  has been acknowledged, and **the panel is being driven right now**. Only the
+  last one ever reaches the display, and the only thing that can make it true
+  is being told the emulator screen is live.
+- Every exit PLAN.md names drops it: quit, the in-game menu, sleep, low
+  battery, a crash, an OTA start. They are one function called from six places
+  rather than six places each remembering to clear a flag, and the test walks
+  all seven entry points and asserts the driving stops while the PREFERENCE
+  survives. Mutation-checked: making `onSleep()` a no-op fails the suite.
+- Reset at boot is structural, not a step: nothing persists `driving`, so a
+  fresh `Turbo` is never driving and a crash mid-game cannot carry it over.
+- The confirm dialog with PLAN.md's exact wording, shown once. Cancel counts as
+  having READ the warning, so it is not shown again, and Back out of the dialog
+  is a cancel rather than a dismissal.
+- The panel gate: an enabled preference carried to an unvalidated panel is
+  DROPPED, so a card moved between two readers cannot silently arm turbo on the
+  one that was never validated. The settings row greys out and names the panel
+  it found (`NOT SUPPORTED ON THIS SCREEN (SSD1677-00)`) rather than hiding.
+- `goTo()` is the single chokepoint: every screen change arms or drops turbo, so
+  there is no path that enters the emulator without arming it.
+
+**Not done: the SDK driver patch.** `applyTurboToDisplay()` is the one place
+the SDK calls go, and today it only logs. The five additions still have to be
+ported onto `freeink-sdk` `gb/main` from Ink-boy:
+
+| Call | Where |
+|---|---|
+| `setFastRefreshTuning` | `FreeInkDisplay.{h,cpp}` |
+| `setFastRefreshDuScale` | `FreeInkDisplay.{h,cpp}` |
+| `setFastRefreshDiffWindow` | `FreeInkDisplay.{h,cpp}` |
+| `setDisplaySpiHz` | `FreeInkDisplay.{h,cpp}` |
+| `lastRefreshTimings` | `FreeInkDisplay.{h,cpp}`, plus `PanelDriver.h` and `Uc8279X4Driver.{h,cpp}` |
+
+Then `HalDisplay` passthroughs, which are **a new upstream seam needing a
+LOCAL_SCOPE.md row**, and the TODO in `applyTurboToDisplay()` becomes four
+lines. Nothing else in the app changes: that is what the state machine being
+done first bought.
+
+Two things confirmed while scoping it:
+
+- `pulseScan`, `pulseFinish` and `endPulseDrive` are **out**. PLAN.md says port
+  them "only if the emulator actually uses them", and Ink-boy's Game Boy
+  sources reference none of them.
+- The driver diff is NOISY: nineteen files differ between Ink-boy's
+  `freeink-sdk/libs/display` and this fork's, including a whole
+  `Uc8179E1001Driver` that exists only in Ink-boy and has nothing to do with
+  turbo. PLAN.md warns about exactly this. It is a cherry-pick, not a directory
+  copy.
+
+The measured prize, from Ink-boy's own notes: a host-loaded DU waveform at 40%
+of frames, PLL frame rate `0x0F`, display SPI at 20MHz instead of 10, taking a
+refresh from ~680ms to ~276ms. About 1.3 updates a second to about 3.
 
 ## Needs Trevor
 

@@ -12,6 +12,7 @@
 #include "../ui/ToyboxScreen.h"
 #include "GameBoyLibrary.h"
 #include "GameBoySettings.h"
+#include "GameBoyTurbo.h"
 
 namespace gbui {
 
@@ -26,6 +27,9 @@ enum : fui::ActionId {
   ActionMenuRow = 2,
   ActionSettingRow = 3,
   ActionBackToMenu = 4,
+  // The turbo warning's two buttons.
+  ActionTurboEnable = 5,
+  ActionTurboCancel = 6,
 };
 
 struct LibraryModel {
@@ -50,7 +54,7 @@ struct MenuModel {
   bool saved = false;
 };
 
-enum class SettingRow : int { Layout = 0, TouchControls, ShowTitle, SideKeys, Count };
+enum class SettingRow : int { Layout = 0, TouchControls, ShowTitle, SideKeys, Turbo, Count };
 
 struct SettingsModel {
   gameboy::Settings settings;
@@ -58,11 +62,25 @@ struct SettingsModel {
   // Which of A/B the side keys press. PLAN.md: "the side keys map to A/B by
   // default and can be changed in settings".
   bool sideKeysSwapped = false;
+  // Turbo's four facts, read rather than re-derived: the row has to say
+  // whether it is on, and when it cannot be used it has to say which panel it
+  // found.
+  bool turboEnabled = false;
+  bool turboSupported = false;
+  const char* panelLabel = "";
+};
+
+// The confirm dialog PLAN.md asks for the first time turbo is turned on. A
+// screen of its own rather than a row state, because it carries a warning that
+// has to be read.
+struct TurboConfirmModel {
+  const char* panelLabel = "";
 };
 
 void buildLibrary(toybox::Screen& screen, const LibraryModel& model);
 void buildMenu(toybox::Screen& screen, const MenuModel& model);
 void buildSettings(toybox::Screen& screen, const SettingsModel& model);
+void buildTurboConfirm(toybox::Screen& screen, const TurboConfirmModel& model);
 
 // How many library rows fit one page, from the band the list is given. Shared
 // with the Activity so paging and drawing cannot disagree about the count.

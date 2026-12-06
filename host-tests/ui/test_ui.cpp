@@ -6752,9 +6752,6 @@ void testTheSettingsShowAndRouteEveryRow() {
   CHECK(!other.target.drew("PORTRAIT"));
   CHECK(other.target.drew("B / A"));
 
-  // TURBO is deliberately absent until item 6 adds the SDK calls, the confirm
-  // dialog and the panel gate. Asserted so adding it is a conscious change.
-  CHECK(!out.target.drew("TURBO"));
 
   // The Ink-boy credit, which PLAN.md asks the app's About text to carry. It
   // lives on this screen rather than behind one more tap, so it has to actually
@@ -6772,6 +6769,78 @@ void testTheSettingsShowAndRouteEveryRow() {
     CHECK(event.action == gbui::ActionSettingRow);
     CHECK(event.value == static_cast<int16_t>(gbui::SettingRow::Layout));
   }
+}
+
+
+// TURBO's row, which PLAN.md requires to be greyed out with the panel named
+// when the screen is not the validated one -- not hidden. A row that vanishes
+// leaves the player unable to tell an unsupported screen from a missing
+// feature.
+void testTheTurboRowSaysWhyItCannotBeUsed() {
+  gbui::SettingsModel model;
+  model.turboSupported = false;
+  model.panelLabel = "SSD1677-00";
+  Rendered off;
+  buildGb<gbui::SettingsModel, gbui::buildSettings>(off, model);
+  CHECK(off.target.drew("TURBO"));
+  bool named = false;
+  for (const auto& run : off.target.texts) {
+    if (run.text.find("NOT SUPPORTED") != std::string::npos && run.text.find("SSD1677-00") != std::string::npos) {
+      named = true;
+    }
+  }
+  CHECK(named);
+
+  // On the validated panel it is a toggle that reads the preference.
+  model.turboSupported = true;
+  model.panelLabel = "UC8279-68";
+  model.turboEnabled = false;
+  Rendered on;
+  buildGb<gbui::SettingsModel, gbui::buildSettings>(on, model);
+  CHECK(on.target.drew("TURBO"));
+  bool stillRefuses = false;
+  for (const auto& run : on.target.texts) {
+    if (run.text.find("NOT SUPPORTED") != std::string::npos) stillRefuses = true;
+  }
+  CHECK(!stillRefuses);
+  CHECK(on.has(gbui::ActionSettingRow));
+  CHECK(!on.interactions.overflowed());
+}
+
+// The confirm dialog must actually carry the warning, and both doors have to
+// route: a dialog whose ENABLE cannot be tapped is a feature nobody can turn on.
+void testTheTurboDialogWarnsAndBothDoorsRoute() {
+  gbui::TurboConfirmModel model;
+  model.panelLabel = "UC8279-68";
+  Rendered out;
+  buildGb<gbui::TurboConfirmModel, gbui::buildTurboConfirm>(out, model);
+
+  // The warning, and specifically the part about the screen's life. Checked by
+  // substring against the shared constant rather than a copy of the sentence.
+  bool warned = false;
+  bool mentionsLife = false;
+  for (const auto& run : out.target.texts) {
+    if (run.text.find("Turbo drives the screen") != std::string::npos) warned = true;
+    if (run.text.find("shorten the screen's life") != std::string::npos) mentionsLife = true;
+  }
+  CHECK(warned);
+  CHECK(mentionsLife);
+  CHECK(out.target.drew("ENABLE"));
+  CHECK(out.target.drew("CANCEL"));
+  CHECK(out.has(gbui::ActionTurboEnable));
+  CHECK(out.has(gbui::ActionTurboCancel));
+
+  for (const char* label : {"ENABLE", "CANCEL"}) {
+    const FakeTarget::TextRun* run = out.target.find(label);
+    CHECK(run != nullptr);
+    if (run == nullptr) continue;
+    const int y = run->rect.y + run->rect.height / 2;
+    const fui::ActionId want =
+        std::string(label) == "ENABLE" ? gbui::ActionTurboEnable : gbui::ActionTurboCancel;
+    CHECK(out.tap(run->rect.x + 2, y).action == want);
+    CHECK(out.tap(run->rect.x + run->rect.width - 2, y).action == want);
+  }
+  CHECK(!out.interactions.overflowed());
 }
 
 // --- hangman ---------------------------------------------------------------
@@ -19220,6 +19289,8 @@ int main() {
   testTheMenuDisablesSaveWithoutABattery();
   testTheMenuAndTheLibraryDoNotShareAnAction();
   testTheSettingsShowAndRouteEveryRow();
+  testTheTurboRowSaysWhyItCannotBeUsed();
+  testTheTurboDialogWarnsAndBothDoorsRoute();
   testEveryPixelOfAKeyResolvesToThatKey();
   testNoTwoKeysOverlapAndAllTwentySixExist();
   testTheKeyboardStaysOnThePanelAndOffTheChrome();

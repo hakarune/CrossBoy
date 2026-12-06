@@ -56,6 +56,7 @@
 #include "GameBoyLibrary.h"
 #include "GameBoyRom.h"
 #include "GameBoySettings.h"
+#include "GameBoyTurbo.h"
 #include "core/walnut_cgb_port.h"
 
 extern "C" {
@@ -99,6 +100,8 @@ class GameBoyActivity final : public Activity {
     // The in-game menu, which is where Resume/Save/Settings/Quit live.
     Menu,
     Settings,
+    // The confirm dialog turbo raises the first time it is turned on.
+    TurboConfirm,
   };
 
   enum class TouchControl : uint8_t {
@@ -207,6 +210,15 @@ class GameBoyActivity final : public Activity {
   bool sideKeysSwapped = false;
   int settingsSelected = -1;
   bool savedRecently = false;
+
+  // Turbo. The state machine owns every rule; this class only tells it which
+  // screen is live and hands `driving()` to the display. PLAN.md item 6's SDK
+  // calls do not exist in this fork yet, so `applyTurboToDisplay()` is the one
+  // place they go and today it only logs -- which keeps the state machine, the
+  // dialog and the gate all testable and real before the driver lands.
+  gameboy::Turbo turbo;
+  void readPanelForTurbo();
+  void applyTurboToDisplay();
 
   std::string romPath;
   char savePath[gameboy::kMaxPathLength] = {};

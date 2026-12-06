@@ -15,6 +15,7 @@
 #include "GameBoyLibrary.h"
 #include "GameBoyRom.h"
 #include "GameBoySettings.h"
+#include "GameBoyTurbo.h"
 
 using namespace gameboy;
 
@@ -478,6 +479,173 @@ void testTheRefreshFieldSurvivesForItemSix() {
   }
 }
 
+
+// --- turbo mode ------------------------------------------------------------
+//
+// PLAN.md item 6's host test: "turbo never stays active outside the game
+// screen, whatever the exit path." That is the whole point of this suite, and
+// it is checked against EVERY exit the plan names rather than one of them.
+
+Turbo validatedPanel() {
+  Turbo turbo;
+  turbo.setPanel(true, "UC8279-68");
+  return turbo;
+}
+
+void testTurboIsOffAtBootAndNeedsAValidatedPanel() {
+  // A fresh Turbo is the boot state, and PLAN.md says turbo is reset at boot no
+  // matter what. Nothing persists `driving`, so that is structural rather than
+  // a step somebody has to remember.
+  Turbo fresh;
+  CHECK(!fresh.driving());
+  CHECK(!fresh.enabled());
+  CHECK(!fresh.acknowledged());
+  CHECK(!fresh.panelSupported());
+  CHECK(fresh.availability() == TurboAvailability::UnsupportedPanel);
+
+  // On an unsupported panel nothing can turn it on, and entering the game
+  // screen does not start driving.
+  CHECK(fresh.toggle() == Turbo::Request::Refused);
+  CHECK(!fresh.enabled());
+  fresh.enterGameScreen();
+  CHECK(!fresh.driving());
+  // Even a confirm that should never have been raised cannot arm it.
+  fresh.confirm();
+  CHECK(!fresh.enabled());
+  fresh.enterGameScreen();
+  CHECK(!fresh.driving());
+  CHECK(!fresh.needsConfirmation());
+
+  Turbo good = validatedPanel();
+  CHECK(good.panelSupported());
+  CHECK(good.availability() == TurboAvailability::Available);
+  CHECK(std::string(good.panelLabel()) == "UC8279-68");
+  CHECK(kValidatedVariant == 0x68);
+}
+
+// The confirm dialog, which PLAN.md asks for the FIRST time turbo is turned on.
+void testTheWarningIsShownOnceAndCancelCountsAsSeen() {
+  Turbo turbo = validatedPanel();
+  CHECK(turbo.needsConfirmation());
+  CHECK(turbo.toggle() == Turbo::Request::NeedsConfirmation);
+  // Asking is not enabling: until the dialog is answered turbo stays off.
+  CHECK(!turbo.enabled());
+
+  turbo.cancel();
+  // Cancel leaves it off but the warning has been READ, so it is not shown
+  // again.
+  CHECK(!turbo.enabled());
+  CHECK(turbo.acknowledged());
+  CHECK(!turbo.needsConfirmation());
+  // The next toggle enables straight away rather than asking twice.
+  CHECK(turbo.toggle() == Turbo::Request::Enabled);
+  CHECK(turbo.enabled());
+
+  // Turning it OFF never asks.
+  CHECK(turbo.toggle() == Turbo::Request::Disabled);
+  CHECK(!turbo.enabled());
+  CHECK(!turbo.needsConfirmation());
+
+  // And the Enable path, from a fresh one.
+  Turbo other = validatedPanel();
+  CHECK(other.toggle() == Turbo::Request::NeedsConfirmation);
+  other.confirm();
+  CHECK(other.enabled());
+  CHECK(other.acknowledged());
+
+  // The wording is a constant, so the dialog and this test cannot disagree
+  // about what the player was told.
+  CHECK(std::string(kTurboWarning).find("2-3x faster") != std::string::npos);
+  CHECK(std::string(kTurboWarning).find("shorten the screen's life") != std::string::npos);
+  CHECK(std::string(kTurboWarning).find("games only") != std::string::npos);
+}
+
+// THE LOAD-BEARING ONE. Turbo may drive the panel on the emulator screen and
+// nowhere else, out of every exit PLAN.md names.
+void testTurboNeverSurvivesLeavingTheGameScreen() {
+  // Each exit, applied to a turbo that IS driving, must stop it.
+  using Exit = void (Turbo::*)();
+  const Exit exits[] = {&Turbo::onQuit,       &Turbo::onMenuOpened, &Turbo::onSleep,
+                        &Turbo::onLowBattery, &Turbo::onCrash,      &Turbo::onOtaStart,
+                        &Turbo::leaveGameScreen};
+  int covered = 0;
+  for (const Exit exit : exits) {
+    Turbo turbo = validatedPanel();
+    turbo.confirm();
+    CHECK(turbo.enabled());
+    turbo.enterGameScreen();
+    CHECK(turbo.driving());  // the one place it may be true
+    (turbo.*exit)();
+    CHECK(!turbo.driving());
+    // The PREFERENCE survives the exit -- leaving a game does not forget that
+    // the player wants turbo -- while the DRIVING does not.
+    CHECK(turbo.enabled());
+    ++covered;
+  }
+  // All six of PLAN.md's exits plus the generic one, so adding an alias without
+  // a test cannot go unnoticed.
+  CHECK(covered == 7);
+}
+
+// Turning the setting off while the game is on screen stops the panel at once:
+// there is no path where the player disables turbo and it keeps driving.
+void testDisablingTurboStopsDrivingImmediately() {
+  Turbo turbo = validatedPanel();
+  turbo.confirm();
+  turbo.enterGameScreen();
+  CHECK(turbo.driving());
+  CHECK(turbo.toggle() == Turbo::Request::Disabled);
+  CHECK(!turbo.driving());
+  CHECK(!turbo.enabled());
+  // Re-entering the game screen with the preference off does not start it.
+  turbo.enterGameScreen();
+  CHECK(!turbo.driving());
+}
+
+// A preference restored from the card cannot arm turbo on its own, and an
+// enabled preference carried to an UNVALIDATED panel is dropped -- a card moved
+// between two readers must not silently arm turbo on the one never validated.
+void testRestoringAPreferenceDoesNotStartDriving() {
+  Turbo turbo = validatedPanel();
+  turbo.restore(/*enabled=*/true, /*acknowledged=*/true);
+  CHECK(turbo.enabled());
+  CHECK(turbo.acknowledged());
+  // Restoring is not entering.
+  CHECK(!turbo.driving());
+  turbo.enterGameScreen();
+  CHECK(turbo.driving());
+
+  Turbo unsupported;
+  unsupported.setPanel(false, "SSD1677-00");
+  unsupported.restore(/*enabled=*/true, /*acknowledged=*/true);
+  CHECK(!unsupported.enabled());
+  unsupported.enterGameScreen();
+  CHECK(!unsupported.driving());
+  CHECK(unsupported.availability() == TurboAvailability::UnsupportedPanel);
+  CHECK(std::string(unsupported.panelLabel()) == "SSD1677-00");
+}
+
+// Entering and leaving repeatedly must not drift: driving tracks the screen,
+// not a count of transitions.
+void testEnteringAndLeavingIsIdempotent() {
+  Turbo turbo = validatedPanel();
+  turbo.confirm();
+  for (int i = 0; i < 20; ++i) {
+    turbo.enterGameScreen();
+    CHECK(turbo.driving());
+    turbo.enterGameScreen();  // twice in a row
+    CHECK(turbo.driving());
+    turbo.onMenuOpened();
+    CHECK(!turbo.driving());
+    turbo.onMenuOpened();  // and twice out
+    CHECK(!turbo.driving());
+  }
+  // A leave with no matching enter is harmless.
+  Turbo cold = validatedPanel();
+  cold.onSleep();
+  CHECK(!cold.driving());
+}
+
 }  // namespace
 
 int main() {
@@ -495,6 +663,13 @@ int main() {
   testEveryRowOpensTheGameItNames();
 
   testSettingsRoundTrip();
+
+  testTurboIsOffAtBootAndNeedsAValidatedPanel();
+  testTheWarningIsShownOnceAndCancelCountsAsSeen();
+  testTurboNeverSurvivesLeavingTheGameScreen();
+  testDisablingTurboStopsDrivingImmediately();
+  testRestoringAPreferenceDoesNotStartDriving();
+  testEnteringAndLeavingIsIdempotent();
   testAnOlderFileStillLoads();
   testACorruptSettingsFileIsRefusedWhole();
   testTheTwoProfilesAreSeparateFiles();
