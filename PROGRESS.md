@@ -45,12 +45,19 @@ So the honest reading is: one real red, and it is a screenshot deliverable.
 | 3. Hangman | **done** | `3836d685` |
 | 4. Game Boy app | **written, never compiled for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
 | 5. BLE gamepad | **parser, decoder, scan, report dispatch and the 3a capture dump done; Controllers screen NOT written** | SDK `a715d04` `3dbfc8b` `698732e` `70ec548` `12b5c49` |
-| 6. Turbo mode | **state machine, gate, dialog and SDK API done; UC8279 driver impl HELD BACK** | `d39fedcc` `a96abfba` + SDK `59ca9f8` |
+| 6. Turbo mode | **done in software, unvalidated on hardware** -- state machine, gate, dialog, SDK API and the UC8279 register/waveform port, all host-tested and mutation-checked. `_diffWindow` deliberately not ported. | `d39fedcc` `a96abfba` + SDK `59ca9f8` `PENDING-SDK` |
 | 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
 
-Nothing is on a `wip/` branch: no item failed an audit, and the two incomplete
-items (5, 6) are incomplete in a way that is safe to ship -- a gamepad that
-cannot pair and a turbo switch that does nothing, both saying so on screen.
+Nothing is on a `wip/` branch: no item failed an audit. Item 5 is the one
+incomplete item, and it is incomplete in a way that is safe to ship -- a gamepad
+that can be seen and decoded but not yet paired or mapped, which the Controllers
+row says on screen.
+
+Item 6 is now software-complete: turbo really does change the panel's
+temperature, frame rate and waveform. What is NOT verified is the panel's
+*response* -- the speed and the ghosting -- which only CHECKPOINT 4 can show.
+Turbo stays off until a player turns it on, and it is gated to the one validated
+controller variant.
 
 ## Pushed
 
@@ -85,7 +92,7 @@ app). 3a, 3b and 4 need items 5 and 6 finished.
 | The simulator and every screenshot | needs a build | `scripts_local/sim.sh`, `scripts_local/sim-shot.sh` |
 | `host-tests/site`'s three cards | a card needs a shot AND an honest alt text describing it | shoot, then add three `<article>` blocks |
 | 13 suites that need an exec bit, Docker, or pid visibility | Android shared storage has no exec bit | listed under "Deferred to build machine" below |
-| The UC8279 turbo driver merge | the two drivers have diverged; needs the panel | see "Item 6" below |
+| Judging turbo on the panel | the host test proves which bytes reach the panel, not what the panel does with them | CHECKPOINT 4 |
 | The local release tag | a tag for an image that was never built | after `gh_release_x4pro` passes |
 
 ## One bug found by reading, not by a test
@@ -250,7 +257,7 @@ pass now.
 | 3. Hangman | **done, pushed** | `3836d685` |
 | 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
 | 5. BLE gamepad support | **parser, decoder and scan done; connect and app screens not started** | SDK `a715d04` `3dbfc8b` |
-| 6. Turbo mode | **state machine, gate, dialog and SDK API done; UC8279 driver impl held back** | `d39fedcc` + SDK `59ca9f8` |
+| 6. Turbo mode | **done in software, unvalidated on hardware**; UC8279 register and waveform port landed | `d39fedcc` + SDK `59ca9f8` `PENDING-SDK` |
 | 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
 
 ## Pushed
@@ -616,46 +623,93 @@ uc8253_murphy, uc8253_power, uc8279c_a4.
 fork-owned function. Recorded in LOCAL_SCOPE.md precisely because the plan
 predicted a seam and there is none.
 
-### HELD BACK: the UC8279 driver implementation
+### The UC8279 driver implementation: PORTED
 
-This is where the TSSET/PLL register writes, the scaled DU LUT and the
-changed-rectangle refresh actually live, and it is **deliberately not ported**.
+The TSSET/PLL register writes and the scaled DU waveform now live in
+`freeink-sdk/.../src/driver/Uc8279X4Driver.{h,cpp}`, so turbo is a real panel
+change rather than a no-op. It was held back earlier in this run on the belief
+that it could not be tested here; that was wrong. `test/host/run_pro.py`
+compiles the driver, and the fake `EpdBus` records every command byte and
+payload, which makes PLAN.md's own acceptance criterion -- "with turbo off the
+auditor diffs the refresh calls made" -- directly testable.
 
-The two drivers have DIVERGED. This fork's `Uc8279X4Driver` has
-`displayWindow()`, `X4ProTextAa`, `writeGrayscalePlaneStrip()` and
-`setReaderRefresh()`; Ink-boy's has **none** of them -- its SDK forked before
-they existed. Worse, Ink-boy's turbo `_diffWindow` is its own independent
-changed-rectangle path that **overlaps this fork's `displayWindow()`**.
+What was ported:
 
-So porting it is not a cherry-pick, it is a merge of two implementations of
-overlapping behaviour, at panel-register level, on hardware this machine does
-not have and cannot compile for. PLAN.md warned about exactly this: "port only
-the additions, not Ink-boy's older copies of unrelated code."
+- **TSSET**, the forced temperature, tunable for Fast refreshes only.
+- **PLL**, the frame rate. Stock never writes PLL in `startBwRefresh` at all,
+  so the write is gated on a `_pllWritten` cache whose resting value is 0,
+  meaning "whatever `begin()` wrote". With turbo off nothing is written and the
+  refresh is byte-for-byte what it was before the patch. Leaving a game writes
+  `_cfg.pll` back exactly once, not on every pass.
+- **The scaled DU bank.** `loadScaledDuLut()` uploads `kUc8279X3_BwDu` -- which
+  this fork already had, in `src/lut/Uc8279X3Luts.h` -- with each phase's frame
+  count scaled, levels and repeats untouched.
+- **The PSR REG bit**, which stock CLEARS to select the panel's built-in
+  waveform. It is kept only when a scaled bank was just loaded, because
+  otherwise the panel ignores the upload and silently runs the OTP waveform --
+  a turbo that did nothing.
 
-What that costs: turbo is a complete, tested, safe no-op until somebody does
-that merge on the build machine. What it buys: turbo-OFF is provably identical
-to stock today, because every base virtual is a no-op, so nothing in this run
-can have changed how the reader drives its screen.
+Everything is Fast-refresh-only. A full refresh during a game -- the periodic
+de-ghost, or turbo's own cleaning pass -- runs the panel's waveform at the
+panel's rate, which matters because that is the refresh whose job is to undo
+DU's ghosting.
 
-The reference for the merge is
-`../inkboy/freeink-sdk/libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.{h,cpp}`
-(a 632-line diff, of which the pulse-drive half is out of scope), and
-CHECKPOINT 4 is the only way to validate it.
+**Why scaling this bank needs no DC repair.** The driver's `makeQualityBank()`
+goes to real trouble after time-scaling the four-grey waveform: it nudges
+phases until the VSH and VSL frame counts cancel again, because a naive cut
+breaks DC balance. `loadScaledDuLut()` does none of that, and the reason is
+measurable: every table in the DU bank drives **at most one rail**, so there are
+no opposing phases for scaling to unbalance. Scaling shrinks each table's charge
+while keeping its sign -- strictly less DC stress than stock. A test asserts the
+single-rail property, so a future bank that drives both rails fails loudly
+instead of quietly cooking the panel.
 
-Two things confirmed while scoping it:
+Tests, in `test/host/test_pro.cpp`:
 
-- `pulseScan`, `pulseFinish` and `endPulseDrive` are **out**. PLAN.md says port
-  them "only if the emulator actually uses them", and Ink-boy's Game Boy
-  sources reference none of them.
-- The driver diff is NOISY: nineteen files differ between Ink-boy's
-  `freeink-sdk/libs/display` and this fork's, including a whole
-  `Uc8179E1001Driver` that exists only in Ink-boy and has nothing to do with
-  turbo. PLAN.md warns about exactly this. It is a cherry-pick, not a directory
-  copy.
+| Test | What it pins |
+|---|---|
+| `testTurboOffIsByteIdenticalToStock` | stock vs all-knobs-zero traces equal command-for-command and byte-for-byte, PLUS the literal stock bytes (TSSET `0x5A`, no PLL write, no bank, PSR REG clear, CDI `0xD7`) |
+| `testTurboOnChangesExactlyTheRegistersItShould` | each knob moves only its own register |
+| `testAFullRefreshIsStockEvenWithTurboConfigured` | turbo is Fast-only |
+| `testTheScaledDuBankKeepsLevelsAndShortensPhases` | levels and repeats preserved, phases shortened, 100% is a no-op |
+| `testTheDuBankIsSingleRailSoScalingCannotUnbalanceIt` | the DC-stress argument above |
+| `testTheStockFrameRateComesBackAfterTurbo` | leaving a game restores `_cfg.pll`, exactly once |
 
-The measured prize, from Ink-boy's own notes: a host-loaded DU waveform at 40%
-of frames, PLL frame rate `0x0F`, display SPI at 20MHz instead of 10, taking a
-refresh from ~680ms to ~276ms. About 1.3 updates a second to about 3.
+A trap worth recording: the FIRST refresh after `begin()` is promoted to a full
+clear, so a test that measures it is not measuring a Fast refresh at all. The
+first version of these tests did exactly that and passed while proving nothing.
+`refreshTrace()` settles with one refresh before measuring.
+
+Mutation-checked, 8 mutants: tuned TSSET ignored, PLL guard removed, PLL cache
+never updated, PSR REG bit not kept, each of the three `fast` guards dropped,
+and the levels/repeats guard dropped. Seven caught. The eighth is recorded in
+the test as a deliberate survivor: dropping `if (pos < 1 || pos > 4) continue;`
+is behaviourally EQUIVALENT on this bank, because every level and repeat byte
+in `kUc8279X3_BwDu` has low six bits of 0 or 1 and scaling only moves a byte
+above 1. The guard stays because it is what makes the function safe for a bank
+that is not this one, and the test says so, so it does not get "simplified"
+away later on the strength of a green suite.
+
+#### Still NOT ported, on purpose
+
+- **`_diffWindow`**, Ink-boy's changed-rectangle refresh. It is an independent
+  second implementation of behaviour this fork already has in
+  `displayWindow()`, and merging two changed-rectangle paths at register level
+  needs the panel to judge. The SDK API and the app's call site both exist and
+  are no-ops; turning it on is a one-line driver change. `GameBoyActivity.cpp`
+  says so at the call.
+- **`pulseScan` / `pulseFinish` / `endPulseDrive`.** PLAN.md says port them
+  "only if the emulator actually uses them", and Ink-boy's Game Boy sources
+  reference none of them.
+- **The refresh timing instrumentation.** `lastRefreshTimings` stays the base
+  class's no-op: the members needed `micros()`, which is not available in the
+  driver header here.
+
+The measured prize, from Ink-boy's own notes: the DU waveform at 40% of frames,
+PLL `0x0F`, SPI at 20MHz instead of 10, taking a refresh from ~680ms to ~276ms.
+About 1.3 updates a second to about 3. **None of that is verified here** -- the
+host test proves which bytes go to the panel, not what the panel does with
+them. CHECKPOINT 4 is the only way to confirm the speed and judge the ghosting.
 
 ## Item 7: release prep
 
