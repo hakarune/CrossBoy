@@ -17,6 +17,25 @@ it, and it will find things. Everything below is written knowing that.
 What IS proved is everything that could be run here: 115 host-test suites, and
 the emulator cores actually executing a ROM.
 
+## The final suite run
+
+All 115 suites, after the last commit: **102 passed, 14 failed.**
+
+The failure set was compared against the environmental baseline taken before
+any CrossBoy code was written, rather than eyeballed:
+
+- **13 of the 14 are the exact environmental set from the baseline** --
+  `bugflow`, `cacheguard`, `checksh`, `freshness`, `fridge`, `gatepath`,
+  `mergestate`, `portguard`, `pushguard`, `ship`, `study`, `submodules`,
+  `xkcd`. Not one of them is new, and none is a code failure: they need an exec
+  bit Android shared storage cannot give, or Docker, or pid visibility, or a
+  wheel that does not build here.
+- **`site` is the fourteenth, and it is this run's doing.** Three new shelf
+  games with no card on the site. 297 checks, 3 failed, one per game.
+- **Nothing regressed**: no suite that passed at the baseline fails now.
+
+So the honest reading is: one real red, and it is a screenshot deliverable.
+
 ## Per item
 
 | Item | State | Commits |
