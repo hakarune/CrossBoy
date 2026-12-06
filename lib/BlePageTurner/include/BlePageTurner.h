@@ -230,6 +230,36 @@ Peer found(uint8_t index);
 Peer linked();
 bool takeConnectFailure(char* out, size_t outLen);
 
+// --- CROSSBOY: gamepad mode ------------------------------------------------------
+//
+// ONE RADIO, ONE OWNER. There is a single NimBLE stack and a single
+// BleKeyboardHost behind it, so the Game Boy app does not get its own radio; it
+// borrows this one, and a lease says so out loud.
+//
+// While a lease is held, radioVerdict stops applying the page turner's policy:
+// not reading, no remote chosen, the page not painted, the user's page-turner
+// setting, the idle timer. None of those are true of somebody holding a
+// controller in front of a game, and any one of them would take the radio away
+// mid-play. The heap rules still apply in full, and a card handed to USB still
+// wins, because neither of those is policy.
+//
+// The lease does NOT survive leaving the app. releaseRadioForGamepad() stops the
+// radio rather than handing it over warm, so the page turner's next start is a
+// clean one that reconnects its own bond; and sleep drops the lease whatever the
+// app did, so a crash on the emulator screen cannot leave the reader's radio
+// owned by a game that is gone.
+//
+// The app must not start or stop NimBLE itself. These two calls are the seam.
+//
+// Takes the radio for a gamepad and starts it now, on the calling task. False
+// when the stack could not come up (the heap rules refused it); the lease is
+// not held in that case, so nothing has to be released.
+bool takeRadioForGamepad();
+// Gives it back: drops the lease and stops the stack, so page-turner mode is
+// what the next reader tick starts. Safe to call when no lease is held.
+void releaseRadioForGamepad();
+bool gamepadLeaseHeld();
+
 // One raw edge of the linked remote. Key events are drained on the way: while the settings
 // screen is open the remote's input belongs to it.
 struct Event {

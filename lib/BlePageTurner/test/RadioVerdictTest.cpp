@@ -32,6 +32,63 @@ RadioInputs with(const Phase phase, F change) {
   return in;
 }
 
+// CROSSBOY: a gamepad lease, which is the Game Boy app saying the radio is its
+// business rather than the page turner's. Tested directly against radioVerdict
+// because the Runtime's heapInputs() does not carry the lease at all, so the
+// phase restriction below is the only layer a test can actually reach.
+TEST(RadioVerdictTest, AGamepadLeaseDecidesPolicyAndNeverPhysics) {
+  const auto leased = [](const Phase phase, auto change) {
+    RadioInputs in = reading(phase);
+    in.gamepadLease = true;
+    change(in);
+    return in;
+  };
+  const auto nothing = [](RadioInputs&) {};
+
+  // POLICY: every page-turner reason to refuse stops applying. Each of these
+  // would otherwise take the radio away from a player mid-game.
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, nothing)), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.enabled = false; })), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.where = Where::Elsewhere; })), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.hasBond = false; })), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.pageShown = false; })), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.idleStopped = true; })), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.bookIndexing = true; })), Why::Ok);
+  EXPECT_EQ(radioVerdict(leased(Phase::Running, [](RadioInputs& i) {
+              i.linked = false;
+              i.idleMs = kIdleOffMs * 10;
+            })),
+            Why::Ok);
+
+  // PHYSICS: the heap phases are untouched. No lease can make the stack fit,
+  // and a lease that reached here would turn a refusal into a start that
+  // cannot work -- or, on the S3, into a book with no block left to read.
+  // Short in total: HeapLow, which never asks for a restart.
+  EXPECT_EQ(radioVerdict(leased(Phase::BeforeStart,
+                                [](RadioInputs& i) { i.heap = {kMinimumFreeBytes - 1, kMinimumLargestBlockBytes}; })),
+            Why::HeapLow);
+  // Enough bytes, no block the stack can take: HeapInPieces.
+  EXPECT_EQ(radioVerdict(leased(Phase::BeforeStart,
+                                [](RadioInputs& i) { i.heap = {kStartFreeBytes - 1, kMinimumLargestBlockBytes}; })),
+            Why::HeapInPieces);
+  EXPECT_EQ(radioVerdict(leased(Phase::BeforeStart,
+                                [](RadioInputs& i) { i.heap = {kStartFreeBytes, kMinimumLargestBlockBytes - 1}; })),
+            Why::HeapInPieces);
+  EXPECT_EQ(radioVerdict(leased(Phase::JustStarted,
+                                [](RadioInputs& i) { i.heap = {kStartFreeBytes, kMinimumLargestBlockBytes - 1}; })),
+            Why::HeapInPieces);
+
+  // And the card is not policy either: a gamepad cannot outrank the filesystem
+  // a host is writing to.
+  EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.storageBusy = true; })), Why::StorageBusy);
+  EXPECT_EQ(radioVerdict(leased(Phase::Running, [](RadioInputs& i) { i.storageBusy = true; })), Why::StorageBusy);
+
+  // No lease: nothing above changed for the page turner.
+  RadioInputs plain = reading(Phase::Idle);
+  plain.enabled = false;
+  EXPECT_EQ(radioVerdict(plain), Why::Off);
+}
+
 TEST(RadioVerdictTest, Table) {
   const Row rows[] = {
       // --- Idle: may this book visit ask for the radio ---

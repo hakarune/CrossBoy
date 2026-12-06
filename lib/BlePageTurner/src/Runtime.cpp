@@ -49,6 +49,9 @@ bool connectRequested = false;
 std::atomic<Why> startRefusal{Why::Ok};
 // The start in flight was asked for at Home (S3 profile): its heap rules differ. Set by the starter.
 std::atomic<bool> startFromHome{false};
+// CROSSBOY: the Game Boy app holds the radio for a gamepad (BlePageTurner.h).
+// Atomic because the app's task sets it and tick() on the main loop reads it.
+std::atomic<bool> gamepadLease{false};
 // Written by the start (one at a time), read by the main loop once no start is in flight.
 Tracker heapTracker{port::restartMemo()};
 
@@ -102,6 +105,7 @@ RadioInputs inputsFor(const Phase phase, const Scene& s) {
   in.idleStopped = radioIdleStopped.load(std::memory_order_relaxed);
   in.hasBond = config->peerAddr[0] != '\0';
   in.linked = true;
+  in.gamepadLease = gamepadLease.load(std::memory_order_relaxed);
   return in;
 }
 
@@ -571,7 +575,14 @@ bool stopNow(const uint32_t timeoutMs) {
   return true;
 }
 
-bool beforeSleep(const uint32_t timeoutMs) { return stopNow(timeoutMs); }
+bool beforeSleep(const uint32_t timeoutMs) {
+  // CROSSBOY: belt and braces. The app releases its lease on the way out, but a
+  // lease that outlived its app would leave the reader's radio owned by a game
+  // that is gone -- and the reader would never get page-turner mode back. Sleep
+  // is the one place every path reaches, so it is dropped here unconditionally.
+  gamepadLease.store(false, std::memory_order_relaxed);
+  return stopNow(timeoutMs);
+}
 
 void settleStart() {
   // Never stop a start that is still in flight: its task owns the NimBLE discovery, and a
@@ -654,6 +665,31 @@ bool switchOff() {
   return detail::suspend(1000);
 }
 
+bool takeRadioForGamepad() {
+  // Set first, so the start's own verdicts already know the radio has an owner:
+  // the app is typically not in the reader and may have the page turner off, and
+  // either would refuse the start at Phase::Idle.
+  gamepadLease.store(true, std::memory_order_relaxed);
+  if (startSync()) return true;
+  // The stack did not come up -- the heap refused it, and no lease can change
+  // that. Drop it again so a failed take leaves nothing to release, and so the
+  // reader's own rules are back in charge immediately.
+  gamepadLease.store(false, std::memory_order_relaxed);
+  return false;
+}
+
+void releaseRadioForGamepad() {
+  if (!gamepadLease.exchange(false, std::memory_order_relaxed)) return;
+  // Stopped, not handed over warm. The stack is still bonded and subscribed to
+  // a gamepad; page-turner mode is a fresh start that reconnects the reader's
+  // own remote, and the next reader tick does exactly that.
+  radioIdleStopped.store(false, std::memory_order_relaxed);
+  readerStartDeferred.store(false, std::memory_order_relaxed);
+  detail::suspend(1000);
+}
+
+bool gamepadLeaseHeld() { return gamepadLease.load(std::memory_order_relaxed); }
+
 bool service() {
   port::poll();
   if (pairing.addr[0] == '\0' || !port::connected() ||
@@ -672,7 +708,8 @@ bool pair(const char* addr, const char* name) {
   // Only a candidate until it links: a pairing that fails must not replace a bonded choice with
   // an address the stack cannot reconnect.
   pairing = Pairing{};
-  if (!config->enabled || !switchOn() || !port::connect(addr)) return false;
+  const bool allowed = config->enabled || gamepadLease.load(std::memory_order_relaxed);
+  if (!allowed || !switchOn() || !port::connect(addr)) return false;
   strncpy(pairing.addr, addr, sizeof(pairing.addr) - 1);
   strncpy(pairing.name, name, sizeof(pairing.name) - 1);
   return true;
