@@ -40,9 +40,14 @@ Game Boy app, which has never been compiled for the target.
 1. **Checkpoint 1**, the baseline. Proves the fork did not break the reader.
 2. **Checkpoint 2**, the Game Boy app.
 
-Checkpoints 3a, 3b and 4 belong to work items that are not written yet; they are
-listed at the foot so the order is visible, but there is nothing to flash for
-them.
+3. **Checkpoint 3a**, the Stadia descriptor capture. Reachable now, and worth
+   doing early: it is the one thing only a device can provide, and it retires
+   the constructed descriptor the gamepad tests currently lean on. It needs its
+   own build flag, so it is a separate flash.
+
+Checkpoints 3b and 4 belong to work that is not written yet (the pairing path
+and the Controllers screen for 3b, the panel driver for 4); they are listed at
+the foot so the order is visible, but there is nothing to flash for them.
 
 Install with crosspointreader.com/install, X4 Pro, Advanced options, Custom
 `.bin`. The partition table only changes on a full serial flash, so a first
@@ -66,7 +71,7 @@ Check, in order:
 - [ ] Calibre OPDS lists books: `http://10.1.1.10:8081/opds`.
 - [ ] The web portal loads, and an upload works.
 - [ ] An existing game plays. Chess or Solitaire; anything that was there before.
-- [ ] **Settings, About: the version reads `1.16.1-crossboy.0-x4pro`.** This is
+- [ ] **Settings, About: the version reads `1.17.0-crossboy.0-x4pro`.** This is
       the one genuinely new thing to look at. If it says anything else, the
       `[crossboy]` section in `platformio.ini` is not reaching the env.
 - [ ] **Settings, Check for updates.** It should report no update and NOT offer
@@ -148,12 +153,13 @@ change plus two seams. See PROGRESS.md.
 
 ---
 
-## Not yet reachable
+## CHECKPOINT 3a -- capture the Stadia's descriptor
 
-Nothing to flash for these; the work items are not written.
+Reachable now. The other two below are not.
 
-- **CHECKPOINT 3a (capture)** -- item 5, BLE gamepad. **This one is reachable
-  now**, and it is the most useful thing a device can do for this work.
+- **CHECKPOINT 3a (capture)** -- item 5, BLE gamepad. The most useful thing a
+  device can do for this work, because it is the only thing on this list that
+  cannot be substituted for.
 
   Build with the report debug flag on, so the descriptor is printed:
 
@@ -182,6 +188,10 @@ Nothing to flash for these; the work items are not written.
   in `BleKeyboardHost.cpp` is 8000ms and is the one knob to raise; it was left
   alone because raising it affects page turners too and there was no Stadia to
   measure against.
+## Not yet reachable
+
+Nothing to flash for these; the work is not written.
+
 - **CHECKPOINT 3b (play)** -- item 5. Pair, map, play; then leave the game and
   confirm a page turner still works in the reader; re-enter and confirm the
   Stadia reconnects without re-pairing.

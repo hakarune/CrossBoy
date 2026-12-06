@@ -293,11 +293,12 @@ session restart before reporting, and the spend bought nothing.
    file is a detailed alt text describing the actual rendering, and writing one
    for an image that does not exist would be inventing it. See "Deferred to
    build machine".
-2. **A CrossBoy release must bump the PATCH, not the suffix.**
-   `1.16.1-crossboy.0` parses as 1.16.1, so a release tagged
-   `v1.16.1-crossboy.1` also parses as 1.16.1 and `isUpdateNewer()` would refuse
-   it as not newer. The `.0` is decorative. Item 7 has to bump
-   `[crossboy] version`'s third number per release.
+2. **A CrossBoy release must bump the PATCH, not the suffix.** Item 7 did
+   bump it, to **1.17.0-crossboy.0**, so this is now a standing rule rather
+   than an open task: `1.17.0-crossboy.0` parses as 1.17.0 under
+   `sscanf("%d.%d.%d")`, so a later release tagged `v1.17.0-crossboy.1` would
+   also parse as 1.17.0, compare equal, and never be offered. The suffix after
+   the three numbers is decorative. Move one of the numbers per release.
 
 ## Item 1: setup and baseline
 
@@ -321,8 +322,10 @@ Done, except where noted.
    `host-tests/devreport` was updated to pin the two facts that survive a source
    being added (every source names CrossBoy; no source is a host the device
    reports to) rather than one literal URL. 418 checks, 0 failed.
-4. Version suffix: new `[crossboy] version = 1.16.1-crossboy.0` in
-   `platformio.ini`, used by `[env:x4pro]` and `[env:gh_release_x4pro]`.
+4. Version suffix: new `[crossboy] version` in `platformio.ini`, used by
+   `[env:x4pro]` and `[env:gh_release_x4pro]`. Item 1 set it to
+   `1.16.1-crossboy.0`; **item 7 later bumped it to `1.17.0-crossboy.0`**, which
+   is the current value.
    The numbers lead and the tag follows because `OtaUpdater::isUpdateNewer()`
    parses both sides with `sscanf("%d.%d.%d")` and refuses a tag that does not
    give three numbers. `[crossplay]` is left alone on purpose:
