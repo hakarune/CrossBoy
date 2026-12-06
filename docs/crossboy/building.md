@@ -1,0 +1,167 @@
+# Building CrossBoy
+
+What a machine needs to build this firmware, what the gate is, and which parts
+cannot be built in Termux on Android (where a good deal of it was written).
+
+## What CrossBoy targets
+
+**Xteink X4 Pro only.** ESP32-S3: dual-core Xtensa, 16 MB flash, 8 MB PSRAM,
+480x800 touch e-ink on a UC8279 controller.
+
+The repository inherits every other device CrossPlay and CrossPoint support
+(`sticky`, `papermono`, `picco`, the C3-based `default`), and those still
+build, but the Game Boy app, the BLE gamepad work and Turbo were written and
+reasoned about for the X4 Pro. Turbo in particular refuses to arm on any panel
+other than UC8279 variant `0x68`, by design.
+
+| Env | What it is |
+| --- | --- |
+| `x4pro` | the dev build: `LOG_LEVEL=2`, dev serial bridge on |
+| `gh_release_x4pro` | what a release ships: `LOG_LEVEL=1`, no bridge |
+| `simulator_x4_pro` | the desktop simulator, for screenshots |
+
+## Requirements
+
+| | |
+| --- | --- |
+| PlatformIO Core | 6.x (`pip install platformio`, or the VS Code extension's copy) |
+| Platform | pinned in `platformio.ini`: pioarduino `platform-espressif32` **55.03.311** |
+| Python | 3.9+ for the `tools_local/` and `host-tests/` scripts |
+| C++ toolchain | a host compiler for the host tests (clang or gcc), C++17 |
+| CMake + GoogleTest | for the `lib/BlePageTurner` suite; gtest is fetched by CMake |
+| `uv` | for a few Python suites (`headerrow`, `wavelength`) |
+| Node | only for the website build under `site/` |
+
+The ESP32 platform pin is not advisory. It is a URL to a specific release zip,
+and PlatformIO will download roughly 1 GB of toolchain on first build.
+
+```bash
+git clone --recursive https://github.com/hakarune/CrossBoy.git
+cd CrossBoy
+git checkout crossboy/main
+git submodule update --init --recursive   # freeink-sdk at gb/main
+pio run -e x4pro
+```
+
+`--recursive` resolves only because the pinned SDK commit is pushed to
+`hakarune/freeink-sdk`. If it ever fails, the submodule pin was committed
+without being pushed -- see [upstreams.md](upstreams.md).
+
+## The gate
+
+```bash
+scripts_local/check.sh              # host tests AND every device build
+scripts_local/check.sh --tests      # host tests only, fast
+scripts_local/check.sh --committed  # verify HEAD rather than your working tree
+```
+
+**Read the verdict token, never `tail` the output:**
+
+```bash
+scripts_local/check.sh --committed 2>&1 | tee /tmp/check.log
+grep -o 'CHECKSH-VERDICT: [a-z-]*' /tmp/check.log
+```
+
+| Token | Meaning |
+| --- | --- |
+| `green` | passed, everything ran |
+| `host-green-device-skipped` | passed; nothing in the diff reaches a device |
+| `withheld` | suites passed but not on the code that ships. **Not a pass.** |
+| `failed` | red |
+| nothing at all | the run never finished: killed, crashed, or still going. **Not a pass.** |
+
+Before any merge, also:
+
+```bash
+scripts_local/merge_state.sh        # refuses to gate a mid-conflict tree
+```
+
+## Running CrossBoy's own suites directly
+
+Useful while working on one thing, and all of these run anywhere a host
+compiler does, Android included:
+
+```bash
+bash host-tests/gameboy/run.sh                      # cores, app logic, gamepad, mapping
+bash freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py   # panel driver + Turbo
+python3 host-tests/nodash/check_nodash.py           # typography gate
+bash host-tests/docsclaims/run.sh                   # docs vs code censuses
+
+# the page-turner radio suite, including CrossBoy's radio-ownership tests
+cmake -S lib/BlePageTurner/test -B build/bt && cmake --build build/bt && ctest --test-dir build/bt
+```
+
+On Android, point the CMake build dir somewhere executable (`$TMPDIR`), never
+at `/storage/emulated/0`:
+
+```bash
+cmake -S lib/BlePageTurner/test -B "$TMPDIR/bt" && cmake --build "$TMPDIR/bt" -j4 && ctest --test-dir "$TMPDIR/bt"
+```
+
+## What cannot be built in Termux on Android
+
+A substantial part of CrossBoy was written in Termux, which **cannot build
+firmware at all**: PlatformIO's ESP32 toolchains have no Android build. Do not
+try to install PlatformIO there.
+
+Three further constraints shape the tree, and all three are worked around
+rather than fixed:
+
+1. **No exec bit.** Android shared storage cannot set one, so
+   `scripts_local/check.sh`'s suite loop -- which executes each
+   `host-tests/*/run.sh` -- cannot run as a whole. Individual suites run fine
+   via `bash host-tests/<name>/run.sh`. `git config core.fileMode false` keeps
+   the mode churn out of diffs.
+2. **Nothing under `/storage/emulated/0` can be executed.** Host-test binaries
+   must be built out of tree, under `$HOME` or `$TMPDIR`. Every suite here
+   already does this; a new one must too.
+3. **No symlinks** on shared storage.
+
+So on a desktop, the first job is to run the things Android could not:
+
+```bash
+pio run -e x4pro                 # the Game Boy app and Turbo have NEVER been compiled for ESP32
+pio run -e gh_release_x4pro
+scripts_local/check.sh           # the real gate, never run whole in Termux
+scripts_local/sim.sh             # the simulator
+```
+
+**Expect compile errors on that first `pio run`.** The app's device glue was
+written against the repo's APIs by reading them, with no compiler to check it.
+What *is* verified is everything freestanding: the emulator cores, the app
+logic, the HID parser, the controller mapping, the panel driver's register
+writes, the radio-ownership rules.
+
+[PROGRESS.md](../../PROGRESS.md) lists what is deferred to a build machine.
+[CHECKPOINTS.md](../../CHECKPOINTS.md) is the hardware checklist, in flashing
+order.
+
+## Flashing
+
+Never automated from this tree, and never done from Termux.
+
+- First install from USB via [crosspointreader.com/install](https://crosspointreader.com/install):
+  X4 Pro, Advanced options, Custom `.bin`, pick `.pio/build/x4pro/firmware.bin`.
+  Worth doing once over serial rather than OTA, because the partition table
+  only changes on a full serial flash.
+- Then OTA, or `pio run -e x4pro -t upload` over USB.
+
+Work through [CHECKPOINTS.md](../../CHECKPOINTS.md) in order. Checkpoint 1 is
+the baseline (the fork did not break the reader), 2 is the Game Boy app, 3a
+captures a real gamepad descriptor, and 4 measures Turbo.
+
+## Working in Zed on a desktop
+
+```bash
+pip install platformio
+pio run -e x4pro -t compiledb      # writes compile_commands.json for clangd
+```
+
+`compile_commands.json` and `.zed/` are both gitignored. `.clang-format` is in
+the tree root; the project is formatted with it, so let Zed use it rather than
+its own defaults.
+
+If you use an AI assistant in Zed, read
+[docs/crossboy/agents.md](agents.md) first -- it has the rules that keep an
+agent from quietly breaking this tree, and the list of things in it that look
+like bugs and are not.

@@ -1,0 +1,200 @@
+# What CrossBoy changed
+
+The complete delta between CrossPlay's `xteink` branch and CrossBoy's
+`crossboy/main`: **29 commits, 87 files, about 30,000 lines added and 45
+removed**. Regenerate the raw version any time with:
+
+```bash
+git diff --stat xteink..crossboy/main
+git log --oneline xteink..crossboy/main
+git -C freeink-sdk log --oneline 58ee439..gb/main   # the SDK's own 7 commits
+```
+
+The 45 removed lines are the point of that last number: this fork **adds**.
+Nothing of the reader was rewritten, which is what keeps the next merge from
+two upstreams tractable.
+
+## Status at a glance
+
+| Item | State |
+| --- | --- |
+| 1. Setup, OTA, version | done |
+| 2. Tic-tac-toe | done |
+| 3. Hangman | done |
+| 4. Game Boy app | written, **never compiled for ESP32** |
+| 5. BLE gamepad | parser, decoder, scan, report dump, radio lease and mapping done; **Controllers screen not written** |
+| 6. Turbo mode | software-complete, **unvalidated on hardware** |
+| 7. Release prep | done except the build and the tag |
+
+[PROGRESS.md](../../PROGRESS.md) has the detail and the deferred list.
+[CHECKPOINTS.md](../../CHECKPOINTS.md) is the hardware checklist.
+
+## New: three apps on the games shelf
+
+| Directory | What |
+| --- | --- |
+| `src/apps_local/tictactoe/` | Core, Brain (negamax + alpha-beta for HARD, seeded xorshift for EASY), Flow, Screens, Activity |
+| `src/apps_local/hangman/` | Core, Words (a `.txt` parser), Flow, Screens (26-key grid), Activity |
+| `src/apps_local/gameboy/` | the emulator app; see below |
+
+All three follow `docs/building-apps.md`'s three-way split: freestanding rules,
+freestanding screen builders, thin Activity. Registered on the shelf in
+`src/apps_local/Shelf.cpp` (`kGames[]`); no app names its own destination.
+
+### The Game Boy app
+
+| File | What |
+| --- | --- |
+| `core/peanut_gb_impl.c`, `core/walnut_cgb_impl.c`, `core/walnut_cgb_port.h`, `core/walnut_cgb_color.h` | every ESP32 concern, so the vendored cores stay unmodified |
+| `GameBoyRom.{h,cpp}` | cartridge header, title, battery detection, save paths |
+| `GameBoyLibrary.{h,cpp}` | the ROM list, ordered, paged, FAT-case-aware |
+| `GameBoySettings.{h,cpp}` | the settings file: freestanding `pack`/`unpack`, V1-V4 readable |
+| `CgbDither.h` | the colour dither, byte-identical to the per-pixel Floyd-Steinberg it replaced |
+| `GameBoyScreens.{h,cpp}` | library, in-game menu, settings, turbo confirm |
+| `GameBoyTurbo.h` | Turbo's state machine |
+| `ControllerMap.{h,cpp}` | gamepad mapping, the learner, the input merge |
+| `ControllerStore.h` | per-controller persistence. **Declared only, no `.cpp` yet.** |
+| `GameBoyActivity.{h,cpp}` | the device glue, 1,500 lines, never compiled |
+
+## Vendored in
+
+`lib/PeanutGB/` and `lib/WalnutCGB/`, both **unmodified**, 14,377 lines. See
+[upstreams.md](upstreams.md) for who wrote them (not Ink-boy) and how to take
+an update.
+
+## Changed in shared code
+
+Small and deliberate. Each of these is a line a merge could silently revert, so
+each is listed with what breaks if it does.
+
+| File | Change | If a merge reverts it |
+| --- | --- | --- |
+| `platformio.ini` | `[crossboy] version = 1.17.0-crossboy.0`; both x4pro envs use it | the build claims to be CrossPlay |
+| `src/network/ReleaseSources.h` | one URL: `hakarune/CrossBoy` releases | "check for updates" offers a stock CrossPlay build that would **overwrite this firmware** |
+| `src/network/OtaUpdater.cpp` | version comparison for the fork's tag shape | updates compare wrongly |
+| `.gitmodules` | SDK points at `hakarune/freeink-sdk`, branch `gb/main` | `clone --recursive` gets upstream's SDK, and Turbo vanishes |
+| `src/apps_local/Shelf.cpp` | three new shelf entries | the apps exist but cannot be reached |
+| `src/apps_local/ui/ToyboxIcons.h`, `tools_local/toybox/icons.txt` | icons for the new apps | missing art |
+| `docs/buttons.md`, `docs/README.md`, `README.md` | censuses and docs `docsclaims` verifies | the gate goes red (which is the system working) |
+| `host-tests/nodash/check_nodash.py` | `PLAN.md` allowlisted | the typography gate goes red on the brief |
+
+### `lib/BlePageTurner` -- the gamepad radio lease
+
+The one change to a shared *subsystem*, and the one to read carefully before
+merging over it.
+
+| File | Change |
+| --- | --- |
+| `src/RadioPolicy.h` | `RadioInputs::gamepadLease`, and a branch in `radioVerdict` |
+| `include/BlePageTurner.h` | `takeRadioForGamepad()`, `releaseRadioForGamepad()`, `gamepadLeaseHeld()` |
+| `src/Runtime.cpp` | the lease flag; `beforeSleep()` drops it; `pair()` honours it |
+| `test/RadioOwnershipTest.cpp` | 14 new cases |
+| `test/RadioVerdictTest.cpp` | the policy-versus-physics table |
+
+The design in one line: **a lease overrides policy and never physics.** Not
+reading, no bond, the page not painted, the user's page-turner setting and the
+idle timer all stop applying; the heap rules and a card handed to USB still
+win. Both halves are tested, and 131 pre-existing tests are untouched (145/145
+total).
+
+## The SDK fork (`freeink-sdk`, branch `gb/main`)
+
+Seven commits on top of the pin CrossPlay was using:
+
+| Commit | What |
+| --- | --- |
+| `a715d04` | parse HID report maps into a `GamepadLayout` |
+| `3dbfc8b` | list gamepads in the scan (appearance `0x03C4`/`0x03C3`, HID-service advertisers); sort by RSSI; `kMaxDiscovered` 32 |
+| `698732e` | scan tests against appearance-only advertisers |
+| `59ca9f8` | the Turbo display API, as **no-op** `PanelDriver` virtuals |
+| `70ec548` | decode gamepad reports and hand them to the app |
+| `12b5c49` | dump the report map as pasteable C, for Checkpoint 3a |
+| `0352e7c` | the UC8279 Turbo implementation |
+
+New files: `libs/network/BleKeyboardHost/{include/HidGamepad.h,src/HidGamepad.cpp}`
+-- freestanding, so a descriptor's bytes can be checked without a radio.
+
+### What Turbo actually does to the panel
+
+In `Uc8279X4Driver`, Fast refreshes only:
+
+- **TSSET**, the forced temperature, tunable.
+- **PLL**, the frame rate, to `0x0F`. Stock never writes PLL during a refresh,
+  so the write is gated on `_pllWritten`, whose resting value of 0 means
+  "whatever `begin()` wrote". Turbo-off therefore writes nothing and is
+  **byte-identical** to the pre-port driver, asserted against the recorded bus
+  traffic.
+- **The DU waveform**, host-loaded from `kUc8279X3_BwDu` with each phase scaled
+  to 40% of its frame count, levels and repeats untouched.
+- **The PSR REG bit**, kept only when a scaled bank was uploaded -- otherwise
+  the panel ignores the upload and silently runs the OTP waveform.
+
+Scaling needs no DC repair, unlike the four-grey bank: every DU table drives at
+most one rail, so there are no opposing phases for scaling to unbalance. A test
+asserts that, so a future bank driving both rails fails loudly.
+
+Measured prize, from Ink-boy's notes and **not verified here**: a refresh from
+about 680 ms to about 276 ms, roughly 1.3 to 3 updates a second. The host test
+proves which bytes reach the panel, not what the panel does with them.
+Checkpoint 4 is the only way to know.
+
+## Borrowed designs, and from whom
+
+| From | What was taken | Where |
+| --- | --- | --- |
+| Ink-boy | the Game Boy app's shape: activity, ROM library, CGB dithering, settings file format, host smoke tests, the Turbo driver patch | `src/apps_local/gameboy/`, the SDK driver |
+| Ink-boy | the default HID keyboard usages, byte for byte, so a card it wrote still reads | `GameBoySettings.h` (`kDefaultControllerUsages`) |
+| Bluepad32 (Apache-2.0, read as reference) | nothing adapted. Its Stadia/Xbox descriptions informed the default button tables, which are **constructed, not captured** | `ControllerMap.h` |
+| Peanut-GB, Walnut-CGB | the emulation itself, vendored unmodified | `lib/` |
+
+Two deliberate departures from Ink-boy, both because this tree's rules differ:
+
+1. Ink-boy opens settings with a raw SdFat `FsFile`. This fork may not --
+   everything goes through `HalFile`, which takes `storageMutex` (SdFat issue
+   #518), and the emulator runs on its own task.
+2. Ink-boy's turbo took no render lock. Here `applyTurboToDisplay()` needs one,
+   but `renderingMutex` is **not recursive** and two callers already hold it,
+   so it takes an explicit `lockHeld` parameter.
+
+## Tests added
+
+| Suite | Checks |
+| --- | --- |
+| `host-tests/gameboy/run.sh` | 5 parts: cores (900 frames of state equivalence), dither, app logic (1,088), HID gamepad (309), controller mapping (337), dual-core link |
+| `host-tests/tictactoe/`, `host-tests/hangman/` | the two games' rules |
+| `lib/BlePageTurner/test/` | radio ownership, 14 cases |
+| `freeink-sdk/.../test/host/test_pro.cpp` | Turbo: stock-identical, per-register, the DU bank, DC balance, the restore |
+| `freeink-sdk/.../BleKeyboardHost/test/host/` | 807 checks |
+
+`host-tests/gameboy/descriptors/` holds the HID descriptors, each with its
+provenance written down. `synthetic_gamepad.h` and `stadia_shaped.h` are
+**constructed** and say so; Checkpoint 3a replaces the latter with a capture.
+
+## Bugs found and fixed during the work
+
+Kept because each is a trap the next person can fall into.
+
+| Bug | How it was found |
+| --- | --- |
+| `applyTurboToDisplay()` took a non-recursive lock two callers already held -- would hang the device on exit | reading, not a test |
+| Stock never wrote PLL in `startBwRefresh`, so an unconditional write was itself a deviation | the byte-identical Turbo test |
+| The grayscale paths restore `_cfg.pll` behind the Turbo cache's back | reading the other PLL writers |
+| The learner's per-question baseline swallowed a press arriving with a release | mutation |
+| `sameName` used the ordering comparator, so `ZELDA.gb` != `zelda.GB` on FAT | review |
+| `kAxisMin` was `-512` against `kAxisMax` 511, so "fully left" read harder than "fully right" | review |
+| Five buffers too small, a 4.3 KB stack temporary, 1 KB path buffers per loop iteration | `fmtwidth`, review |
+| A failed ROM load discarded its error; a SAVED badge never cleared; library paging was unreachable; the menu and library shared one action id | review |
+| A mutation reported "caught" whose anchor never applied -- a green result for a test that never ran | re-running it from a Python driver |
+
+## Known gaps
+
+| Gap | Why |
+| --- | --- |
+| Nothing has been compiled for ESP32 | no toolchain on Android; expect errors on the first `pio run` |
+| Controllers screen, auto-reconnect, hand-back UI | not written |
+| `ControllerStore` has no `.cpp` | not written |
+| Single-finger touch only | needs an SDK multi-touch accessor plus two seams |
+| `_diffWindow` not ported | overlaps `displayWindow()`; needs the panel |
+| Turbo unmeasured | Checkpoint 4 |
+| Stadia descriptor and default tables constructed, not captured | Checkpoint 3a |
+| `PROGRESS.md` predates the lease and the mapping module | update it next |

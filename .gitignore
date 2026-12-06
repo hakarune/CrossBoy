@@ -36,6 +36,22 @@ lib/EpdFont/scripts/output/
 # (worktrees, scheduled-task locks, settings.local, scout CLEANUP.md) out.
 .claude/*
 !.claude/skills/
+
+# Other AI assistants' local state. Same rule as .claude above: the INSTRUCTIONS
+# an agent should follow are tracked (docs/crossboy/agents.md, AGENTS.md), and
+# the per-machine scratch an agent keeps beside them is not. Several of these
+# directories hold API keys or chat transcripts, which have no business in a
+# public repository.
+.cursor/
+.aider*
+.continue/
+.gemini/
+.opencode/
+.windsurf/
+.roo/
+.github-copilot/
+AGENTS.local.md
+CLAUDE.local.md
 /managed_components
 /.dummy
 /CMakeLists.txt
@@ -108,3 +124,16 @@ site/wikipedia/mock/shards/
 # make the NEXT ship.sh die at its own preflight until somebody cleared it.
 dist/
 .pio/
+
+# CrossBoy: read-only reference clones of OTHER projects, kept inside the tree
+# so they travel with it between machines but never reach a commit.
+#
+# reference/inkboy is Ink-boy at the pinned commit the port was read against.
+# It is a REFERENCE, never a merge source and never a build input: nothing
+# under src/, lib/ or freeink-sdk/ reads a byte of it, and deleting the whole
+# directory changes nothing that compiles. 276 MB, of which 180 MB is somebody
+# else's git history, which is the entire reason it is ignored rather than
+# vendored -- see docs/crossboy/upstreams.md and
+# tools_local/crossboy/fetch-reference.sh, which recreates it from scratch.
+/reference/*
+!/reference/README.md

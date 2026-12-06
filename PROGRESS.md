@@ -44,7 +44,7 @@ So the honest reading is: one real red, and it is a screenshot deliverable.
 | 2. Tic-tac-toe | **done** | `3836d685` |
 | 3. Hangman | **done** | `3836d685` |
 | 4. Game Boy app | **written, never compiled for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
-| 5. BLE gamepad | **parser, decoder, scan, report dispatch and the 3a capture dump done; Controllers screen NOT written** | SDK `a715d04` `3dbfc8b` `698732e` `70ec548` `12b5c49` |
+| 5. BLE gamepad | **parser, decoder, scan, report dispatch, the 3a capture dump, the radio lease and the controller mapping done; Controllers SCREEN not written** | SDK `a715d04` `3dbfc8b` `698732e` `70ec548` `12b5c49` + `3b268673` `61b70862` `cccf452b` |
 | 6. Turbo mode | **done in software, unvalidated on hardware** -- state machine, gate, dialog, SDK API and the UC8279 register/waveform port, all host-tested and mutation-checked. `_diffWindow` deliberately not ported. | `d39fedcc` `a96abfba` + SDK `59ca9f8` `PENDING-SDK` |
 | 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
 
@@ -572,6 +572,101 @@ they do not prove a Stadia works. The suite names those tests `...Shaped...` so
 the two claims cannot be confused.
 
 CHECKPOINT 3a is the capture, and CHECKPOINTS.md has the steps.
+
+## Item 5, continued: the radio lease and the controller mapping
+
+Written after the final summary above was first assembled, so read these two
+sections as part of item 5 rather than as an appendix.
+
+### The gamepad radio lease (`3b268673`)
+
+PLAN.md's "one radio, one owner", and the acceptance host test the plan asks
+for ("entering and leaving the game restores page-turner mode").
+
+The problem: the Game Boy app needs the radio on a screen where every one of
+the page turner's conditions is false. Not reading. Possibly no remote ever
+chosen. Possibly the page turner switched off entirely. And a player who takes
+40 seconds to find their controller's pairing button looks exactly like a
+reader lying idle on a table, which is what `kIdleOffMs` exists to switch off.
+Any one of those would take the radio away mid-play.
+
+So the app borrows the radio and says so, through three calls in
+`lib/BlePageTurner/include/BlePageTurner.h`:
+`takeRadioForGamepad()`, `releaseRadioForGamepad()`, `gamepadLeaseHeld()`.
+
+**A lease overrides POLICY and never PHYSICS.** That line is the design:
+
+| Stops applying under a lease | Still wins over a lease |
+| --- | --- |
+| not reading | the heap rules (no lease makes the stack fit) |
+| no remote chosen | a card handed to USB |
+| the page not painted | |
+| the user's page-turner setting | |
+| the idle timer | |
+
+Both halves are asserted. The heap half needed a direct `radioVerdict` test,
+because the Runtime's `heapInputs()` never carries the lease at all -- so at
+the Runtime layer alone, a mutant that let a lease override the heap phases is
+EQUIVALENT, and only a policy-level test can kill it.
+
+The lease does not survive the app. `releaseRadioForGamepad()` stops the radio
+rather than handing it over warm, because the stack is still bonded and
+subscribed to a gamepad and the reader's remote needs its own start.
+`beforeSleep()` drops a lease unconditionally -- a lease outliving its app would
+leave the reader's radio owned by a game that is gone, with nothing left to
+give page-turner mode back.
+
+One behaviour change outside the lease: `pair()` required `config->enabled`, so
+the Controllers screen could not have paired a controller for a player who does
+not use a page turner. It now also accepts a held lease.
+
+145/145 in the suite, with all 131 pre-existing tests unchanged.
+Mutation-checked, 9 mutants, all caught.
+
+### Controller mapping, the learner and the input merge (`61b70862`, `cccf452b`)
+
+`src/apps_local/gameboy/ControllerMap.{h,cpp}`, freestanding, 337 host checks.
+
+The split that matters: `parseGamepadReportMap` already answered "where in the
+report are the buttons", which is the pad's business and not negotiable. This
+answers "which of them does the player want to be A", which is a preference.
+Keeping them apart is what lets an unknown pad work with a mapping a player
+makes in thirty seconds.
+
+- **Default tables** for Stadia and Xbox BLE, plus a generic fallback so an
+  unknown pad is still playable. **Constructed from public descriptions**, the
+  same standing as `descriptors/stadia_shaped.h`; nobody has held either pad
+  against this code, and CHECKPOINT 3a is expected to change one of them. The
+  header says so at length, because a default presented as a fact is worse than
+  no default.
+- **`MapLearner`**, the "press the button for A" flow. Rising edges only, and
+  never a button already used: without the first, one held press fills every
+  remaining input in four reports; without the second, a player who presses the
+  same button twice silently loses an input.
+- **`fromGamepad()`**, which ORs mapped direction buttons with the hat and
+  stick rather than replacing them, and **`merge()`**, which is OR so that
+  touching the screen cannot switch the controller off.
+
+`ControllerStore.h` is **declared only** -- no `.cpp`, and nothing includes it.
+Its header records the decision behind it: mappings go in a file of their own
+rather than in the per-colour settings file, because the same pad drives a
+`.gb` and a `.gbc` and storing it twice would let the two copies disagree.
+
+Two things the mutation pass found, both worth keeping in view:
+
+1. **A real bug.** `advance()` re-took the button baseline for every question,
+   and the comment claimed that stopped a held button answering twice. It did
+   not -- `lastButtons_` already records held buttons, so the edge rule covered
+   that alone. What the reset actually did was eat a legitimate press: a player
+   who releases A and presses B between two samples sends ONE report with B
+   down and A up, and the baseline threw it away. Fixed in `cccf452b`.
+2. **A false green.** A mutant reported "caught" whose search string had been
+   mangled by shell quoting, so no mutation was ever applied. Re-run from a
+   Python driver, where a missed anchor asserts rather than passing silently.
+   It is genuinely caught. The lesson is in `docs/crossboy/agents.md`.
+
+15 mutants over the two commits, 13 caught, 2 documented as unreachable (one
+provably equivalent, one a guard no test can reach from the current tables).
 
 ## Item 6: turbo mode
 
