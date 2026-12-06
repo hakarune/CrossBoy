@@ -269,6 +269,11 @@ void GameBoyActivity::applyTurboToDisplay(const bool lockHeld) {
     const auto apply = [&]() {
       display.setFastRefreshTuning(0, driving ? kTurboPll : 0);
       display.setFastRefreshDuScale(driving ? kTurboDuPercent : 0);
+      // Asked for, but the UC8279 driver deliberately does not implement it:
+      // CrossBoy already has its own changed-rectangle path in
+      // displayWindow(), and the two overlap. Harmless -- the PanelDriver base
+      // is a no-op -- and left in so turning it on is a one-line driver
+      // change rather than an app change. See PROGRESS.md.
       display.setFastRefreshDiffWindow(driving);
       display.setDisplaySpiHz(driving ? kTurboSpiHz : 0);
     };
