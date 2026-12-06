@@ -209,6 +209,14 @@ options, **Custom .bin**, and pick CrossBoy's `firmware.bin`. It checks
 `github.com/hakarune/CrossBoy` for updates, not CrossPlay's releases -- a
 CrossPlay build installed over the top would take the Game Boy app with it.
 
+**Building it, working on it, or merging upstream into it:
+[docs/crossboy/](docs/crossboy/README.md).** Four files there cover the build
+requirements, the upstream chain and how to stay current with it, everything
+this fork changed, and the rules for AI assistants. Two things to know before
+anything else: no part of the device code has ever been compiled (it was
+written where no ESP32 toolchain runs), and the emulation itself is Peanut-GB
+by Mahyar Koshkouei, not Ink-boy's work.
+
 ### ROMs go in `/Games/GB/`
 
 `.gb` and `.gbc`, on the SD card. **CrossBoy ships no ROMs**; these are your own

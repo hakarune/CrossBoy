@@ -144,6 +144,13 @@ qualifying suffix (`study-deck-format.md`, `xkcd-viewing-plan.md`). Not every
 app has a doc; one earns a doc when something about it would be rediscovered
 the hard way otherwise.
 
+**CrossBoy's own documentation lives in [crossboy/](crossboy/README.md)**: the
+build requirements, the upstream chain and how to merge from it, the complete
+record of what this fork changed, and the rules for AI assistants. A directory
+rather than four root files because CrossBoy is a fork of a fork of a fork and
+"which upstream owns this" is the question that keeps coming up; keeping its
+answers together is what makes them findable.
+
 **How the work itself is run lives in [workflow/](workflow/)**: the board and
 its cards, the orchestrator's runbook, the contract every worker session holds
 to, and the record of what Mario himself reported as against what our own side

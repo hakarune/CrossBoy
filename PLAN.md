@@ -41,7 +41,8 @@ In this repo:
 - `src/apps_local/Shelf.cpp`: the single list of games and apps
 - `lib/BlePageTurner/`: the radio abstraction (`RadioPort.h`, `SdkRadio.cpp`)
 
-Reference only, never a merge source: Ink-boy, cloned to `../inkboy` from
+Reference only, never a merge source: Ink-boy, cloned to `reference/inkboy`
+(originally `../inkboy`; moved inside the tree and gitignored) from
 `https://github.com/hellominecraft913-dev/Ink-boy`.
 
 ### Hard constraint: Bluetooth Classic is impossible
@@ -185,7 +186,7 @@ an existing game.
 Port Ink-boy's emulator as a CrossPlay app. No driver patch in this item: every
 display call must be one CrossPlay's `HalDisplay` already has.
 
-**Sources in `../inkboy`**
+**Sources in `reference/inkboy`**
 | From | To |
 |---|---|
 | `lib/PeanutGB/` (MIT, Mahyar Koshkouei) | `lib/PeanutGB/` as-is |
@@ -328,7 +329,7 @@ the Stadia reconnects without re-pairing.
    - `Uc8279X4Driver.{h,cpp}`
    - `pulseScan`, `pulseFinish` and `endPulseDrive` only if the emulator actually
      uses them.
-   Diff `../inkboy/freeink-sdk/libs/display` against this repo's SDK. Port only
+   Diff `reference/inkboy/freeink-sdk/libs/display` against this repo's SDK. Port only
    the additions, not Ink-boy's older copies of unrelated code.
 2. Defaults are untouched. With tuning at (0,0), DU scale 0, diff window off and
    SPI at the driver default, every refresh must behave exactly like stock.
