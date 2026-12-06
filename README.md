@@ -201,6 +201,65 @@ Every release is flashed to a real X4 Pro and a real Sticky before it ships.
 That is still a small field record, so if you install it, please
 [say what happened](https://github.com/ma-r-s/crossplay/issues), either way.
 
+## CrossBoy: the Game Boy, the word lists, and Turbo
+
+CrossBoy is this fork plus an emulator and two more games. Install it the same
+way as anything else here: crosspointreader.com/install, X4 Pro, Advanced
+options, **Custom .bin**, and pick CrossBoy's `firmware.bin`. It checks
+`github.com/hakarune/CrossBoy` for updates, not CrossPlay's releases -- a
+CrossPlay build installed over the top would take the Game Boy app with it.
+
+### ROMs go in `/Games/GB/`
+
+`.gb` and `.gbc`, on the SD card. **CrossBoy ships no ROMs**; these are your own
+dumps. The folder is created on first use and the web portal's file manager can
+reach it, so you can upload from a phone without taking the card out.
+
+Saves are written beside the ROM as `.sav` -- on a timer while you play, when
+you quit, and before the device sleeps. The game you played last gets a
+CONTINUE row at the top of the list.
+
+### Hangman word lists go in `/Games/hangman/`
+
+One word per line, one file per category, named after the file. Lists written
+by hand are the expected case: blank lines, Windows line endings, mixed case
+and duplicates are all handled. A word with a character no key can guess is
+skipped rather than silently shortened, and an empty or missing folder falls
+back to a built-in list and says so on screen.
+
+### Controllers are Bluetooth LE only
+
+**A Bluetooth Classic pad can never work here, and that is the chip rather than
+a missing feature.** The ESP32-S3's radio is BLE-only -- no BR/EDR at all -- so
+a Classic controller cannot even be detected. That rules out the 8BitDo Zero 2
+and most generic pads sold as "Bluetooth" with no qualifier.
+
+A BLE HID pad can work. The Stadia controller in Bluetooth mode is BLE 4.2;
+hold **Y + Stadia for two seconds** and its light flashes orange for pairing.
+Xbox Wireless controllers are BLE on firmware 5.x and later.
+
+**Gamepad support is not finished.** The descriptor parser and the scan are
+done; the pairing path and the Controllers screen are not. Treat pads as
+not-yet-working.
+
+### Turbo makes the screen faster and may shorten its life
+
+The panel takes about 680ms a refresh, which is about 1.3 pictures a second.
+Turbo drives it harder for roughly two to three times that.
+
+> **Turbo drives the screen outside its normal limits for about 2-3x faster
+> updates. It may shorten the screen's life. Use it for games only.**
+
+It is off by default, it asks you to accept that warning once, and it is only
+offered on the panel it was validated on (UC8279 variant 0x68) -- on any other
+screen the row is greyed out and tells you which panel it found. It is scoped
+to the emulator screen and reset to stock on every way out, including sleep, a
+crash and an OTA starting, and it is reset at boot regardless, so a crash
+mid-game cannot leave the reader running in turbo.
+
+**Turbo does nothing yet.** The setting, the warning and the scoping are in;
+the panel-driver half is not ported. The switch is safe to leave alone.
+
 ## What it does over the network
 
 Most of the shelf never touches the network. Of the parts that do:
