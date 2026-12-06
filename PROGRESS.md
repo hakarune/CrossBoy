@@ -115,7 +115,7 @@ pass now.
 | 2. Tic-tac-toe | **done, pushed** | `3836d685` |
 | 3. Hangman | **done, pushed** | `3836d685` |
 | 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
-| 5. BLE gamepad support | not started (depends on 4) | |
+| 5. BLE gamepad support | **parser + decoder done and tested; scan, connect and app screens not started** | SDK `a715d04` |
 | 6. Turbo mode | **app half done + tested; SDK driver patch NOT ported** | `(pending)` |
 | 7. Release prep | not started | |
 
@@ -305,6 +305,62 @@ Doing it properly costs three layers:
 Ink-boy's own implementations of (3) are a direct model, though its snapshot
 struct spells the contacts differently (`contacts[i].nx` against this fork's
 `points[i].point`).
+
+## Item 5: BLE gamepad
+
+**The parser half is done and proved. The radio half is not started.**
+
+### Done: the report map (SDK `gb/main`, commit `a715d04`)
+
+`libs/network/BleKeyboardHost/{include,src}/HidGamepad.*` -- freestanding
+C++17, no NimBLE and no Arduino, so a descriptor's bytes can be checked against
+the layout they describe with no radio. 309 checks in `host-tests/gameboy`.
+
+Why a parser at all: the existing `BleKeyboardHost` decodes KEYBOARD reports,
+where the boot protocol fixes the layout. A gamepad has no such agreement, and
+the only thing that says where its buttons are is the descriptor it publishes.
+Parsing it is what makes a pad nobody has seen work without a per-device table.
+
+The cases it handles, each because a real descriptor contains it: report IDs
+with a separate bit position each; Constant padding, which occupies bits and
+must advance the offset; the usage PAGE and not just the number; Gamepad and
+Joystick collections but not Mouse or Keyboard; sign-extended Logical Minimum;
+axes scaled to one symmetric range; and the three different hat ranges pads
+actually use.
+
+Mutation-checked, four mutations. Three died at once; the fourth survived and
+exposed a test passing for the WRONG REASON -- the vendor-collection case was
+caught by the collection gate, not the usage-page gate -- so a descriptor with
+a vendor field inside the gamepad collection was added and it now dies.
+
+### Not started: everything that touches the radio
+
+PLAN.md item 5's remaining tasks, all in the SDK fork:
+
+1. **Scan** -- also accept gamepad appearance `0x03C4`, joystick `0x03C3`, and
+   HID-service advertisers with no name; show unnamed devices by address; sort
+   by RSSI; raise `kMaxDiscovered` if memory allows.
+2. **The gamepad event callback** beside the existing keyboard and raw ones,
+   so the layout and the decoder above actually get fed.
+3. **Connect robustness**, which is what the Stadia's repeated failures are
+   about: encrypt and bond BEFORE subscribing, write a CCCD for every Input
+   Report characteristic, use report protocol mode, a longer connect timeout
+   with backoff, and a debug log at every step.
+4. **The app half** -- a Controllers screen in Game Boy settings, per-controller
+   button mapping with Stadia and Xbox defaults, auto-reconnect, the input
+   merge, and hand-back to page-turner mode on exit.
+5. **Radio-ownership tests** using `test/FakeRadio`.
+
+### The descriptor is still constructed, not captured
+
+`host-tests/gameboy/descriptors/` holds three descriptors and its README says
+plainly which is which. `stadia_shaped.h` is **built from public descriptions,
+not captured from a device** -- PLAN.md allows exactly that until CHECKPOINT
+3a. So the tests prove the parser handles the SHAPES a pad of that kind uses;
+they do not prove a Stadia works. The suite names those tests `...Shaped...` so
+the two claims cannot be confused.
+
+CHECKPOINT 3a is the capture, and CHECKPOINTS.md has the steps.
 
 ## Item 6: turbo mode
 

@@ -69,6 +69,17 @@ APP="$ROOT/src/apps_local/gameboy"
   -o "$BUILD_DIR/test_gameboy"
 "$BUILD_DIR/test_gameboy"
 
+# The HID report-map parser and the gamepad decoder, from the SDK fork. It is
+# freestanding on purpose -- no NimBLE, no Arduino -- which is what lets a
+# descriptor's bytes be checked against the layout they describe without a
+# radio. The descriptors themselves are in descriptors/, with their provenance.
+BLEHID="$ROOT/freeink-sdk/libs/network/BleKeyboardHost"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 \
+  -I"$BLEHID/include" -I"$HERE" \
+  "$BLEHID/src/HidGamepad.cpp" test_gamepad.cpp \
+  -o "$BUILD_DIR/test_gamepad"
+"$BUILD_DIR/test_gamepad"
+
 # Both cores in one relocatable link. PEANUT_GB_HEADER_ONLY is NOT set here on
 # purpose: this is the compile that emits the core's definitions, and the point
 # is that the two of them do not collide.
