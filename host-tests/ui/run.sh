@@ -61,6 +61,10 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/tictactoe/TicTacToeScreens.cpp \
   ../../src/apps_local/hangman/HangmanScreens.cpp \
   ../../src/apps_local/hangman/HangmanWords.cpp \
+  ../../src/apps_local/gameboy/GameBoyScreens.cpp \
+  ../../src/apps_local/gameboy/GameBoyLibrary.cpp \
+  ../../src/apps_local/gameboy/GameBoyRom.cpp \
+  ../../src/apps_local/gameboy/GameBoySettings.cpp \
   ../../src/apps_local/toybattle/ToyBattleScreens.cpp \
   ../../src/apps_local/toybattle/ToyBattleMenus.cpp \
   ../../src/apps_local/toybattle/ToyBattleHowTo.cpp \

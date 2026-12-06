@@ -25,6 +25,7 @@
 #include "../../src/apps_local/connections/ConnectionsScreens.h"
 #include "../../src/apps_local/dungeon/DungeonScreens.h"
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
+#include "../../src/apps_local/gameboy/GameBoyScreens.h"
 #include "../../src/apps_local/go/GoScreens.h"
 #include "../../src/apps_local/hackernews/HackerNewsScreens.h"
 #include "../../src/apps_local/hangman/HangmanScreens.h"
@@ -6523,6 +6524,254 @@ void testMurdleMenuHeadlineIsTheDoorAcrossItsWidth() {
   }
   CHECK(out.target.drew("NEW CASE"));
   CHECK(!out.interactions.overflowed());
+}
+
+// --- game boy --------------------------------------------------------------
+
+template <typename Model, void (*Build)(toybox::Screen&, const Model&)>
+void buildGb(Rendered& out, const Model& model) {
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, device(), noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  Build(screen, model);
+}
+
+gameboy::Library threeRoms() {
+  gameboy::Library lib;
+  gameboy::addRom(lib, "ALLEYWAY.gb", false);
+  gameboy::addRom(lib, "MARIO.gbc", false);
+  gameboy::addRom(lib, "ZELDA.gb", true);
+  gameboy::sortByName(lib);
+  return lib;
+}
+
+// An empty /Games/GB/ must say where to put a ROM rather than drawing an empty
+// list: a blank screen with a header is indistinguishable from a broken scan.
+void testAnEmptyRomFolderSaysWhereToPutOne() {
+  gameboy::Library empty;
+  gbui::LibraryModel model;
+  model.library = &empty;
+  model.empty = true;
+  Rendered out;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(out, model);
+  CHECK(out.target.drew("GAME BOY"));
+  bool mentionsFolder = false;
+  for (const auto& run : out.target.texts) {
+    if (run.text.find("/GAMES/GB/") != std::string::npos) mentionsFolder = true;
+  }
+  CHECK(mentionsFolder);
+  // Nothing is tappable, so a tap on the explanation cannot open a game.
+  CHECK(!out.has(gbui::ActionLibraryRow));
+  CHECK(!out.interactions.overflowed());
+
+  // A null library is the same screen, not a crash.
+  gbui::LibraryModel none;
+  Rendered b;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(b, none);
+  CHECK(!b.has(gbui::ActionLibraryRow));
+}
+
+// Every library row must carry its ABSOLUTE row index, because that is what the
+// activity converts back into a ROM. A row carrying its position on the page
+// opens the wrong game on page two.
+void testEveryLibraryRowCarriesItsAbsoluteIndex() {
+  gameboy::Library lib = threeRoms();
+  gbui::LibraryModel model;
+  model.library = &lib;
+  Rendered out;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(out, model);
+  CHECK(out.target.drew("ALLEYWAY"));
+  CHECK(out.target.drew("MARIO"));
+  CHECK(out.target.drew("ZELDA"));
+  // The extension is in the value slot, and a game with a save says so.
+  CHECK(out.target.drew("SAVE"));
+  CHECK(out.target.drew("GBC"));
+  CHECK(out.has(gbui::ActionLibraryRow));
+  CHECK(!out.interactions.overflowed());
+
+  for (const char* label : {"ALLEYWAY", "MARIO", "ZELDA"}) {
+    const FakeTarget::TextRun* run = out.target.find(label);
+    CHECK(run != nullptr);
+    if (run == nullptr) continue;
+    const fui::ActionEvent event = out.tap(run->rect.x + 2, run->rect.y + run->rect.height / 2);
+    CHECK(event.action == gbui::ActionLibraryRow);
+    // Whatever row it is, it must resolve to the rom whose label was tapped.
+    const int rom = gameboy::romForRow(lib, event.value);
+    CHECK(rom >= 0);
+    if (rom >= 0) CHECK(std::string(lib.roms[rom].name).rfind(label, 0) == 0);
+  }
+}
+
+// The Continue row is a row and not a rom, and it opens the remembered game.
+void testTheContinueRowOpensTheRememberedGame() {
+  gameboy::Library lib = threeRoms();
+  CHECK(gameboy::resolveContinue(lib, "ZELDA.gb"));
+  gbui::LibraryModel model;
+  model.library = &lib;
+  Rendered out;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(out, model);
+  CHECK(out.target.drew("CONTINUE"));
+
+  const FakeTarget::TextRun* run = out.target.find("CONTINUE");
+  CHECK(run != nullptr);
+  if (run != nullptr) {
+    const fui::ActionEvent event = out.tap(run->rect.x + 2, run->rect.y + run->rect.height / 2);
+    CHECK(event.action == gbui::ActionLibraryRow);
+    CHECK(event.value == 0);
+    const int rom = gameboy::romForRow(lib, event.value);
+    CHECK(rom >= 0);
+    if (rom >= 0) CHECK(std::string(lib.roms[rom].name) == "ZELDA.gb");
+  }
+  // Without one, no row says CONTINUE.
+  gameboy::Library plain = threeRoms();
+  gbui::LibraryModel bare;
+  bare.library = &plain;
+  Rendered b;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(b, bare);
+  CHECK(!b.target.drew("CONTINUE"));
+}
+
+// A card with more games than one page pages rather than clamping, and page two
+// must not repeat page one -- the bug docs/shelf.md records for its own list.
+void testALongCardPagesWithoutRepeatingItself() {
+  gameboy::Library lib;
+  for (int i = 0; i < 20; ++i) {
+    char name[32];
+    std::snprintf(name, sizeof(name), "GAME%02d.gb", i);
+    gameboy::addRom(lib, name, false);
+  }
+  gameboy::sortByName(lib);
+
+  const int perPage = gbui::libraryRowsPerPage();
+  gbui::LibraryModel first;
+  first.library = &lib;
+  first.topRow = 0;
+  Rendered a;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(a, first);
+
+  gbui::LibraryModel second;
+  second.library = &lib;
+  second.topRow = perPage;
+  Rendered b;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(b, second);
+
+  // Page one holds row 0's game and page two does not.
+  CHECK(a.target.drew("GAME00"));
+  CHECK(!b.target.drew("GAME00"));
+  // Page two starts where page one ended, with no overlap.
+  char expected[16];
+  std::snprintf(expected, sizeof(expected), "GAME%02d", perPage);
+  CHECK(b.target.drew(expected));
+  CHECK(!a.target.drew(expected));
+  // And the band says which page it is.
+  CHECK(b.target.drew("2/3"));
+  CHECK(!a.interactions.overflowed());
+  CHECK(!b.interactions.overflowed());
+}
+
+// SAVE is shown DISABLED on a cartridge with no battery rather than removed, so
+// the menu does not change shape between games.
+void testTheMenuDisablesSaveWithoutABattery() {
+  gbui::MenuModel model;
+  model.title = "ZELDA";
+  model.canSave = true;
+  Rendered on;
+  buildGb<gbui::MenuModel, gbui::buildMenu>(on, model);
+  CHECK(on.target.drew("ZELDA"));
+  CHECK(on.target.drew("RESUME"));
+  CHECK(on.target.drew("SAVE"));
+  CHECK(on.target.drew("SETTINGS"));
+  CHECK(on.target.drew("QUIT"));
+  CHECK(on.has(gbui::ActionMenuRow));
+  CHECK(!on.interactions.overflowed());
+
+  model.canSave = false;
+  Rendered off;
+  buildGb<gbui::MenuModel, gbui::buildMenu>(off, model);
+  // Still drawn, and now saying why it cannot be used.
+  CHECK(off.target.drew("SAVE"));
+  CHECK(off.target.drew("NO BATTERY"));
+  // Every other row is still there, so the menu is the same shape.
+  CHECK(off.target.drew("RESUME"));
+  CHECK(off.target.drew("QUIT"));
+}
+
+// The menu's rows must not share the library's action id: the row values
+// overlap, so a confusion opens a game where SAVE was tapped.
+void testTheMenuAndTheLibraryDoNotShareAnAction() {
+  gbui::MenuModel menu;
+  menu.title = "ZELDA";
+  Rendered m;
+  buildGb<gbui::MenuModel, gbui::buildMenu>(m, menu);
+  CHECK(m.has(gbui::ActionMenuRow));
+  CHECK(!m.has(gbui::ActionLibraryRow));
+
+  gameboy::Library lib = threeRoms();
+  gbui::LibraryModel model;
+  model.library = &lib;
+  Rendered l;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(l, model);
+  CHECK(l.has(gbui::ActionLibraryRow));
+  CHECK(!l.has(gbui::ActionMenuRow));
+  CHECK(gbui::ActionLibraryRow != gbui::ActionMenuRow);
+
+  // RESUME routes with the row the activity expects.
+  const FakeTarget::TextRun* resume = m.target.find("RESUME");
+  CHECK(resume != nullptr);
+  if (resume != nullptr) {
+    const fui::ActionEvent event = m.tap(resume->rect.x + 2, resume->rect.y + resume->rect.height / 2);
+    CHECK(event.action == gbui::ActionMenuRow);
+    CHECK(event.value == static_cast<int16_t>(gbui::MenuRow::Resume));
+  }
+}
+
+void testTheSettingsShowAndRouteEveryRow() {
+  gbui::SettingsModel model;
+  model.settings.layout = 0;
+  model.settings.touchControls = 1;
+  model.settings.showGameTitle = 1;
+  model.sideKeysSwapped = false;
+  Rendered out;
+  buildGb<gbui::SettingsModel, gbui::buildSettings>(out, model);
+  CHECK(out.target.drew("LAYOUT"));
+  CHECK(out.target.drew("PORTRAIT"));
+  CHECK(out.target.drew("TOUCH CONTROLS"));
+  CHECK(out.target.drew("SHOW GAME TITLE"));
+  CHECK(out.target.drew("SIDE KEYS"));
+  CHECK(out.target.drew("A / B"));
+  CHECK(out.has(gbui::ActionSettingRow));
+  CHECK(out.has(gbui::ActionBackToMenu));
+  CHECK(!out.interactions.overflowed());
+
+  // Every value row reads the setting it is showing.
+  model.settings.layout = 1;
+  model.sideKeysSwapped = true;
+  Rendered other;
+  buildGb<gbui::SettingsModel, gbui::buildSettings>(other, model);
+  CHECK(other.target.drew("LANDSCAPE"));
+  CHECK(!other.target.drew("PORTRAIT"));
+  CHECK(other.target.drew("B / A"));
+
+  // TURBO is deliberately absent until item 6 adds the SDK calls, the confirm
+  // dialog and the panel gate. Asserted so adding it is a conscious change.
+  CHECK(!out.target.drew("TURBO"));
+
+  // The Ink-boy credit, which PLAN.md asks the app's About text to carry. It
+  // lives on this screen rather than behind one more tap, so it has to actually
+  // be drawn here.
+  bool credited = false;
+  for (const auto& run : out.target.texts) {
+    if (run.text.find("INK-BOY") != std::string::npos) credited = true;
+  }
+  CHECK(credited);
+
+  const FakeTarget::TextRun* layout = out.target.find("LAYOUT");
+  CHECK(layout != nullptr);
+  if (layout != nullptr) {
+    const fui::ActionEvent event = out.tap(layout->rect.x + 2, layout->rect.y + layout->rect.height / 2);
+    CHECK(event.action == gbui::ActionSettingRow);
+    CHECK(event.value == static_cast<int16_t>(gbui::SettingRow::Layout));
+  }
 }
 
 // --- hangman ---------------------------------------------------------------
@@ -18964,6 +19213,13 @@ int main() {
   testTheBoardSaysWhoseDrop();
   testTheConnectFourResultNamesTheOutcomeFromYourSeat();
   testTheTicTacToeCellYouTapIsTheCellTheRulesGet();
+  testAnEmptyRomFolderSaysWhereToPutOne();
+  testEveryLibraryRowCarriesItsAbsoluteIndex();
+  testTheContinueRowOpensTheRememberedGame();
+  testALongCardPagesWithoutRepeatingItself();
+  testTheMenuDisablesSaveWithoutABattery();
+  testTheMenuAndTheLibraryDoNotShareAnAction();
+  testTheSettingsShowAndRouteEveryRow();
   testEveryPixelOfAKeyResolvesToThatKey();
   testNoTwoKeysOverlapAndAllTwentySixExist();
   testTheKeyboardStaysOnThePanelAndOffTheChrome();

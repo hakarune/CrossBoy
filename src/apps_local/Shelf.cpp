@@ -20,6 +20,7 @@
 #include "connections/ConnectionsActivity.h"
 #include "dungeon/DungeonActivity.h"
 #include "forehead/ForeheadActivity.h"
+#include "gameboy/GameBoyActivity.h"
 #include "go/GoActivity.h"
 #include "hackernews/HackerNewsActivity.h"
 #include "hangman/HangmanActivity.h"
@@ -88,6 +89,7 @@ constexpr shelf::Item kGames[] = {
     // moves every one of them under a thumb that knows where they were.
     {"TIC TAC TOE", &icon_tictactoe_32, &TicTacToeActivity::create},
     {"HANGMAN", &icon_hangman_32, &HangmanActivity::create},
+    {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

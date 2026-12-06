@@ -496,3 +496,9 @@ tictactoe = grid-2x2-x
 # candidates and both read as text-editing controls rather than as a game.
 # Spliced into ToyboxIcons.h by hand per the warning at the top of this file.
 hangman = baseline
+
+# GAME BOY: a flat handheld gamepad, a D-pad and two buttons, which is what the
+# app's own touch controls look like. `joystick` is the GAMES FOLDER's icon so a
+# stick was taken; `gamepad-2` is a modern controller whose grips read as noise
+# at 32px. Spliced into ToyboxIcons.h by hand per the warning at the top.
+gameboy = gamepad

@@ -1,0 +1,1353 @@
+#include "GameBoyActivity.h"
+
+#include <HalDisplay.h>
+#include <HalPowerManager.h>
+#include <HalStorage.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
+#endif
+
+#include "../Shelf.h"
+#include "../ui/Toybox.h"
+#include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxTheme.h"
+#include "CgbDither.h"
+#include "GameBoyScreens.h"
+#include "fontIds.h"
+
+namespace gb = gameboy;
+
+namespace {
+
+constexpr char TAG[] = "GAMEBOY";
+// PLAN.md names this folder. The web portal's file manager already reaches
+// `/Games/`, so a ROM can be uploaded from a phone with no new server code.
+constexpr char kRomDir[] = "/Games/GB";
+// Which ROM was last played, for the Continue row. A name, never an index: see
+// GameBoyLibrary.h.
+constexpr char kLastPlayedPath[] = "/.crosspoint/gameboy-last.txt";
+constexpr int kTouchGap = 4;
+
+uint64_t nowMicros() {
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  return static_cast<uint64_t>(esp_timer_get_time());
+#else
+  return static_cast<uint64_t>(micros());
+#endif
+}
+
+// PSRAM where there is PSRAM, the ordinary heap in the simulator. The ROM, the
+// cartridge RAM and the two frame buffers are all big enough to matter: a 8MB
+// cartridge in internal DRAM would not fit at all.
+void* bigAlloc(const size_t bytes) {
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  return heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+  return std::malloc(bytes);
+#endif
+}
+
+void bigFree(void* p) {
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  heap_caps_free(p);
+#else
+  std::free(p);
+#endif
+}
+
+bool hitRect(const int x, const int y, const int rx, const int ry, const int rw, const int rh) {
+  return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+}
+
+// Whether panel pixel (x, y) is black for Game Boy shade 0 (white, the
+// lightest) to 3 (black). This panel is black and white only, so the two greys
+// are dithered: one dot in four for light grey, three in four for dark.
+// Ink-boy's dither, unchanged -- the pattern is what makes a Game Boy frame
+// readable at one bit, and changing it would change every screenshot.
+bool shadeIsBlack(const uint8_t shade, const int x, const int y) {
+  switch (shade) {
+    case 3:
+      return true;
+    case 2:
+      return ((x ^ y) & 1) == 0 || (x & 1) == 0;
+    case 1:
+      return (x & 1) == 0 && (y & 1) == 0;
+    default:
+      return false;
+  }
+}
+
+// Builds one panel row of the game a byte at a time: `count` game pixels read
+// from `src` every `step` bytes, each `scale` panel pixels long. A game pixel
+// becomes the bits patterns[shade][first panel pixel's parity] (1 = black, most
+// significant first), so the row is about `count` table lookups.
+constexpr int kMaxGameRowBytes = 64;
+void buildGameRow(uint8_t* out, const uint8_t* src, const int step, const int count, const int scale,
+                  const uint8_t (&patterns)[4][2]) {
+  uint32_t acc = 0;
+  int bits = 0;
+  for (int g = 0; g < count; ++g) {
+    acc = (acc << scale) | patterns[src[g * step] & 0x03][(g * scale) & 1];
+    bits += scale;
+    if (bits >= 8) {
+      bits -= 8;
+      *out++ = static_cast<uint8_t>(~(acc >> bits));  // the framebuffer's 1 is white
+      acc &= (1u << bits) - 1u;
+    }
+  }
+}
+
+// patterns[fixedParity][shade][alongParity] for buildGameRow: the dither of
+// shadeIsBlack() for a panel row whose fixed coordinate has parity fixedParity.
+// alongIsX says whether the row runs along the dither's x.
+void gamePatterns(uint8_t (&patterns)[2][4][2], const int scale, const bool alongIsX) {
+  for (int fixed = 0; fixed < 2; ++fixed) {
+    for (int shade = 0; shade < 4; ++shade) {
+      for (int along0 = 0; along0 < 2; ++along0) {
+        uint8_t pattern = 0;
+        for (int k = 0; k < scale; ++k) {
+          const int along = along0 + k;
+          const bool black = alongIsX ? shadeIsBlack(shade, along, fixed) : shadeIsBlack(shade, fixed, along);
+          pattern = static_cast<uint8_t>((pattern << 1) | (black ? 1 : 0));
+        }
+        patterns[fixed][shade][along0] = pattern;
+      }
+    }
+  }
+}
+
+}  // namespace
+
+std::unique_ptr<Activity> GameBoyActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<GameBoyActivity>(renderer, mappedInput);
+}
+
+GameBoyActivity::~GameBoyActivity() { cleanup(); }
+
+void GameBoyActivity::onEnter() {
+  Activity::onEnter();
+  toybox::ensureFonts(renderer);
+  screen = Screen::Library;
+  librarySelected = -1;
+  libraryTopRow = 0;
+  error[0] = '\0';
+
+  // The monochrome profile until a ROM says otherwise. startGame() reloads for
+  // the colour profile when the cartridge wants it.
+  settingsAreColour = false;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  (void)gb::load(settings, settingsAreColour);
+#endif
+  scanLibrary();
+  requestUpdate();
+}
+
+void GameBoyActivity::onExit() {
+  stopGame();
+  renderer.setOrientation(GfxRenderer::Portrait);
+  Activity::onExit();
+}
+
+// PLAN.md asks for an autosave on exit, sleep and low battery. This is the
+// sleep one: the reader calls it before the activity is replaced, and the
+// emulator task has to be stopped before the save touches its cartridge RAM.
+void GameBoyActivity::prepareForSleep() {
+  if (screen == Screen::Playing || running.load(std::memory_order_acquire)) {
+    stopEmuTask();
+    if (!saveCartRam()) LOG_ERR(TAG, "Save failed before sleep: %s", savePath);
+  }
+}
+
+void GameBoyActivity::goTo(const Screen next) {
+  screen = next;
+  displayDue.store(true, std::memory_order_release);
+  fullRefreshDue.store(true, std::memory_order_release);
+  requestUpdate();
+}
+
+// --- the library -----------------------------------------------------------
+
+void GameBoyActivity::scanLibrary() {
+  // Cleared in place, NOT `library = gb::Library{}`. Library holds roms[64] of
+  // char[65], so assigning a default-constructed one puts a 4.3KB temporary on
+  // the stack before the copy -- on the main loop task, for no gain. addRom
+  // writes every entry it counts, so the count and the Continue index are the
+  // whole reset.
+  library.count = 0;
+  library.continueIndex = -1;
+
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // Created if missing, so the folder is discoverable from the web portal's
+  // file manager before anybody has put a ROM in it. PLAN.md asks for this.
+  Storage.mkdir(kRomDir);
+
+  auto dir = Storage.open(kRomDir);
+  if (dir && dir.isDirectory()) {
+    // One allocation for the three buffers rather than 1.5KB of stack per
+    // iteration: AGENTS.md caps locals at 256 bytes and asks for
+    // makeUniqueNoThrow for anything bigger.
+    auto name = makeUniqueNoThrow<char[]>(gb::kMaxRomName + 16);
+    auto full = makeUniqueNoThrow<char[]>(gb::kMaxPathLength);
+    auto sav = makeUniqueNoThrow<char[]>(gb::kMaxPathLength);
+    if (!name || !full || !sav) {
+      LOG_ERR(TAG, "OOM: scan buffers");
+      return;
+    }
+    for (auto entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
+      if (entry.isDirectory()) continue;
+      entry.getName(name.get(), gb::kMaxRomName + 16);
+      if (!gb::isRomFilename(name.get())) continue;
+
+      // Whether a save sits beside it, which is what lets the list say which
+      // games are in progress without opening any of them.
+      bool hasSave = false;
+      if (std::snprintf(full.get(), gb::kMaxPathLength, "%s/%s", kRomDir, name.get()) > 0 &&
+          gb::saveFilePathFor(full.get(), sav.get(), gb::kMaxPathLength)) {
+        hasSave = Storage.exists(sav.get());
+      }
+      gb::addRom(library, name.get(), hasSave);
+    }
+  }
+#endif
+
+  // Alphabetical first, THEN resolve Continue: sortByName() invalidates any
+  // index taken before it and clears continueIndex to force this order.
+  gb::sortByName(library);
+  char last[gb::kMaxRomName + 1] = {};
+  if (loadLastPlayed(last, sizeof(last))) gb::resolveContinue(library, last);
+}
+
+bool GameBoyActivity::loadLastPlayed(char* out, const size_t outSize) {
+  if (out == nullptr || outSize == 0) return false;
+  out[0] = '\0';
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!Storage.exists(kLastPlayedPath)) return false;
+  char buffer[gb::kMaxRomName + 8] = {};
+  if (Storage.readFileToBuffer(kLastPlayedPath, buffer, sizeof(buffer)) == 0) return false;
+  // One line, trimmed: the file is written by this app but a card can be edited
+  // by hand and a trailing newline would stop every name matching.
+  size_t n = 0;
+  while (buffer[n] != '\0' && buffer[n] != '\n' && buffer[n] != '\r') ++n;
+  if (n == 0 || n + 1 > outSize) return false;
+  for (size_t i = 0; i < n; ++i) out[i] = buffer[i];
+  out[n] = '\0';
+  return true;
+#else
+  return false;
+#endif
+}
+
+bool GameBoyActivity::rememberLastPlayed() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (playingName[0] == '\0') return false;
+  (void)Storage.mkdir("/.crosspoint");
+  char line[gb::kMaxRomName + 2];
+  const int used = std::snprintf(line, sizeof(line), "%s\n", playingName);
+  if (used <= 0 || static_cast<size_t>(used) >= sizeof(line)) return false;
+  return Storage.writeFile(kLastPlayedPath, String(line));
+#else
+  return false;
+#endif
+}
+
+void GameBoyActivity::openRow(const int row) {
+  const int rom = gb::romForRow(library, row);
+  if (rom < 0) return;
+  librarySelected = row;
+  if (!startGame(library.roms[rom].name)) {
+    // The Playing screen, NOT the library: `running` is false, so render()
+    // draws the error screen with the reason in it and a tap goes back. Going
+    // straight back to the library would throw the message away and the ROM
+    // would just look like it did nothing.
+    goTo(Screen::Playing);
+    return;
+  }
+  goTo(Screen::Playing);
+}
+
+// --- starting and stopping a game ------------------------------------------
+
+bool GameBoyActivity::startGame(const char* filename) {
+  stopGame();
+  error[0] = '\0';
+  gameTitle[0] = '\0';
+  saveDirty = false;
+  savedRecently = false;
+  menuRequested = false;
+  physicalJoypadMask = 0;
+  touchJoypadMask = 0;
+  activeTouch = TouchControl::None;
+
+  std::snprintf(playingName, sizeof(playingName), "%s", filename);
+  // Built into the member rather than a 512-byte stack local: romPath has to
+  // hold it anyway, and the save paths are derived from the same string.
+  romPath = std::string(kRomDir) + "/" + filename;
+  if (romPath.size() + 1 > gb::kMaxPathLength) {
+    showError("ROM path is too long");
+    return false;
+  }
+  if (!gb::saveFilePathFor(romPath.c_str(), savePath, sizeof(savePath)) ||
+      !gb::tempSavePathFor(savePath, tempSavePath, sizeof(tempSavePath)) ||
+      !gb::backupSavePathFor(savePath, backupSavePath, sizeof(backupSavePath))) {
+    showError("Save path is too long");
+    return false;
+  }
+
+  // The extension is the player's filename; the header is the cartridge's own
+  // answer and wins. loadRom() reads the header, so the final choice is made
+  // after it.
+  useWalnutCgb = gb::isColourRomFilename(filename);
+  if (!loadRom()) return false;
+  useWalnutCgb = gb::isColourRomFilename(filename) || gb::headerWantsColour(rom[gb::kHeaderCgbFlag]);
+  batteryBacked = useWalnutCgb || gb::isBatteryBackedCart(rom[gb::kHeaderCartType]);
+
+  // A colour game keeps its own layout, so the profile is reloaded when the
+  // cartridge disagrees with the extension.
+  if (useWalnutCgb != settingsAreColour) {
+    settingsAreColour = useWalnutCgb;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+    (void)gb::load(settings, settingsAreColour);
+#endif
+  }
+  applyLayoutFromSettings();
+
+  if (!initEmulator()) return false;
+  if (!loadSave()) return false;
+
+  // Peanut-GB and Walnut-CGB both keep the RTC registers internally. Seed them
+  // from the wall clock on launch; the emulator advances them while it runs.
+  time_t rawTime = 0;
+  std::time(&rawTime);
+  struct tm timeInfo = {};
+  localtime_r(&rawTime, &timeInfo);
+  if (useWalnutCgb) {
+    walnut_cgb_set_rtc(cgb, &timeInfo);
+  } else {
+    gb_set_rtc(gb, &timeInfo);
+  }
+
+  // The title from the header, which is what the band and the menu show. The
+  // core's own getter is used where there is one; the header reader is the
+  // fallback and the thing the host tests cover.
+  char name[20] = {};
+  if (useWalnutCgb) {
+    walnut_cgb_get_rom_name(cgb, name);
+  } else {
+    gb_get_rom_name(gb, name);
+  }
+  if (name[0] == '\0') (void)gb::romTitleFromHeader(rom, romSize, name, sizeof(name));
+  if (name[0] != '\0') {
+    std::snprintf(gameTitle, sizeof(gameTitle), "%s", name);
+  } else {
+    std::snprintf(gameTitle, sizeof(gameTitle), "%s", useWalnutCgb ? "GAME BOY COLOR" : "GAME BOY");
+  }
+
+  (void)rememberLastPlayed();
+  applyJoypad();
+
+  const uint64_t nowUs = nowMicros();
+  nextFrameUs = nowUs;
+  nextDisplayUs = nowUs + kDisplayPeriodUs;
+  nextAutosaveUs = nowUs + kAutosavePeriodUs;
+  nextCleanUs = nowUs + kCleanPeriodUs;
+  displayDue.store(true, std::memory_order_release);
+  fullRefreshDue.store(true, std::memory_order_release);
+  running.store(true, std::memory_order_release);
+  startEmuTask();
+  LOG_INF(TAG, "Started %s (%u bytes, save=%u bytes)", gameTitle, static_cast<unsigned>(romSize),
+          static_cast<unsigned>(cartRamSize));
+  return true;
+}
+
+void GameBoyActivity::stopGame() {
+  const bool wasRunning = running.exchange(false, std::memory_order_acq_rel);
+  stopEmuTask();  // before the save and cleanup touch its state
+  if (wasRunning) {
+    if (!saveCartRam()) LOG_ERR(TAG, "Save failed on the way out: %s", savePath);
+  }
+  cleanup();
+}
+
+bool GameBoyActivity::loadRom() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  HalFile file;
+  if (!Storage.openFileForRead(TAG, romPath.c_str(), file)) {
+    showError("Unable to open the ROM");
+    return false;
+  }
+  const uint64_t fileSize = file.fileSize64();
+  if (fileSize < gb::kRomHeaderSize) {
+    showError("ROM is too small to be a cartridge");
+    return false;
+  }
+
+  uint8_t sizeCode = 0xFF;
+  if (!file.seekSet(gb::kHeaderRomSizeCode) || file.read(&sizeCode, 1) != 1) {
+    showError("ROM header could not be read");
+    return false;
+  }
+  const size_t expected = gb::romSizeFromCode(sizeCode);
+  if (expected == 0) {
+    showError("Unsupported ROM size");
+    return false;
+  }
+  if (fileSize < expected) {
+    showError("ROM file is incomplete");
+    return false;
+  }
+
+  // The size the HEADER declares, not the file's: some dump tools append
+  // padding, and allocating that would waste PSRAM on every launch.
+  rom = static_cast<uint8_t*>(bigAlloc(expected));
+  if (rom == nullptr) {
+    showError("Not enough memory for the ROM");
+    return false;
+  }
+  if (!file.seekSet(0)) {
+    showError("ROM seek failed");
+    return false;
+  }
+  size_t offset = 0;
+  while (offset < expected) {
+    const size_t chunk = std::min<size_t>(16384, expected - offset);
+    const int got = file.read(rom + offset, chunk);
+    if (got <= 0) {
+      showError("ROM read failed");
+      return false;
+    }
+    offset += static_cast<size_t>(got);
+  }
+  romSize = expected;
+  // Peanut-GB's RAM-size table stops at 5.
+  if (rom[0x149] > 5) {
+    showError("Unsupported cartridge RAM");
+    return false;
+  }
+  return true;
+#else
+  showError("No storage on this build");
+  return false;
+#endif
+}
+
+bool GameBoyActivity::initEmulator() {
+  if (useWalnutCgb) {
+    int result = WALNUT_CGB_INIT_OUT_OF_MEMORY;
+    cgb = walnut_cgb_create(rom, romSize, &GameBoyActivity::walnutLcdDrawLine, &GameBoyActivity::walnutFatalError, this,
+                            &result);
+    if (cgb == nullptr) {
+      char message[80];
+      std::snprintf(message, sizeof(message), "Game Boy Color init failed (%d)", result);
+      showError(message);
+      return false;
+    }
+    // The CGB context owns this cartridge RAM, so cleanup() must not free it.
+    cartRamSize = walnut_cgb_save_size(cgb);
+    cartRam = walnut_cgb_save_ram(cgb);
+  } else {
+    gb = static_cast<gb_s*>(std::calloc(1, sizeof(gb_s)));
+    if (gb == nullptr) {
+      showError("Not enough memory for the emulator");
+      return false;
+    }
+    const enum gb_init_error_e initResult = gb_init(gb, &GameBoyActivity::romRead, &GameBoyActivity::cartRamRead,
+                                                    &GameBoyActivity::cartRamWrite, &GameBoyActivity::fatalError, this);
+    if (initResult != GB_INIT_NO_ERROR) {
+      showError(initErrorString(static_cast<int>(initResult)));
+      return false;
+    }
+    size_t saveSize = 0;
+    if (gb_get_save_size_s(gb, &saveSize) < 0) {
+      showError("Unknown cartridge RAM size");
+      return false;
+    }
+    if (saveSize > 0) {
+      cartRam = static_cast<uint8_t*>(bigAlloc(saveSize));
+      if (cartRam == nullptr) {
+        showError("Not enough memory for the save RAM");
+        return false;
+      }
+      std::memset(cartRam, 0, saveSize);
+      cartRamSize = saveSize;
+    }
+  }
+
+  frameBuffers[0] = static_cast<uint8_t*>(bigAlloc(kFrameBytes));
+  frameBuffers[1] = static_cast<uint8_t*>(bigAlloc(kFrameBytes));
+  if (frameBuffers[0] == nullptr || frameBuffers[1] == nullptr) {
+    showError("Not enough memory for the Game Boy screen");
+    return false;
+  }
+  std::memset(frameBuffers[0], 0, kFrameBytes);
+  std::memset(frameBuffers[1], 0, kFrameBytes);
+  writeFrame = 0;
+  readyFrame.store(0xFF, std::memory_order_release);
+  renderFrame.store(0xFF, std::memory_order_release);
+
+  // Walnut-CGB installs its line callback in walnut_cgb_create().
+  if (!useWalnutCgb) gb_init_lcd(gb, &GameBoyActivity::lcdDrawLine);
+  return true;
+}
+
+bool GameBoyActivity::loadSave() {
+  if (cartRamSize == 0 || cartRam == nullptr || !batteryBacked) return true;
+  std::memset(cartRam, 0, cartRamSize);
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  HalFile file;
+  if (!Storage.openFileForRead(TAG, savePath, file)) return true;  // a new save, the normal case
+  size_t offset = 0;
+  while (offset < cartRamSize) {
+    const int got = file.read(cartRam + offset, cartRamSize - offset);
+    if (got <= 0) break;
+    offset += static_cast<size_t>(got);
+  }
+  LOG_INF(TAG, "Loaded save: %u/%u bytes", static_cast<unsigned>(offset), static_cast<unsigned>(cartRamSize));
+#endif
+  return true;
+}
+
+bool GameBoyActivity::saveCartRam() {
+  // A CGB game always writes: its cartridge RAM lives inside the core and
+  // nothing here sees the individual writes that would set saveDirty.
+  if (!saveDirty && !useWalnutCgb) return true;
+  if (cartRamSize == 0 || cartRam == nullptr || rom == nullptr || !batteryBacked) return true;
+
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // Temp, then keep the old one as a backup, then promote. The backup is what
+  // makes a failed promote recoverable instead of losing the save.
+  bool written = false;
+  {
+    HalFile file;
+    if (!Storage.openFileForWrite(TAG, tempSavePath, file)) {
+      LOG_ERR(TAG, "Unable to open the save temp file: %s", tempSavePath);
+      return false;
+    }
+    written = file.write(cartRam, cartRamSize) == cartRamSize;
+    file.flush();
+  }
+  if (!written) {
+    Storage.remove(tempSavePath);
+    LOG_ERR(TAG, "Save write failed: %s", tempSavePath);
+    return false;
+  }
+
+  const bool hadExisting = Storage.exists(savePath);
+  if (hadExisting) {
+    Storage.remove(backupSavePath);
+    if (!Storage.rename(savePath, backupSavePath)) {
+      Storage.remove(tempSavePath);
+      LOG_ERR(TAG, "Could not stage the previous save");
+      return false;
+    }
+  }
+  if (!Storage.rename(tempSavePath, savePath)) {
+    if (hadExisting) Storage.rename(backupSavePath, savePath);
+    Storage.remove(tempSavePath);
+    LOG_ERR(TAG, "Could not commit the save: %s", savePath);
+    return false;
+  }
+  if (hadExisting) Storage.remove(backupSavePath);
+#endif
+  saveDirty = false;
+  savedRecently = true;
+  LOG_INF(TAG, "Saved: %s", savePath);
+  return true;
+}
+
+void GameBoyActivity::cleanup() {
+  if (cgb != nullptr) {
+    walnut_cgb_destroy(cgb);
+    cgb = nullptr;
+    // That pointer belonged to the CGB context, so it must not be freed here.
+    cartRam = nullptr;
+    cartRamSize = 0;
+  }
+  if (gb != nullptr) {
+    std::free(gb);
+    gb = nullptr;
+  }
+  if (rom != nullptr) {
+    bigFree(rom);
+    rom = nullptr;
+  }
+  if (cartRam != nullptr) {
+    bigFree(cartRam);
+    cartRam = nullptr;
+  }
+  for (auto*& buffer : frameBuffers) {
+    if (buffer != nullptr) bigFree(buffer);
+    buffer = nullptr;
+  }
+  writeFrame = 0;
+  readyFrame.store(0xFF, std::memory_order_release);
+  renderFrame.store(0xFF, std::memory_order_release);
+  romSize = 0;
+  cartRamSize = 0;
+  batteryBacked = false;
+  physicalJoypadMask = 0;
+  touchJoypadMask = 0;
+  activeTouch = TouchControl::None;
+  saveDirty = false;
+}
+
+void GameBoyActivity::showError(const char* message) {
+  std::snprintf(error, sizeof(error), "%s", message != nullptr ? message : "Game Boy error");
+  running.store(false, std::memory_order_release);
+  displayDue.store(true, std::memory_order_release);
+  requestUpdate();
+}
+
+// --- the emulator task -----------------------------------------------------
+
+void GameBoyActivity::startEmuTask() {
+  emuRun.store(true, std::memory_order_release);
+  emuStopped.store(false, std::memory_order_release);
+  // CPU 0: sharing CPU 1 with the render task slowed the e-ink SPI streaming
+  // roughly threefold in Ink-boy's measurements.
+  if (xTaskCreatePinnedToCore(&GameBoyActivity::emuTaskEntry, "GameBoyEmu", 12288, this, 1, &emuTask, 0) != pdPASS) {
+    LOG_ERR(TAG, "Could not start the emulator task");
+    emuTask = nullptr;
+    emuRun.store(false, std::memory_order_release);
+    emuStopped.store(true, std::memory_order_release);
+    showError("Could not start the emulator");
+  }
+}
+
+void GameBoyActivity::stopEmuTask() {
+  if (emuTask == nullptr) return;
+  emuRun.store(false, std::memory_order_release);
+  const unsigned long start = millis();
+  while (!emuStopped.load(std::memory_order_acquire) && millis() - start < 1000) delay(1);
+  if (!emuStopped.load(std::memory_order_acquire)) LOG_ERR(TAG, "Emulator task did not stop in time");
+#ifdef SIMULATOR
+  vTaskDelete(emuTask);  // the host thread has returned; release its handle
+#endif
+  emuTask = nullptr;
+}
+
+void GameBoyActivity::emuTaskEntry(void* arg) {
+  auto* self = static_cast<GameBoyActivity*>(arg);
+  self->emuTaskLoop();
+  self->emuStopped.store(true, std::memory_order_release);
+#ifndef SIMULATOR
+  vTaskDelete(nullptr);
+#endif
+}
+
+void GameBoyActivity::emuTaskLoop() {
+  while (emuRun.load(std::memory_order_acquire)) {
+    const uint64_t nowUs = nowMicros();
+    runEmulation(nowUs);
+
+    // The periodic cleaning refresh. KEPT even though the fast-refresh paths
+    // are gone: PLAN.md says so, and on a panel taking a differential refresh
+    // every quarter second the ghosting accumulates either way.
+    if (nowUs >= nextCleanUs) {
+      nextCleanUs = nowUs + kCleanPeriodUs;
+      fullRefreshDue.store(true, std::memory_order_release);
+    }
+
+    if (nowUs >= nextAutosaveUs) {
+      nextAutosaveUs = nowUs + kAutosavePeriodUs;
+      if ((saveDirty || useWalnutCgb) && !saveCartRam()) LOG_ERR(TAG, "Autosave failed: %s", savePath);
+    }
+
+    // Let CPU 0's idle task and its watchdog run between frames.
+    delay(1);
+  }
+}
+
+void GameBoyActivity::runEmulation(const uint64_t nowUs) {
+  if (gb == nullptr && cgb == nullptr) return;
+  if (nextFrameUs == 0) nextFrameUs = nowUs;
+
+  uint8_t ran = 0;
+  while (nowUs >= nextFrameUs && ran < kMaxCatchUpFrames) {
+    // Do not start a frame in either buffer while the render task owns it, and
+    // do not overwrite the newest completed frame before it has been consumed.
+    // With two buffers this is a lock-free handoff.
+    const uint8_t pending = readyFrame.load(std::memory_order_acquire);
+    const uint8_t rendering = renderFrame.load(std::memory_order_acquire);
+    if (writeFrame == pending || writeFrame == rendering) break;
+
+    if (useWalnutCgb) {
+      walnut_cgb_run_frame_ex(cgb, 1);
+    } else {
+      gb_run_frame(gb);
+    }
+    publishCompletedFrame();
+    nextFrameUs += kFramePeriodUs;
+    ++ran;
+  }
+  // Too far behind to catch up: resynchronise rather than accumulating an
+  // unbounded debt the emulator can never pay off.
+  if (ran == kMaxCatchUpFrames && nowUs >= nextFrameUs) nextFrameUs = nowUs + kFramePeriodUs;
+}
+
+void GameBoyActivity::publishCompletedFrame() {
+  readyFrame.store(writeFrame, std::memory_order_release);
+  writeFrame ^= 1u;
+}
+
+// Marks the frame drawGameFrame() copied as consumed and lets the emulator
+// write into it again.
+void GameBoyActivity::releaseRenderedFrame() {
+  const uint8_t claimed = renderFrame.load(std::memory_order_acquire);
+  if (claimed > 1) return;
+  uint8_t expected = claimed;
+  readyFrame.compare_exchange_strong(expected, static_cast<uint8_t>(0xFF), std::memory_order_acq_rel,
+                                     std::memory_order_acquire);
+  renderFrame.store(0xFF, std::memory_order_release);
+}
+
+// --- layout ----------------------------------------------------------------
+
+void GameBoyActivity::applyLayoutFromSettings() {
+  portrait = settings.layout == 0;
+  renderer.setOrientation(portrait ? GfxRenderer::Portrait : GfxRenderer::LandscapeCounterClockwise);
+  setLayout();
+}
+
+void GameBoyActivity::addControl(const TouchControl control, const int x, const int y, const int w, const int h,
+                                 const char* label) {
+  if (controlCount >= kMaxControls) return;
+  controls[controlCount++] = {control, x, y, w, h, label};
+}
+
+void GameBoyActivity::setLayout() {
+  const int screenW = renderer.getScreenWidth();
+  const int screenH = renderer.getScreenHeight();
+  controlCount = 0;
+
+  if (portrait) {
+    // 480x800: the game fills the width on top (gameY a multiple of 8, which
+    // drawGameFramePortrait() requires), the D-pad and B/A below it as on the
+    // handheld, then a row of SELECT, START and MENU.
+    scale = std::max(1, std::min(kMaxScale, screenW / kGameWidth));
+    gameW = kGameWidth * scale;
+    gameH = kGameHeight * scale;
+    gameX = (screenW - gameW) / 2;
+    gameY = 40;
+    titleX = 8;
+    titleY = 10;
+
+    const int padY = gameY + gameH + 24;
+    const int pad = 64;
+    const int padX = 14;
+    addControl(TouchControl::Up, padX + pad, padY, pad, pad, "U");
+    addControl(TouchControl::Left, padX, padY + pad, pad, pad, "L");
+    addControl(TouchControl::Right, padX + 2 * pad, padY + pad, pad, pad, "R");
+    addControl(TouchControl::Down, padX + pad, padY + 2 * pad, pad, pad, "D");
+    const int ab = 80;
+    addControl(TouchControl::A, screenW - 20 - ab, padY + 24, ab, ab, "A");
+    addControl(TouchControl::B, screenW - 36 - 2 * ab, padY + 24 + ab * 3 / 4, ab, ab, "B");
+
+    const int rowH = 52;
+    const int rowY = screenH - 12 - rowH;
+    const int rowW = (screenW - 8 - 2 * kTouchGap) / 3;
+    const TouchControl row[] = {TouchControl::Select, TouchControl::Start, TouchControl::Menu};
+    const char* labels[] = {"SEL", "START", "MENU"};
+    for (int i = 0; i < 3; ++i) {
+      addControl(row[i], 4 + i * (rowW + kTouchGap), rowY, rowW, rowH, labels[i]);
+    }
+    return;
+  }
+
+  // 800x480: the game in the middle, the D-pad on the left, B/A, SELECT/START
+  // and MENU on the right.
+  const int availableH = std::max(kGameHeight, screenH - 48);
+  scale = std::min({kMaxScale, std::max(kGameWidth, screenW) / kGameWidth, availableH / kGameHeight});
+  scale = std::max(1, scale);
+  gameW = kGameWidth * scale;
+  gameH = kGameHeight * scale;
+  gameX = (screenW - gameW) / 2;
+  gameY = std::max(0, (screenH - gameH) / 2);
+  titleX = 6;
+  titleY = 18;
+
+  const int leftW = gameX;
+  const int panelY = gameY + 120;
+  const int centerX = leftW / 2;
+  addControl(TouchControl::Up, centerX - 35, panelY, 70, 58, "U");
+  addControl(TouchControl::Down, centerX - 35, panelY + 140, 70, 58, "D");
+  addControl(TouchControl::Left, 10, panelY + 58, 60, 82, "L");
+  addControl(TouchControl::Right, leftW - 70, panelY + 58, 60, 82, "R");
+
+  const int rightX = gameX + gameW;
+  const int rightW = screenW - rightX;
+  const int buttonW = std::min(70, std::max(48, (rightW - kTouchGap) / 2));
+  const int firstX = rightX + 4;
+  const int secondX = firstX + buttonW + kTouchGap;
+  addControl(TouchControl::B, firstX, panelY, buttonW, 70, "B");
+  addControl(TouchControl::A, secondX, panelY, buttonW, 70, "A");
+  addControl(TouchControl::Select, firstX, gameY + 275, buttonW, 52, "SEL");
+  addControl(TouchControl::Start, secondX, gameY + 275, buttonW, 52, "START");
+  addControl(TouchControl::Menu, rightX + 4, gameY + gameH - 52, rightW - 8, 48, "MENU");
+}
+
+// --- input -----------------------------------------------------------------
+
+uint8_t GameBoyActivity::joypadBitForTouch(const TouchControl control) {
+  switch (control) {
+    case TouchControl::Up:
+      return JOYPAD_UP;
+    case TouchControl::Down:
+      return JOYPAD_DOWN;
+    case TouchControl::Left:
+      return JOYPAD_LEFT;
+    case TouchControl::Right:
+      return JOYPAD_RIGHT;
+    case TouchControl::A:
+      return JOYPAD_A;
+    case TouchControl::B:
+      return JOYPAD_B;
+    case TouchControl::Select:
+      return JOYPAD_SELECT;
+    case TouchControl::Start:
+      return JOYPAD_START;
+    default:
+      return 0;
+  }
+}
+
+// The two side keys are A and B, swappable in settings. PLAN.md: "the side keys
+// map to A/B by default and can be changed in settings". They are the only
+// physical keys on the X4 Pro, so they are the only way to hold a button while
+// a finger is on the D-pad -- which is why they get A and B rather than
+// Start/Select.
+uint8_t GameBoyActivity::joypadBitForButton(const MappedInputManager::Button button) const {
+  switch (button) {
+    case MappedInputManager::Button::Up:
+      return sideKeysSwapped ? JOYPAD_B : JOYPAD_A;
+    case MappedInputManager::Button::Down:
+      return sideKeysSwapped ? JOYPAD_A : JOYPAD_B;
+    default:
+      return 0;
+  }
+}
+
+void GameBoyActivity::applyJoypad() {
+  // The cores take an ACTIVE-LOW mask: a cleared bit is a pressed button.
+  const uint8_t activeLow = static_cast<uint8_t>(~(physicalJoypadMask | touchJoypadMask));
+  if (useWalnutCgb && cgb != nullptr) {
+    walnut_cgb_set_joypad(cgb, activeLow);
+  } else if (gb != nullptr) {
+    gb->direct.joypad = activeLow;
+  }
+}
+
+GameBoyActivity::TouchControl GameBoyActivity::hitTestTouch(const int x, const int y) const {
+  for (size_t i = 0; i < controlCount; ++i) {
+    const ControlButton& c = controls[i];
+    if (hitRect(x, y, c.x, c.y, c.w, c.h)) return c.control;
+  }
+  return TouchControl::None;
+}
+
+void GameBoyActivity::updateTouch(const int x, const int y) {
+  if (settings.touchControls == 0) return;
+  const TouchControl control = hitTestTouch(x, y);
+  if (control == TouchControl::Menu) {
+    menuRequested = true;
+    return;
+  }
+  if (control == activeTouch) return;
+  activeTouch = control;
+  touchJoypadMask = joypadBitForTouch(control);
+  applyJoypad();
+}
+
+void GameBoyActivity::handleGameInput() {
+  using Button = MappedInputManager::Button;
+  const Button keys[] = {Button::Up, Button::Down};
+  uint8_t nextPhysical = 0;
+  for (const Button button : keys) {
+    if (mappedInput.isPressed(button)) nextPhysical |= joypadBitForButton(button);
+  }
+  if (nextPhysical != physicalJoypadMask) {
+    physicalJoypadMask = nextPhysical;
+    applyJoypad();
+  }
+
+  if (settings.touchControls == 0) {
+    if (touchJoypadMask != 0 || activeTouch != TouchControl::None) {
+      activeTouch = TouchControl::None;
+      touchJoypadMask = 0;
+      applyJoypad();
+    }
+    return;
+  }
+
+  // Single contact. Ink-boy additionally reads two so B+A can be held
+  // together; this fork's MappedInputManager exposes no multi-touch accessor
+  // and adding one is an SDK change plus two seams. See the header.
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTouchDown(x, y)) updateTouch(x, y);
+  if (mappedInput.isScreenTouchHeld(x, y)) {
+    updateTouch(x, y);
+  } else if (mappedInput.wasScreenTouchReleased()) {
+    activeTouch = TouchControl::None;
+    touchJoypadMask = 0;
+    applyJoypad();
+  }
+}
+
+// --- the loop --------------------------------------------------------------
+
+void GameBoyActivity::loop() {
+  namespace fui = freeink::ui;
+
+  // Back: out of the app from the library, out of the game to the menu, and
+  // back up the menus otherwise. The first Back means stop playing, the second
+  // means leave -- Connect Four's rule, and the one docs/shelf.md expects.
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    switch (screen) {
+      case Screen::Library:
+        shelf::leave(renderer, mappedInput);
+        return;
+      case Screen::Playing:
+        goTo(Screen::Menu);
+        return;
+      case Screen::Menu:
+        goTo(Screen::Playing);
+        return;
+      case Screen::Settings:
+        goTo(Screen::Menu);
+        return;
+    }
+    return;
+  }
+
+  if (screen == Screen::Playing) {
+    if (!running.load(std::memory_order_acquire)) {
+      // An error screen: any tap leaves it, since the emulator never started.
+      int tx = 0;
+      int ty = 0;
+      if (mappedInput.wasScreenTapped(tx, ty)) {
+        mappedInput.swallowCurrentTouch();
+        goTo(Screen::Library);
+      }
+      return;
+    }
+    handleGameInput();
+    if (menuRequested) {
+      menuRequested = false;
+      // The buttons move under the finger, so the contact that opened the menu
+      // must not press whatever lands where it was.
+      mappedInput.swallowCurrentTouch();
+      activeTouch = TouchControl::None;
+      touchJoypadMask = 0;
+      applyJoypad();
+      goTo(Screen::Menu);
+      return;
+    }
+    const uint64_t nowUs = nowMicros();
+    if (nowUs >= nextDisplayUs) {
+      displayDue.store(true, std::memory_order_release);
+      // Do not accumulate an unbounded display backlog when a refresh takes
+      // longer than one period.
+      nextDisplayUs = nowUs + kDisplayPeriodUs;
+      requestUpdate();
+    }
+    // The emulator has its own task; leave CPU 1 to the render task between
+    // input polls. This activity skips the main loop's own delay.
+    delay(2);
+    return;
+  }
+
+  // The library pages on the two side keys, the way docs/shelf.md's own folder
+  // list does. Without this `libraryTopRow` never moved and every ROM past the
+  // first page was unreachable -- the screen drew a page counter for a list
+  // nothing could turn.
+  if (screen == Screen::Library) {
+    const bool forward = mappedInput.wasReleased(MappedInputManager::Button::Down);
+    const bool backward = mappedInput.wasReleased(MappedInputManager::Button::Up);
+    if (forward || backward) {
+      const int rows = gb::rowCount(library);
+      const int perPage = gbui::libraryRowsPerPage();
+      if (rows > perPage) {
+        const int next = libraryTopRow + (forward ? perPage : -perPage);
+        // Clamped, not wrapped. docs/shelf.md: walking off the last page is the
+        // one step nobody ever means, and a repaint that redraws the same rows
+        // says a step was taken when none was.
+        const int last = ((rows - 1) / perPage) * perPage;
+        const int clamped = next < 0 ? 0 : (next > last ? last : next);
+        if (clamped != libraryTopRow) {
+          libraryTopRow = clamped;
+          requestUpdate();
+        }
+      }
+      return;
+    }
+  }
+
+  // The chrome screens route taps through the interaction table.
+  fui::InputSnapshot input;
+  int tapX = 0;
+  int tapY = 0;
+  if (mappedInput.wasScreenTapped(tapX, tapY)) {
+    input.touchReleased = true;
+    input.touchX = static_cast<int16_t>(tapX);
+    input.touchY = static_cast<int16_t>(tapY);
+  }
+  if (!input.touchReleased || !interactionsReady) return;
+
+  const fui::ActionEvent event = interactions.route(input);
+  switch (event.action) {
+    case gbui::ActionLibraryRow:
+      openRow(event.value);
+      return;
+
+    case gbui::ActionMenuRow:
+      switch (static_cast<gbui::MenuRow>(event.value)) {
+        case gbui::MenuRow::Resume:
+          goTo(Screen::Playing);
+          return;
+        case gbui::MenuRow::Save:
+          if (!batteryBacked) return;
+          if (!saveCartRam()) LOG_ERR(TAG, "Save from the menu failed");
+          requestUpdate();
+          return;
+        case gbui::MenuRow::Settings:
+          settingsSelected = -1;
+          goTo(Screen::Settings);
+          return;
+        case gbui::MenuRow::Quit:
+          // Quit SAVES first, which is what the row says it does.
+          stopGame();
+          scanLibrary();
+          goTo(Screen::Library);
+          return;
+        case gbui::MenuRow::Count:
+          return;
+      }
+      return;
+
+    case gbui::ActionSettingRow: {
+      switch (static_cast<gbui::SettingRow>(event.value)) {
+        case gbui::SettingRow::Layout:
+          settings.layout = settings.layout == 0 ? 1 : 0;
+          applyLayoutFromSettings();
+          break;
+        case gbui::SettingRow::TouchControls:
+          settings.touchControls = settings.touchControls != 0 ? 0 : 1;
+          break;
+        case gbui::SettingRow::ShowTitle:
+          settings.showGameTitle = settings.showGameTitle != 0 ? 0 : 1;
+          break;
+        case gbui::SettingRow::SideKeys:
+          sideKeysSwapped = !sideKeysSwapped;
+          break;
+        case gbui::SettingRow::Count:
+          return;
+      }
+      settingsSelected = event.value;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+      (void)gb::save(settings, settingsAreColour);
+#endif
+      requestUpdate();
+      return;
+    }
+
+    case gbui::ActionBackToMenu:
+      goTo(running.load(std::memory_order_acquire) ? Screen::Menu : Screen::Library);
+      return;
+
+    default:
+      return;
+  }
+}
+
+// --- drawing ---------------------------------------------------------------
+
+void GameBoyActivity::drawGameFrame() {
+  const uint8_t frameIndex = readyFrame.load(std::memory_order_acquire);
+  if (frameIndex > 1) return;
+  const uint8_t* source = frameBuffers[frameIndex];
+  uint8_t* framebuffer = renderer.getFrameBuffer();
+  if (source == nullptr || framebuffer == nullptr) return;
+
+  // Claim the exact source buffer before reading it. The emulator task checks
+  // this marker before starting its next frame, and the claim is held until the
+  // refresh has consumed the panel framebuffer.
+  renderFrame.store(frameIndex, std::memory_order_release);
+  const bool drawn =
+      portrait ? drawGameFramePortrait(source, framebuffer) : drawGameFrameLandscape(source, framebuffer);
+  if (!drawn) renderFrame.store(0xFF, std::memory_order_release);
+}
+
+bool GameBoyActivity::drawGameFrameLandscape(const uint8_t* source, uint8_t* framebuffer) {
+  // LandscapeCounterClockwise is the native X4 Pro framebuffer orientation, so
+  // logical (x,y) maps straight to physical (x,y). A game line's panel rows
+  // differ only by their y parity: two are built, the rest copied.
+  const int panelBytes = renderer.getDisplayWidthBytes();
+  const int screenW = renderer.getDisplayWidth();
+  const int rowBytes = gameW / 8;
+  if (panelBytes <= 0 || screenW <= 0 || gameX < 0 || gameX % 8 != 0 || gameX + gameW > screenW ||
+      rowBytes > kMaxGameRowBytes) {
+    return false;
+  }
+  if (useWalnutCgb) {
+    return cgbdither::cgbDitherFrame(source, framebuffer, gameX, gameY, scale, panelBytes, renderer.getDisplayHeight(),
+                                     false);
+  }
+  uint8_t patterns[2][4][2];
+  gamePatterns(patterns, scale, /*alongIsX=*/true);
+  uint8_t rows[2][kMaxGameRowBytes];
+  for (int gy = 0; gy < kGameHeight; ++gy) {
+    const uint8_t* line = source + gy * kGameWidth;
+    for (int parity = 0; parity < 2; ++parity) {
+      buildGameRow(rows[parity], line, 1, kGameWidth, scale, patterns[parity]);
+    }
+    for (int sy = 0; sy < scale; ++sy) {
+      const int panelY = gy * scale + sy;
+      uint8_t* out = framebuffer + static_cast<size_t>(gameY + panelY) * panelBytes + gameX / 8;
+      std::memcpy(out, rows[panelY & 1], static_cast<size_t>(rowBytes));
+    }
+  }
+  return true;
+}
+
+bool GameBoyActivity::drawGameFramePortrait(const uint8_t* source, uint8_t* framebuffer) {
+  // Portrait turns the panel a quarter: logical (x, y) is panel
+  // (y, panelHeight - 1 - x), so each game column is one panel row with the
+  // game's lines running along it. A column's panel rows differ only by their x
+  // parity: two are built, the rest copied.
+  const int panelBytes = renderer.getDisplayWidthBytes();
+  const int panelW = renderer.getDisplayWidth();
+  const int panelH = renderer.getDisplayHeight();
+  const int rowBytes = gameH / 8;
+  if (panelBytes <= 0 || gameY % 8 != 0 || gameH % 8 != 0 || gameX < 0 || gameX + gameW > panelH ||
+      gameY + gameH > panelW || rowBytes > kMaxGameRowBytes) {
+    return false;
+  }
+  if (useWalnutCgb) {
+    return cgbdither::cgbDitherFrame(source, framebuffer, gameX, gameY, scale, panelBytes, panelH, true);
+  }
+  uint8_t patterns[2][4][2];
+  gamePatterns(patterns, scale, /*alongIsX=*/false);
+  uint8_t rows[2][kMaxGameRowBytes];
+  for (int gx = 0; gx < kGameWidth; ++gx) {
+    for (int parity = 0; parity < 2; ++parity) {
+      buildGameRow(rows[parity], source + gx, kGameWidth, kGameHeight, scale, patterns[parity]);
+    }
+    for (int sx = 0; sx < scale; ++sx) {
+      const int dstX = gx * scale + sx;
+      uint8_t* out = framebuffer + static_cast<size_t>(panelH - 1 - (gameX + dstX)) * panelBytes + gameY / 8;
+      std::memcpy(out, rows[dstX & 1], static_cast<size_t>(rowBytes));
+    }
+  }
+  return true;
+}
+
+void GameBoyActivity::drawControls() {
+  const uint8_t currentMask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask);
+
+  renderer.drawRect(gameX - 1, gameY - 1, gameW + 2, gameH + 2, true);
+  // 16, not 8. host-tests/fmtwidth reasons about the TYPE rather than the
+  // range: "%u" of an unsigned can print ten digits, plus the escaped percent
+  // and the terminator, so an 8-byte buffer is provably too small even though a
+  // battery percentage never exceeds three characters. Ink-boy's copy of this
+  // line used 8 and nothing in its tree checked.
+  char battery[16];
+  std::snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+  const int batteryWidth = renderer.getTextWidth(UI_10_FONT_ID, battery);
+  const int batteryX = std::max(0, renderer.getScreenWidth() - batteryWidth - 8);
+  if (settings.showGameTitle != 0) {
+    const char* name = gameTitle[0] != '\0' ? gameTitle : "GAME BOY";
+    const int available = std::max(1, batteryX - titleX - 8);
+    const std::string visible = renderer.truncatedText(UI_10_FONT_ID, name, available, EpdFontFamily::BOLD);
+    renderer.drawText(UI_10_FONT_ID, titleX, titleY, visible.c_str(), true, EpdFontFamily::BOLD);
+  }
+  renderer.drawText(UI_10_FONT_ID, batteryX, titleY, battery, true, EpdFontFamily::REGULAR);
+
+  if (settings.touchControls == 0) return;
+  for (size_t i = 0; i < controlCount; ++i) {
+    const ControlButton& c = controls[i];
+    const uint8_t bit = joypadBitForTouch(c.control);
+    const bool active = bit != 0 ? (currentMask & bit) != 0 : activeTouch == c.control;
+    renderer.fillRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2, active);
+    renderer.drawRect(c.x, c.y, c.w, c.h, true);
+    const int tw = renderer.getTextWidth(UI_10_FONT_ID, c.label);
+    renderer.drawText(UI_10_FONT_ID, c.x + (c.w - tw) / 2, c.y + c.h / 2 - 7, c.label, !active, EpdFontFamily::BOLD);
+  }
+}
+
+void GameBoyActivity::renderChrome() {
+  namespace fui = freeink::ui;
+  renderer.clearScreen();
+  fui::GfxRendererTarget target = toybox::makeTarget(renderer);
+  const fui::DeviceContext device = target.deviceContext();
+  const fui::InputSnapshot noInput{};
+  interactionsReady = false;
+  toybox::Frame frame(target, device, noInput, interactions);
+  toybox::Screen surface(frame);
+
+  switch (screen) {
+    case Screen::Library: {
+      gbui::LibraryModel model;
+      model.library = &library;
+      model.selected = librarySelected;
+      model.topRow = libraryTopRow;
+      model.empty = library.count == 0;
+      gbui::buildLibrary(surface, model);
+      break;
+    }
+    case Screen::Menu: {
+      gbui::MenuModel model;
+      model.title = gameTitle;
+      model.canSave = batteryBacked;
+      model.saved = savedRecently;
+      gbui::buildMenu(surface, model);
+      break;
+    }
+    case Screen::Settings: {
+      gbui::SettingsModel model;
+      model.settings = settings;
+      model.selected = settingsSelected;
+      model.sideKeysSwapped = sideKeysSwapped;
+      gbui::buildSettings(surface, model);
+      break;
+    }
+    case Screen::Playing:
+      break;
+  }
+
+  interactionsReady = true;
+  toybox::reportOverflow(interactions, "GameBoy");
+  const auto labels = mappedInput.mapLabels("Back", "", "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer();
+}
+
+void GameBoyActivity::render(RenderLock&&) {
+  if (screen != Screen::Playing) {
+    // The orientation belongs to the game; the chrome is always portrait.
+    renderer.setOrientation(GfxRenderer::Portrait);
+    renderChrome();
+    return;
+  }
+
+  // Taken at the START: a request made while this refresh runs then starts the
+  // next one straight away. Cleared at the end it was lost, and the screen
+  // waited up to a display period for the next request.
+  if (!displayDue.exchange(false, std::memory_order_acq_rel)) return;
+
+  if (!running.load(std::memory_order_acquire)) {
+    renderer.clearScreen(0xFF);
+    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2 - 32, "GAME BOY", true,
+                              EpdFontFamily::BOLD);
+    if (error[0] != '\0') {
+      renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2 + 8, error, true);
+    }
+    renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2 + 70, "Touch the screen to go back", true);
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    return;
+  }
+
+  const bool cleaning = fullRefreshDue.exchange(false, std::memory_order_acq_rel);
+  // The panel is single-buffered, so the framebuffer keeps the title and the
+  // buttons from the last picture: they are redrawn only when they change, and
+  // on every cleaning refresh in case something else drew on the screen.
+  const uint8_t mask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask);
+  static uint32_t lastChrome = 0xFFFFFFFFu;
+  const uint32_t chrome = static_cast<uint32_t>(mask) | (static_cast<uint32_t>(activeTouch) << 8) |
+                          (portrait ? 0x10000u : 0u) | (settings.touchControls != 0 ? 0x20000u : 0u) |
+                          (settings.showGameTitle != 0 ? 0x40000u : 0u) |
+                          (static_cast<uint32_t>(powerManager.getBatteryPercentage() & 0x7FU) << 20);
+  const bool redrawChrome = cleaning || chrome != lastChrome;
+  if (redrawChrome) renderer.clearScreen(0xFF);
+  drawGameFrame();
+  // The picture is in the panel framebuffer now: hand the Game Boy frame back
+  // BEFORE the refresh, which takes hundreds of milliseconds. Otherwise the
+  // emulator, with both buffers held, would stand still for the whole refresh.
+  releaseRenderedFrame();
+  if (redrawChrome) {
+    drawControls();
+    lastChrome = chrome;
+  }
+  // A cleaning refresh clears the ghosting a quarter-second differential
+  // refresh accumulates. PLAN.md keeps this even with the fast paths gone.
+  renderer.displayBuffer(cleaning ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+}
+
+// --- the cores' callbacks --------------------------------------------------
+
+uint8_t GameBoyActivity::romRead(gb_s* state, const uint_fast32_t addr) {
+  auto* self = state != nullptr ? static_cast<GameBoyActivity*>(state->direct.priv) : nullptr;
+  if (self == nullptr || self->rom == nullptr || addr >= self->romSize) return 0xFF;
+  return self->rom[addr];
+}
+
+uint8_t GameBoyActivity::cartRamRead(gb_s* state, const uint_fast32_t addr) {
+  auto* self = state != nullptr ? static_cast<GameBoyActivity*>(state->direct.priv) : nullptr;
+  if (self == nullptr || self->cartRam == nullptr || addr >= self->cartRamSize) return 0xFF;
+  return self->cartRam[addr];
+}
+
+void GameBoyActivity::cartRamWrite(gb_s* state, const uint_fast32_t addr, const uint8_t value) {
+  auto* self = state != nullptr ? static_cast<GameBoyActivity*>(state->direct.priv) : nullptr;
+  if (self == nullptr || self->cartRam == nullptr || addr >= self->cartRamSize) return;
+  // Only a CHANGE marks the save dirty, so a game that rewrites the same byte
+  // every frame does not force a write every autosave period.
+  if (self->cartRam[addr] != value) self->saveDirty = true;
+  self->cartRam[addr] = value;
+}
+
+void GameBoyActivity::lcdDrawLine(gb_s* state, const uint8_t* pixels, const uint_fast8_t line) {
+  auto* self = state != nullptr ? static_cast<GameBoyActivity*>(state->direct.priv) : nullptr;
+  if (self != nullptr) self->writeGameBoyLine(pixels, line);
+}
+
+void GameBoyActivity::walnutLcdDrawLine(void* user, const uint8_t* pixels, const uint_fast8_t line) {
+  auto* self = static_cast<GameBoyActivity*>(user);
+  if (self != nullptr) self->writeGameBoyLine(pixels, line);
+}
+
+void GameBoyActivity::walnutFatalError(void* user, const int errorCode, const uint16_t address) {
+  auto* self = static_cast<GameBoyActivity*>(user);
+  if (self == nullptr) return;
+  LOG_ERR(TAG, "Game Boy Color fatal error=%d addr=0x%04X", errorCode, address);
+  if (!self->saveCartRam()) LOG_ERR(TAG, "Emergency save failed");
+  // NOT a restart. Ink-boy reboots the device here; this fork shows the error
+  // screen and lets the player go back to the library, because a reader that
+  // reboots itself over a bad cartridge loses whatever the rest of the device
+  // was doing.
+  self->showError("The game stopped unexpectedly");
+}
+
+void GameBoyActivity::writeGameBoyLine(const uint8_t* pixels, const uint_fast8_t line) {
+  if (pixels == nullptr || line >= kGameHeight || frameBuffers[writeFrame] == nullptr) return;
+  std::memcpy(frameBuffers[writeFrame] + static_cast<size_t>(line) * kGameWidth, pixels, kGameWidth);
+}
+
+void GameBoyActivity::fatalError(gb_s* state, const enum gb_error_e errorCode, const uint16_t addr) {
+  auto* self = state != nullptr ? static_cast<GameBoyActivity*>(state->direct.priv) : nullptr;
+  if (self == nullptr) return;
+  LOG_ERR(TAG, "Game Boy fatal error=%d addr=0x%04X", static_cast<int>(errorCode), addr);
+  if (!self->saveCartRam()) LOG_ERR(TAG, "Emergency save failed: %s", self->savePath);
+  self->showError("The game stopped unexpectedly");
+}
+
+const char* GameBoyActivity::initErrorString(const int errorCode) {
+  switch (static_cast<gb_init_error_e>(errorCode)) {
+    case GB_INIT_CARTRIDGE_UNSUPPORTED:
+      return "Unsupported cartridge";
+    case GB_INIT_INVALID_CHECKSUM:
+      return "Invalid ROM checksum";
+    case GB_INIT_NO_ERROR:
+      return "";
+    default:
+      return "Unknown Game Boy ROM error";
+  }
+}

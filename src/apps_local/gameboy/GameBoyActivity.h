@@ -1,0 +1,276 @@
+#pragma once
+
+// The Game Boy app. Ported from Ink-boy's GameBoyActivity (MIT, thebitsworld),
+// which is itself where the two emulator cores came into this tree from.
+//
+// ONE activity with a screen enum, not Ink-boy's two. Ink-boy launches the
+// emulator from CrossInk's file browser, so its library and its emulator are
+// separate activities; this fork has no parameterised activity push, and every
+// multi-screen app here (study, wikipedia, xkcd, instapaper) is one activity
+// with a screen member. Folding the library in costs nothing, needs no
+// ActivityManager edit -- which LOCAL_SCOPE.md asks apps to avoid -- and makes
+// the library list a host-testable screen builder.
+//
+// What was dropped from Ink-boy's version, each for a reason PLAN.md gives:
+//
+//   * EVERY fast-refresh path. `setFastRefreshTuning`, `setFastRefreshDuScale`,
+//     `setFastRefreshDiffWindow`, `setDisplaySpiHz`, `lastRefreshTimings`,
+//     `displayBufferOverlapped` and `kRefreshPresets[1]` are all gone, and none
+//     of them exists in this fork's SDK yet. Item 6 adds them to the SDK and
+//     puts them back behind the Turbo toggle. The STRUCTURE is kept so that is
+//     a small change: the periodic cleaning refresh still runs, the settings
+//     still carry a `refresh` field, and `fullRefreshDue` still exists.
+//   * The ~250 lines of performance instrumentation, which measured those
+//     paths through `lastRefreshTimings` and logged against `AppVersion` --
+//     neither of which this fork has. PLAN.md item 6 task 5 is where a refresh
+//     meter belongs, gated on the API that adds it.
+//   * The BLE HID gamepad. That is item 5, in the SDK fork.
+//   * `TouchRegistry`, which is CrossInk's own touch-target registry and does
+//     not exist here. The activity hit-tests its own `controls` array, which is
+//     what it already did; the registry was a second publication of the same
+//     rects.
+//   * `inputPollDelayMs()` and `blocksGlobalInput()`, which are CrossInk
+//     Activity hooks this fork's Activity does not have.
+//
+// Multi-touch is NOT here either, and that is a scope decision worth knowing:
+// PLAN.md task 6 asks for a touch D-pad with the side keys mapped to A/B, which
+// is what this does. Ink-boy additionally reads two contacts so B+A can be held
+// together, and this fork's SDK can do it -- `InputManager::getTouchSnapshot()`
+// and `supportsMultiTouch()` are already there -- but the snapshot reports RAW
+// controller coordinates and the normaliser that turns them into the 0..1 frame
+// every other touch accessor uses is PRIVATE and keyed to BoardConfig's
+// per-board calibration. Surfacing it means an SDK addition plus a HalGPIO seam
+// plus a MappedInputManager seam, which is beyond this item. See PROGRESS.md.
+
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "../../activities/Activity.h"
+#include "../ui/ToyboxScreen.h"
+#include "GameBoyLibrary.h"
+#include "GameBoyRom.h"
+#include "GameBoySettings.h"
+#include "core/walnut_cgb_port.h"
+
+extern "C" {
+// The same configuration as core/peanut_gb_impl.c, so both see one gb_s layout.
+#define PEANUT_GB_IS_LITTLE_ENDIAN 1
+#define ENABLE_SOUND 0
+#define ENABLE_LCD 1
+#define PEANUT_GB_HEADER_ONLY
+#include <peanut_gb.h>
+#undef PEANUT_GB_HEADER_ONLY
+}
+
+class GameBoyActivity final : public Activity {
+ public:
+  GameBoyActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : Activity("GameBoy", renderer, mappedInput) {}
+  ~GameBoyActivity() override;
+
+  static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
+
+  void onEnter() override;
+  void onExit() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+
+  // The emulator paces itself; the main loop's own delay would add to that.
+  bool skipLoopDelay() override { return true; }
+  // A game being played is not an idle device. Only while actually playing: on
+  // the library and the menu the reader should sleep as usual.
+  bool preventAutoSleep() override { return screen == Screen::Playing; }
+  // Save before the device sleeps. PLAN.md asks for an autosave on exit, sleep
+  // and low battery, and this is the sleep one: prepareForSleep() runs before
+  // the activity is replaced.
+  void prepareForSleep() override;
+
+ private:
+  enum class Screen : uint8_t {
+    // The front door: the ROM list. Back from here leaves the app.
+    Library,
+    Playing,
+    // The in-game menu, which is where Resume/Save/Settings/Quit live.
+    Menu,
+    Settings,
+  };
+
+  enum class TouchControl : uint8_t {
+    None,
+    Up,
+    Down,
+    Left,
+    Right,
+    A,
+    B,
+    Select,
+    Start,
+    Menu,
+  };
+
+  struct ControlButton {
+    TouchControl control;
+    int x, y, w, h;
+    const char* label;
+  };
+
+  static constexpr int kGameWidth = 160;
+  static constexpr int kGameHeight = 144;
+  // PLAN.md: 160x144 at integer 3x scale, which is 480x432 and exactly the
+  // panel's width in portrait.
+  static constexpr int kMaxScale = 3;
+  static constexpr uint64_t kFramePeriodUs = 16743ULL;  // the Game Boy's ~59.73 Hz
+  // Four pictures a second on the stock refresh, which is what the panel can
+  // actually do (~680 ms a refresh on the X4 Pro's UC8279, so this is a ceiling
+  // rather than a rate). Item 6's Turbo is what makes it faster.
+  static constexpr uint64_t kDisplayPeriodUs = 250000ULL;
+  static constexpr uint8_t kMaxCatchUpFrames = 4;
+  static constexpr size_t kFrameBytes = kGameWidth * kGameHeight;
+  static constexpr size_t kMaxControls = 10;
+  // Battery-backed cartridge RAM is written out this often while it changes,
+  // not only on exit, so a flat battery or a crash loses at most this much.
+  static constexpr uint64_t kAutosavePeriodUs = 60000000ULL;
+  // The cleaning refresh, KEPT from Ink-boy: PLAN.md says the periodic cleaning
+  // refresh stays even though the fast-refresh paths go.
+  static constexpr uint64_t kCleanPeriodUs = 60000000ULL;
+
+  // --- the library ---------------------------------------------------------
+  void scanLibrary();
+  void openRow(int row);
+  bool rememberLastPlayed();
+  bool loadLastPlayed(char* out, size_t outSize);
+
+  // --- the game ------------------------------------------------------------
+  bool startGame(const char* filename);
+  bool loadRom();
+  bool initEmulator();
+  bool loadSave();
+  bool saveCartRam();
+  void stopGame();
+  void cleanup();
+  void showError(const char* message);
+
+  void setLayout();
+  void addControl(TouchControl control, int x, int y, int w, int h, const char* label);
+  void applyLayoutFromSettings();
+
+  void handleGameInput();
+  void updateTouch(int x, int y);
+  TouchControl hitTestTouch(int x, int y) const;
+  static uint8_t joypadBitForTouch(TouchControl control);
+  uint8_t joypadBitForButton(MappedInputManager::Button button) const;
+  void applyJoypad();
+
+  void runEmulation(uint64_t nowUs);
+  void releaseRenderedFrame();
+  void publishCompletedFrame();
+  void drawGameFrame();
+  bool drawGameFrameLandscape(const uint8_t* source, uint8_t* framebuffer);
+  bool drawGameFramePortrait(const uint8_t* source, uint8_t* framebuffer);
+  void drawControls();
+
+  void startEmuTask();
+  void stopEmuTask();
+  static void emuTaskEntry(void* arg);
+  void emuTaskLoop();
+
+  void goTo(Screen next);
+  void renderChrome();
+
+  // The emulator's callbacks. Static, because the cores take C function
+  // pointers and reach `this` through their private pointer.
+  static uint8_t romRead(gb_s* gb, uint_fast32_t addr);
+  static uint8_t cartRamRead(gb_s* gb, uint_fast32_t addr);
+  static void cartRamWrite(gb_s* gb, uint_fast32_t addr, uint8_t value);
+  static void lcdDrawLine(gb_s* gb, const uint8_t* pixels, uint_fast8_t line);
+  static void fatalError(gb_s* gb, enum gb_error_e error, uint16_t addr);
+  static void walnutLcdDrawLine(void* user, const uint8_t* pixels, uint_fast8_t line);
+  static void walnutFatalError(void* user, int errorCode, uint16_t address);
+  void writeGameBoyLine(const uint8_t* pixels, uint_fast8_t line);
+  static const char* initErrorString(int error);
+
+  Screen screen = Screen::Library;
+  gameboy::Library library;
+  int librarySelected = -1;
+  int libraryTopRow = 0;
+
+  gameboy::Settings settings;
+  // Which colour profile `settings` was loaded for, so a change is saved back
+  // to the file it came from.
+  bool settingsAreColour = false;
+  bool sideKeysSwapped = false;
+  int settingsSelected = -1;
+  bool savedRecently = false;
+
+  std::string romPath;
+  char savePath[gameboy::kMaxPathLength] = {};
+  char tempSavePath[gameboy::kMaxPathLength] = {};
+  char backupSavePath[gameboy::kMaxPathLength] = {};
+  char playingName[gameboy::kMaxRomName + 1] = {};
+
+  gb_s* gb = nullptr;
+  WalnutCgbContext* cgb = nullptr;
+  bool useWalnutCgb = false;
+  uint8_t* rom = nullptr;
+  size_t romSize = 0;
+  uint8_t* cartRam = nullptr;
+  size_t cartRamSize = 0;
+  bool batteryBacked = false;
+
+  // Two frames: the emulator writes one while the render task consumes the
+  // other. `readyFrame` is the newest completed frame not yet consumed (0xFF =
+  // none) and `renderFrame` is the one being copied into the panel buffer, so
+  // the emulator can never overwrite either while the render task holds it.
+  uint8_t* frameBuffers[2] = {nullptr, nullptr};
+  uint8_t writeFrame = 0;
+  std::atomic<uint8_t> readyFrame{0xFF};
+  std::atomic<uint8_t> renderFrame{0xFF};
+
+  uint8_t physicalJoypadMask = 0;
+  uint8_t touchJoypadMask = 0;
+  TouchControl activeTouch = TouchControl::None;
+
+  int scale = kMaxScale;
+  int gameX = 0;
+  int gameY = 24;
+  int gameW = kGameWidth * kMaxScale;
+  int gameH = kGameHeight * kMaxScale;
+  bool portrait = true;
+  ControlButton controls[kMaxControls] = {};
+  size_t controlCount = 0;
+  int titleX = 0;
+  int titleY = 0;
+
+  std::atomic<bool> running{false};
+  std::atomic<bool> displayDue{true};
+  std::atomic<bool> fullRefreshDue{false};
+  bool saveDirty = false;
+  bool menuRequested = false;
+
+  uint64_t nextFrameUs = 0;
+  uint64_t nextDisplayUs = 0;
+  uint64_t nextAutosaveUs = 0;
+  uint64_t nextCleanUs = 0;
+
+  // The emulator runs on its own task on CPU 0: sharing CPU 1 with the render
+  // task slowed the e-ink SPI streaming roughly threefold in Ink-boy's
+  // measurements. It owns the emulator state and the autosave; the main loop
+  // keeps input, the layout and display scheduling.
+  TaskHandle_t emuTask = nullptr;
+  std::atomic<bool> emuRun{false};
+  std::atomic<bool> emuStopped{true};
+
+  char gameTitle[32] = {};
+  char error[160] = {};
+
+  // The chrome screens keep their own paint flag: the emulator screen repaints
+  // on its own schedule and the others only when something changed.
+  toybox::Interactions interactions;
+  bool interactionsReady = false;
+};

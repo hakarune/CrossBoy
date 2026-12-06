@@ -26,7 +26,7 @@ devices with an 800x480 panel, capacitive touch and two physical buttons
 (three on the Sticky; the design uses the two shared buttons), and
 [CrossPoint](https://crosspointreader.com/) already makes them good at reading.
 CrossPlay is firmware that keeps all of that and adds the other things a screen
-that holds still is good at: **27 games and 11 apps**,
+that holds still is good at: **28 games and 11 apps**,
 spaced-repetition flashcards, comics, a read-later queue, and two devices that
 play together with nothing to set up.
 
@@ -77,6 +77,7 @@ the import lands a real pack instead of failing on an unreachable host.
 | **Wordle**       | Six guesses for the day's word, with every past day in an archive.           |
 | **Tic Tac Toe**  | Against the device at two strengths, or two of you passing it across.        |
 | **Hangman**      | Six lives and a word, from your own lists on the card or the built-in one.   |
+| **Game Boy**     | Your own .gb and .gbc dumps from `/Games/GB/`, saves beside them.            |
 
 ### Apps
 
@@ -257,6 +258,16 @@ shares its commit history, and merges upstream continuously rather than
 re-implementing it. It stands on CrossPoint and the
 [FreeInk SDK](https://freeink.org/); upstream's own README is kept at
 [docs/crosspoint-readme.md](docs/crosspoint-readme.md).
+
+The Game Boy app is a port of **Ink-boy** by thebitsworld
+([hellominecraft913-dev/Ink-boy](https://github.com/hellominecraft913-dev/Ink-boy),
+MIT): its activity, its game library and its CGB dithering are adapted from it,
+and the two emulator cores it vendors came into this tree through it.
+Those cores are **Peanut-GB** by Mahyar Koshkouei
+([deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB), MIT) and
+**Walnut-CGB** by Mr. Paul ([Mr-PauI](https://github.com/Mr-PauI), MIT), both
+vendored unmodified. CrossBoy ships no ROMs; the app plays your own dumps from
+`/Games/GB/` on the card.
 
 xkcd comics are by Randall Munroe, [CC BY-NC 2.5](https://xkcd.com/license.html),
 fetched by the device from [xkcd.com](https://xkcd.com). Connections puzzles are
