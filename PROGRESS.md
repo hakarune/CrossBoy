@@ -115,7 +115,7 @@ pass now.
 | 2. Tic-tac-toe | **done, pushed** | `3836d685` |
 | 3. Hangman | **done, pushed** | `3836d685` |
 | 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
-| 5. BLE gamepad support | **parser + decoder done and tested; scan, connect and app screens not started** | SDK `a715d04` |
+| 5. BLE gamepad support | **parser, decoder and scan done; connect and app screens not started** | SDK `a715d04` `3dbfc8b` |
 | 6. Turbo mode | **app half done + tested; SDK driver patch NOT ported** | `(pending)` |
 | 7. Release prep | not started | |
 
@@ -333,15 +333,47 @@ exposed a test passing for the WRONG REASON -- the vendor-collection case was
 caught by the collection gate, not the usage-page gate -- so a descriptor with
 a vendor field inside the gamepad collection was added and it now dies.
 
-### Not started: everything that touches the radio
+### Done: the scan (SDK `3dbfc8b`)
 
-PLAN.md item 5's remaining tasks, all in the SDK fork:
+The host listed keyboards only: HID service `0x1812` or appearance `0x03C1`. A
+gamepad is neither, and several pads -- the Stadia among them -- advertise an
+APPEARANCE with no HID service UUID in the primary advertisement, so they never
+reached the list and could not be picked at all.
 
-1. **Scan** -- also accept gamepad appearance `0x03C4`, joystick `0x03C3`, and
-   HID-service advertisers with no name; show unnamed devices by address; sort
-   by RSSI; raise `kMaxDiscovered` if memory allows.
-2. **The gamepad event callback** beside the existing keyboard and raw ones,
-   so the layout and the decoder above actually get fed.
+- `isHidAppearance()` accepts keyboard `0x03C1`, joystick `0x03C3` and gamepad
+  `0x03C4`.
+- `kMaxDiscovered` 24 to 32. A gamepad scan runs in a room full of phones,
+  earbuds and beacons, and the pad is often the WEAKEST thing in it, so the
+  evict-the-weakest rule was protecting the nearest device rather than the
+  interesting one. About 480 bytes.
+- `sortDevicesByRssi()` for the picker, called once before drawing rather than
+  during the scan: reordering a list under a finger is how a tap opens the
+  wrong device.
+- Unnamed HID advertisers already worked (the filter lets `hid` through without
+  a real name, and the name falls back to the address), so that part of the
+  task needed no change.
+
+The harness gained `fakeble::advertiseAs()` and the advertised-device stub a
+settable appearance, RSSI and HID-service flag, which is what a test needs to
+advertise an appearance-only gamepad. **The scan tests themselves are not
+written yet** -- the ingredients are in place, the assertions are not.
+
+### A PRE-EXISTING FLAKE in the SDK's BLE suite
+
+`testAutoReconnect`'s `isConnecting()` check
+(`test_ble_keyboard_host.cpp:185`) fails about **one run in ten**. It is
+timing-dependent: `peerDisconnect()`, `advanceMillis()`, `poll()`, against the
+connection task.
+
+Measured, because a flake that looks like a regression wastes somebody's
+afternoon: 1 of 12 runs at `a715d04` with the scan changes stashed, and 1 of 10
+with them applied. **Pre-existing, not introduced by this run.** Worth fixing;
+not fixed here.
+
+### Not started: the rest of the radio
+
+1. **The gamepad event callback** beside the existing keyboard and raw ones,
+   so the layout and the decoder actually get fed.
 3. **Connect robustness**, which is what the Stadia's repeated failures are
    about: encrypt and bond BEFORE subscribing, write a CCCD for every Input
    Report characteristic, use report protocol mode, a longer connect timeout
