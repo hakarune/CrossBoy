@@ -152,11 +152,36 @@ change plus two seams. See PROGRESS.md.
 
 Nothing to flash for these; the work items are not written.
 
-- **CHECKPOINT 3a (capture)** -- item 5, BLE gamepad. Put the Stadia in pairing
-  mode (hold Y + Stadia for 2 seconds, the light flashes orange), run the scan
-  with the serial monitor open (crosspointreader.com/debug, Serial monitor), and
-  send the log including the report map dump. That descriptor goes into
-  `host-tests/gameboy/descriptors/` before any further gamepad fixes.
+- **CHECKPOINT 3a (capture)** -- item 5, BLE gamepad. **This one is reachable
+  now**, and it is the most useful thing a device can do for this work.
+
+  Build with the report debug flag on, so the descriptor is printed:
+
+  ```bash
+  PLATFORMIO_BUILD_FLAGS="-DFREEINK_BLE_HID_REPORT_DEBUG=1" pio run -e x4pro -t upload
+  ```
+
+  Then: put the Stadia in pairing mode (hold **Y + Stadia** for 2 seconds, the
+  light flashes orange), open the serial monitor
+  (crosspointreader.com/debug, Serial monitor), and run a scan from the app.
+
+  The pad should now APPEAR in the list -- it did not before, because it
+  advertises a gamepad appearance with no HID service UUID and the scan
+  accepted keyboards only. On connect the log prints the report map as a
+  **pasteable C array** between
+  `--- report map, N bytes, paste into descriptors/ ---` and
+  `--- end report map ---`.
+
+  Save that block as `host-tests/gameboy/descriptors/stadia.h`, add a
+  provenance line saying which controller and which firmware it came from, and
+  point the Stadia tests at it instead of `stadia_shaped.h` -- which is
+  CONSTRUCTED from public descriptions and says so. Then
+  `host-tests/gameboy/run.sh` is testing a real pad's bytes.
+
+  If the connect times out rather than reaching the map, `kConnectTimeoutMs`
+  in `BleKeyboardHost.cpp` is 8000ms and is the one knob to raise; it was left
+  alone because raising it affects page turners too and there was no Stadia to
+  measure against.
 - **CHECKPOINT 3b (play)** -- item 5. Pair, map, play; then leave the game and
   confirm a page turner still works in the reader; re-enter and confirm the
   Stadia reconnects without re-pairing.

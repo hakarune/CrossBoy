@@ -44,7 +44,7 @@ So the honest reading is: one real red, and it is a screenshot deliverable.
 | 2. Tic-tac-toe | **done** | `3836d685` |
 | 3. Hangman | **done** | `3836d685` |
 | 4. Game Boy app | **written, never compiled for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
-| 5. BLE gamepad | **parser, decoder and scan done; pairing path and Controllers screen NOT written** | SDK `a715d04` `3dbfc8b` `698732e` |
+| 5. BLE gamepad | **parser, decoder, scan, report dispatch and the 3a capture dump done; Controllers screen NOT written** | SDK `a715d04` `3dbfc8b` `698732e` `70ec548` `12b5c49` |
 | 6. Turbo mode | **state machine, gate, dialog and SDK API done; UC8279 driver impl HELD BACK** | `d39fedcc` `a96abfba` + SDK `59ca9f8` |
 | 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
 
@@ -504,10 +504,45 @@ afternoon: 1 of 12 runs at `a715d04` with the scan changes stashed, and 1 of 10
 with them applied. **Pre-existing, not introduced by this run.** Worth fixing;
 not fixed here.
 
+### Done: report dispatch (SDK `70ec548`) and the 3a dump (`12b5c49`)
+
+The layout is parsed from the real device's report map at connect
+(`onReportMapIngest`), and every notified report is decoded through it.
+`hasGamepad()`, `gamepadLayout()` and `popGamepadState()` are the app's view.
+807 checks in the SDK's BLE suite.
+
+One latest-state slot rather than a ring, deliberately: a key is an EDGE and a
+dropped one is a lost keystroke, so the keyboard keeps its ring; a gamepad is
+LEVEL state and a dropped frame is superseded 8ms later. The changed flag is
+LATCHED so two identical frames cannot clear a change the app never saw, and a
+dropped link clears the layout AND the state. Both mutation-checked.
+
+**And the report-map dump CHECKPOINT 3a needs**, which did not exist: the host
+printed its parsed hints but never the descriptor bytes, so the capture step
+could not be carried out at all. It now prints as a pasteable C array, for
+every device rather than only recognised pads -- a pad the parser does not
+recognise is exactly the one worth capturing.
+
+### Task 3 was mostly already done, and the plan did not know
+
+Audited in the source rather than assumed. Already implemented before this run:
+
+- bond and encrypt BEFORE subscribing (`secureConnection()` at line 498,
+  `setupHid()` at 506)
+- subscribe to every Input Report characteristic, CCCD per characteristic
+  (a loop over `getCharacteristics(true)` calling `subscribe(true, ...)`)
+- report protocol mode (writes 1 to `0x2A4E`)
+- connection params (`setConnectionParams(12, 24, 0, 800)`)
+- retry with backoff (`kReconnectBackoffMs` 4000, 6 attempts)
+
+So the real gap in task 3 was the dump. The connect TIMEOUT is left at 8000ms:
+the plan asks for "a longer" one, but raising it affects every page turner and
+there is no Stadia here to measure against. One constant,
+`kConnectTimeoutMs`, if 3a shows connects timing out.
+
 ### Not started: the rest of the radio
 
-1. **The gamepad event callback** beside the existing keyboard and raw ones,
-   so the layout and the decoder actually get fed.
+1. **~~The gamepad event callback~~** -- done, see above.
 3. **Connect robustness**, which is what the Stadia's repeated failures are
    about: encrypt and bond BEFORE subscribing, write a CCCD for every Input
    Report characteristic, use report protocol mode, a longer connect timeout
