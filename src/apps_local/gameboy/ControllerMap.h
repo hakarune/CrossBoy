@@ -51,8 +51,7 @@ constexpr uint8_t kUnmapped = 0xFF;
 // worth stating once here rather than rediscovering in a mapping that is wrong
 // by one button.
 struct ControllerMap {
-  uint8_t button[kGbInputs] = {kUnmapped, kUnmapped, kUnmapped, kUnmapped,
-                                kUnmapped, kUnmapped, kUnmapped, kUnmapped};
+  uint8_t button[kGbInputs] = {kUnmapped, kUnmapped, kUnmapped, kUnmapped, kUnmapped, kUnmapped, kUnmapped, kUnmapped};
 
   constexpr uint8_t at(const GbInput b) const { return button[static_cast<size_t>(b)]; }
   constexpr void set(const GbInput b, const uint8_t bit) { button[static_cast<size_t>(b)] = bit; }
@@ -184,10 +183,14 @@ class MapLearner {
   bool running_ = false;
   bool finished_ = false;
   bool withDirections_ = false;
-  // Whether the previous report is known. The FIRST report after start() is a
-  // baseline, never an answer: a player who starts the learner by tapping the
-  // pad's A would otherwise have that same still-held press answer the first
-  // question.
+  // Whether the previous report is known. Cleared by start() ONLY: the first
+  // report of a session is a baseline, never an answer, because a player who
+  // opened the learner by tapping the pad's A is still holding it when that
+  // report arrives.
+  //
+  // Deliberately NOT cleared per question -- see advance(). The rising-edge
+  // rule already stops a held button answering twice, and re-baselining would
+  // swallow a press that arrives in the same report as the previous release.
   bool haveBaseline_ = false;
 };
 

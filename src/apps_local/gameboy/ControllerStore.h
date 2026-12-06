@@ -78,7 +78,7 @@ class ControllerStore {
   // format would be more code than the thing it stores.
   static constexpr uint8_t kFormatVersion = 1;
   static constexpr size_t kRecordBytes = kAddrBytes + kNameBytes + kGbInputs;  // 58
-  static constexpr size_t kHeaderBytes = 6;                                     // magic(4) + version + count
+  static constexpr size_t kHeaderBytes = 6;                                    // magic(4) + version + count
   static constexpr size_t kFileBytes = kHeaderBytes + kMaxControllers * kRecordBytes;
 
   // Reads a file into `out`. False and `out` untouched when the buffer is not a
