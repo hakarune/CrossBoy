@@ -59,6 +59,16 @@ WALNUT="$ROOT/lib/WalnutCGB/src"
   cgb_dither_test.cpp -o "$BUILD_DIR/cgb_dither"
 "$BUILD_DIR/cgb_dither"
 
+# The app's own freestanding halves: the cartridge header, the save paths and
+# the settings file format. No storage and no renderer, which is why they were
+# lifted out of the activity in the first place.
+APP="$ROOT/src/apps_local/gameboy"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 \
+  -I"$APP" \
+  "$APP/GameBoyRom.cpp" "$APP/GameBoySettings.cpp" test_gameboy.cpp \
+  -o "$BUILD_DIR/test_gameboy"
+"$BUILD_DIR/test_gameboy"
+
 # Both cores in one relocatable link. PEANUT_GB_HEADER_ONLY is NOT set here on
 # purpose: this is the compile that emits the core's definitions, and the point
 # is that the two of them do not collide.
