@@ -226,7 +226,16 @@ class GameBoyActivity final : public Activity {
   static constexpr uint8_t kTurboDuPercent = 40;
   static constexpr uint32_t kTurboSpiHz = 20000000;
   void readPanelForTurbo();
-  void applyTurboToDisplay();
+  // `lockHeld` says the caller already owns the RenderLock.
+  //
+  // It is a parameter rather than something this function works out, because
+  // getting it wrong HANGS THE DEVICE and nothing can detect it from inside:
+  // `activityManager.renderingMutex` is `xSemaphoreCreateMutex()`, which is NOT
+  // recursive, and both `onExit()` and `prepareForSleep()` are called with it
+  // already held (ActivityManager.cpp:373 and :613). Taking it again there
+  // deadlocks on the way out of the app. `RenderLock::peek()` cannot be used to
+  // decide: it says the mutex is busy, not that THIS task is the owner.
+  void applyTurboToDisplay(bool lockHeld = false);
 
   std::string romPath;
   char savePath[gameboy::kMaxPathLength] = {};

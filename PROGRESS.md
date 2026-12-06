@@ -1,6 +1,121 @@
 # PROGRESS.md -- CrossBoy unattended run
 
-Run started 2026-12-05, unattended mode, in Termux on Android (aarch64).
+Run started 2026-12-05, finished 2026-12-06. Termux on Android (aarch64).
+
+---
+
+# FINAL SUMMARY
+
+## The one thing that matters most
+
+**No firmware was ever compiled.** PlatformIO's ESP32 toolchains do not run on
+Android, so every line of device code written in this run -- the whole Game Boy
+app, the turbo wiring, the SDK display API -- has never been through a compiler
+for the target. `pio run -e x4pro` on a build machine is the first real test of
+it, and it will find things. Everything below is written knowing that.
+
+What IS proved is everything that could be run here: 115 host-test suites, and
+the emulator cores actually executing a ROM.
+
+## Per item
+
+| Item | State | Commits |
+|---|---|---|
+| 1. Setup and baseline | **done** | `c0d70513` |
+| 2. Tic-tac-toe | **done** | `3836d685` |
+| 3. Hangman | **done** | `3836d685` |
+| 4. Game Boy app | **written, never compiled for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
+| 5. BLE gamepad | **parser, decoder and scan done; pairing path and Controllers screen NOT written** | SDK `a715d04` `3dbfc8b` `698732e` |
+| 6. Turbo mode | **state machine, gate, dialog and SDK API done; UC8279 driver impl HELD BACK** | `d39fedcc` `a96abfba` + SDK `59ca9f8` |
+| 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
+
+Nothing is on a `wip/` branch: no item failed an audit, and the two incomplete
+items (5, 6) are incomplete in a way that is safe to ship -- a gamepad that
+cannot pair and a turbo switch that does nothing, both saying so on screen.
+
+## Pushed
+
+- `crossboy/main` -> `hakarune/CrossBoy`
+- `freeink-sdk` `gb/main` -> `hakarune/freeink-sdk`, always pushed FIRST so the
+  superproject's pin resolves. Verified reachable, so `clone --recursive` works.
+
+No tags pushed. No releases. No `gh`. No force-pushes.
+
+## What to do on the build machine, in order
+
+See CHECKPOINTS.md for the detail. The short version:
+
+```bash
+git clone --recursive https://github.com/hakarune/CrossBoy.git
+cd CrossBoy && git checkout crossboy/main
+git submodule update --init --recursive
+pio run -e x4pro                 # EXPECT ERRORS: first ever compile of item 4
+pio run -e gh_release_x4pro
+./scripts_local/check.sh         # the real gate; never run whole in this env
+scripts_local/sim.sh             # the simulator, also never run here
+```
+
+Then CHECKPOINT 1 (the baseline still reads) and CHECKPOINT 2 (the Game Boy
+app). 3a, 3b and 4 need items 5 and 6 finished.
+
+## Deferred to the build machine
+
+| What | Why | Command |
+|---|---|---|
+| Every firmware build | no ESP32 toolchain on Android | `pio run -e x4pro`, `pio run -e gh_release_x4pro` |
+| The simulator and every screenshot | needs a build | `scripts_local/sim.sh`, `scripts_local/sim-shot.sh` |
+| `host-tests/site`'s three cards | a card needs a shot AND an honest alt text describing it | shoot, then add three `<article>` blocks |
+| 13 suites that need an exec bit, Docker, or pid visibility | Android shared storage has no exec bit | listed under "Deferred to build machine" below |
+| The UC8279 turbo driver merge | the two drivers have diverged; needs the panel | see "Item 6" below |
+| The local release tag | a tag for an image that was never built | after `gh_release_x4pro` passes |
+
+## One bug found by reading, not by a test
+
+`applyTurboToDisplay()` took a `RenderLock`, and **that would have hung the
+device on the way out of the Game Boy app.**
+
+`activityManager.renderingMutex` is `xSemaphoreCreateMutex()` -- NOT recursive
+-- and both `ActivityManager::exitActivity()` (ActivityManager.cpp:373) and
+`ActivityManager::prepareForSleep()` (:613) call into the activity with that
+lock already taken. So `onExit()` and `prepareForSleep()`, two of turbo's six
+exit paths, would each have deadlocked on the second acquire.
+
+Fixed with an explicit `lockHeld` parameter rather than something the function
+works out for itself, because `RenderLock::peek()` reports that the mutex is
+BUSY and not that this task owns it, so it cannot be used to decide. The two
+callers that hold the lock pass `true` and say why at the call site.
+
+Worth recording for two reasons: no host test on this machine could have caught
+it (it needs FreeRTOS and two tasks), and it is the same shape as the rest of
+the risk in items 4 and 6 -- code that reads correctly, compiles nowhere, and
+only misbehaves on the device.
+
+## Needs a decision from Trevor
+
+1. **`host-tests/site` is RED and it is this run's doing.** Three new shelf
+   games, no site cards. It is a screenshot deliverable, so it is deferred
+   rather than failed, but it is the only non-environmental red.
+2. **Multi-touch for the Game Boy app.** Only one finger works today, so B+A
+   cannot be held by touch (the side keys cover it). The SDK can already do it;
+   the blocker is that `normalizeTouchPoint()` is private and keyed to
+   `BoardConfig`'s calibration. Three layers: an SDK accessor, a new
+   `HalGPIO` seam, and a `MappedInputManager` seam. Worth doing, not done.
+3. **A CrossBoy release must bump the PATCH, not the suffix.**
+   `1.17.0-crossboy.0` parses as 1.17.0 under `sscanf("%d.%d.%d")`, so
+   `v1.17.0-crossboy.1` would compare equal and never be offered.
+4. **A pre-existing flake**, measured so it is not mistaken for a regression:
+   the SDK's `testAutoReconnect` `isConnecting()` check fails about 1 run in 10,
+   and it reproduces with this run's changes stashed.
+
+## The environment, in one line
+
+The repo lives on Android shared storage, which has **no exec bit**. That makes
+`scripts_local/check.sh` unusable as the gate here -- its suite loop is
+`[ -x "$suite/run.sh" ] || continue`, false for every suite, so it would skip
+all 115 and still print a verdict. A stand-in runner honouring each shebang was
+used instead. **The real `check.sh` has never run on this work.**
+
+---
 
 ## Environment
 
@@ -117,7 +232,7 @@ pass now.
 | 4. Game Boy app | **written, pushed; NEVER COMPILED for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
 | 5. BLE gamepad support | **parser, decoder and scan done; connect and app screens not started** | SDK `a715d04` `3dbfc8b` |
 | 6. Turbo mode | **state machine, gate, dialog and SDK API done; UC8279 driver impl held back** | `d39fedcc` + SDK `59ca9f8` |
-| 7. Release prep | not started | |
+| 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
 
 ## Pushed
 
@@ -484,6 +599,32 @@ Two things confirmed while scoping it:
 The measured prize, from Ink-boy's own notes: a host-loaded DU waveform at 40%
 of frames, PLL frame rate `0x0F`, display SPI at 20MHz instead of 10, taking a
 refresh from ~680ms to ~276ms. About 1.3 updates a second to about 3.
+
+## Item 7: release prep
+
+Done: `[crossboy] version` bumped to **1.17.0-crossboy.0**,
+`docs/crossboy-release-notes.md` written, and the README section the plan asks
+for (Custom .bin install, `/Games/GB/`, `/Games/hangman/`, Stadia pairing,
+Turbo).
+
+`docs/crossboy-release-notes.md` is a THIRD notes file on purpose, not an edit
+of CrossPlay's `release-body.md`: that one is gated by `host-tests/release`
+against `[crossplay] version` and rewritten by `release_notes.py`, so
+overwriting it would break the gate and claim CrossPlay's release as CrossBoy's.
+`docs/README.md` records that (docsclaims requires every doc in that directory
+to be named there).
+
+The notes and the README both say what does NOT work rather than describing the
+finished feature: gamepads are not-yet-working (parser and scan only) and Turbo
+does nothing (no driver half). Shipping notes that imply otherwise is how a
+release page becomes a support queue.
+
+NOT done, and both deliberately:
+
+- **`pio run -e gh_release_x4pro`** -- no ESP32 toolchain here.
+- **The local tag.** PLAN.md says tag locally and do not push. A tag naming a
+  version whose firmware has never been compiled would point at an image that
+  does not exist, so it belongs on the build machine after the build passes.
 
 ## Needs Trevor
 

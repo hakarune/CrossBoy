@@ -156,8 +156,11 @@ void GameBoyActivity::onEnter() {
 void GameBoyActivity::onExit() {
   // Turbo first: the panel must be back to stock before anything else happens,
   // because leaving this activity is one of PLAN.md's six exit paths.
+  //
+  // lockHeld: ActivityManager::exitActivity() calls onExit() with the
+  // RenderLock already taken, and that lock is not recursive.
   turbo.leaveGameScreen();
-  applyTurboToDisplay();
+  applyTurboToDisplay(/*lockHeld=*/true);
   stopGame();
   renderer.setOrientation(GfxRenderer::Portrait);
   Activity::onExit();
@@ -168,8 +171,9 @@ void GameBoyActivity::onExit() {
 // emulator task has to be stopped before the save touches its cartridge RAM.
 void GameBoyActivity::prepareForSleep() {
   if (screen == Screen::Playing || running.load(std::memory_order_acquire)) {
+    // lockHeld: ActivityManager::prepareForSleep() holds the RenderLock.
     turbo.onSleep();
-    applyTurboToDisplay();
+    applyTurboToDisplay(/*lockHeld=*/true);
     stopEmuTask();
     if (!saveCartRam()) LOG_ERR(TAG, "Save failed before sleep: %s", savePath);
   }
@@ -253,17 +257,30 @@ void GameBoyActivity::readPanelForTurbo() {
 // panel that has not implemented turbo is unaffected by either branch, and
 // leaving the game restores stock by passing zeroes rather than by remembering
 // what the values used to be.
-void GameBoyActivity::applyTurboToDisplay() {
+void GameBoyActivity::applyTurboToDisplay(const bool lockHeld) {
   const bool driving = turbo.driving();
   LOG_INF(TAG, "turbo: %s (panel %s)", driving ? "driving" : "stock", turbo.panelLabel());
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  // Under the render lock: a refresh may be running, and setDisplaySpiHz must
-  // not change the clock mid-transfer.
-  RenderLock lock(*this);
-  display.setFastRefreshTuning(0, driving ? kTurboPll : 0);
-  display.setFastRefreshDuScale(driving ? kTurboDuPercent : 0);
-  display.setFastRefreshDiffWindow(driving);
-  display.setDisplaySpiHz(driving ? kTurboSpiHz : 0);
+  // The display calls need the render lock -- a refresh may be running on the
+  // render task, and setDisplaySpiHz must not change the clock mid-transfer --
+  // but the lock is NOT recursive and two of the callers already hold it. See
+  // the note on the declaration.
+  {
+    const auto apply = [&]() {
+      display.setFastRefreshTuning(0, driving ? kTurboPll : 0);
+      display.setFastRefreshDuScale(driving ? kTurboDuPercent : 0);
+      display.setFastRefreshDiffWindow(driving);
+      display.setDisplaySpiHz(driving ? kTurboSpiHz : 0);
+    };
+    if (lockHeld) {
+      apply();
+    } else {
+      RenderLock lock(*this);
+      apply();
+    }
+  }
+#else
+  (void)lockHeld;
 #endif
   // A cleaning refresh next, either way: entering turbo changes how the panel
   // is driven and leaving it changes back, and both want the ghosting scrubbed.
