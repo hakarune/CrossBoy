@@ -12,6 +12,7 @@
 #include <cstring>
 #include <string>
 
+#include "GameBoyLibrary.h"
 #include "GameBoyRom.h"
 #include "GameBoySettings.h"
 
@@ -204,6 +205,134 @@ void testTheTitleComesOffTheHeaderAndIsPrintable() {
   CHECK(!romTitleFromHeader(nullptr, sizeof(header), out, sizeof(out)));
 }
 
+// --- the ROM library ------------------------------------------------------
+
+void testOnlyRomsJoinTheLibrary() {
+  Library lib;
+  CHECK(addRom(lib, "ZELDA.gb", false));
+  CHECK(addRom(lib, "MARIO.gbc", true));
+  CHECK(lib.count == 2);
+  CHECK(lib.roms[1].colour);
+  CHECK(lib.roms[1].hasSave);
+  CHECK(!lib.roms[0].colour);
+
+  // A card holds saves, art and readmes beside the games, and none of them may
+  // appear as something to play.
+  CHECK(!addRom(lib, "ZELDA.sav", false));
+  CHECK(!addRom(lib, "cover.png", false));
+  CHECK(!addRom(lib, "README.txt", false));
+  CHECK(!addRom(lib, "", false));
+  CHECK(!addRom(lib, nullptr, false));
+  CHECK(lib.count == 2);
+
+  // The same name twice does not double the row.
+  CHECK(!addRom(lib, "ZELDA.gb", false));
+  CHECK(!addRom(lib, "zelda.GB", false));
+  CHECK(lib.count == 2);
+
+  // A name too long for the row is refused rather than truncated into a
+  // different filename.
+  std::string huge(kMaxRomName + 4, 'x');
+  huge += ".gb";
+  CHECK(!addRom(lib, huge.c_str(), false));
+
+  // The bound holds, and reaching it is not an error.
+  Library full;
+  for (int i = 0; i < kMaxRoms + 10; ++i) {
+    char name[32];
+    std::snprintf(name, sizeof(name), "GAME%03d.gb", i);
+    addRom(full, name, false);
+  }
+  CHECK(full.count == kMaxRoms);
+}
+
+void testTheListIsAlphabeticalWhateverOrderTheCardGivesIt() {
+  Library lib;
+  // A FAT directory walk arrives in creation order, which is neither
+  // alphabetical nor stable, so a list drawn from it moves games between rows.
+  CHECK(addRom(lib, "zelda.gb", false));
+  CHECK(addRom(lib, "Mario.gbc", false));
+  CHECK(addRom(lib, "ALLEYWAY.gb", false));
+  sortByName(lib);
+  CHECK(std::string(lib.roms[0].name) == "ALLEYWAY.gb");
+  CHECK(std::string(lib.roms[1].name) == "Mario.gbc");
+  CHECK(std::string(lib.roms[2].name) == "zelda.gb");
+
+  // Sorting invalidates any index taken before it, so Continue is cleared and
+  // must be resolved again by name. Enforced rather than left to a convention.
+  CHECK(lib.continueIndex == -1);
+}
+
+void testContinueIsResolvedByNameNotByIndex() {
+  Library lib;
+  addRom(lib, "ZELDA.gb", true);
+  addRom(lib, "MARIO.gbc", false);
+  sortByName(lib);
+  CHECK(resolveContinue(lib, "ZELDA.gb"));
+  const int zelda = lib.continueIndex;
+  CHECK(zelda >= 0);
+  CHECK(std::string(lib.roms[zelda].name) == "ZELDA.gb");
+
+  // A game added to the card shifts every index, which is exactly why the
+  // remembered value is a NAME. Re-scanning still continues the same game.
+  Library grown;
+  addRom(grown, "ZELDA.gb", true);
+  addRom(grown, "MARIO.gbc", false);
+  addRom(grown, "ALLEYWAY.gb", false);
+  sortByName(grown);
+  CHECK(resolveContinue(grown, "ZELDA.gb"));
+  CHECK(std::string(grown.roms[grown.continueIndex].name) == "ZELDA.gb");
+  // And its index really did move, so the test is not passing by accident.
+  CHECK(grown.continueIndex != zelda);
+
+  // A remembered game deleted from the card leaves no Continue row rather than
+  // pointing at its neighbour.
+  CHECK(!resolveContinue(grown, "GONE.gb"));
+  CHECK(grown.continueIndex == -1);
+  CHECK(!resolveContinue(grown, ""));
+  CHECK(!resolveContinue(grown, nullptr));
+  CHECK(!hasContinueRow(grown));
+}
+
+// Rows are not roms. The Continue row is a row and not a rom, and this
+// conversion is the only place the two meet.
+void testEveryRowOpensTheGameItNames() {
+  Library lib;
+  addRom(lib, "ALLEYWAY.gb", false);
+  addRom(lib, "MARIO.gbc", false);
+  addRom(lib, "ZELDA.gb", true);
+  sortByName(lib);
+
+  // With no Continue row, rows and roms are the same thing.
+  CHECK(!hasContinueRow(lib));
+  CHECK(rowCount(lib) == 3);
+  for (int row = 0; row < 3; ++row) CHECK(romForRow(lib, row) == row);
+
+  // With one, row 0 opens the remembered game and everything else shifts by one.
+  CHECK(resolveContinue(lib, "ZELDA.gb"));
+  CHECK(hasContinueRow(lib));
+  CHECK(rowCount(lib) == 4);
+  CHECK(romForRow(lib, 0) == lib.continueIndex);
+  CHECK(std::string(lib.roms[romForRow(lib, 0)].name) == "ZELDA.gb");
+  CHECK(romForRow(lib, 1) == 0);
+  CHECK(romForRow(lib, 2) == 1);
+  CHECK(romForRow(lib, 3) == 2);
+  // Every row opens a real rom, and the far row is not off the end.
+  for (int row = 0; row < rowCount(lib); ++row) {
+    const int rom = romForRow(lib, row);
+    CHECK(rom >= 0 && rom < lib.count);
+  }
+  // Out of range is -1, not a clamp: a clamp opens the wrong game.
+  CHECK(romForRow(lib, -1) == -1);
+  CHECK(romForRow(lib, rowCount(lib)) == -1);
+  CHECK(romForRow(lib, 99) == -1);
+
+  // An empty library draws nothing and opens nothing.
+  Library empty;
+  CHECK(rowCount(empty) == 0);
+  CHECK(romForRow(empty, 0) == -1);
+}
+
 // --- the settings file -----------------------------------------------------
 
 void testSettingsRoundTrip() {
@@ -359,6 +488,11 @@ int main() {
   testTheTempAndBackupPathsHangOffTheSave();
   testOnlyGbAndGbcFilesAreOffered();
   testTheTitleComesOffTheHeaderAndIsPrintable();
+
+  testOnlyRomsJoinTheLibrary();
+  testTheListIsAlphabeticalWhateverOrderTheCardGivesIt();
+  testContinueIsResolvedByNameNotByIndex();
+  testEveryRowOpensTheGameItNames();
 
   testSettingsRoundTrip();
   testAnOlderFileStillLoads();

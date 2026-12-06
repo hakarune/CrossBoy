@@ -65,7 +65,7 @@ WALNUT="$ROOT/lib/WalnutCGB/src"
 APP="$ROOT/src/apps_local/gameboy"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 \
   -I"$APP" \
-  "$APP/GameBoyRom.cpp" "$APP/GameBoySettings.cpp" test_gameboy.cpp \
+  "$APP/GameBoyRom.cpp" "$APP/GameBoySettings.cpp" "$APP/GameBoyLibrary.cpp" test_gameboy.cpp \
   -o "$BUILD_DIR/test_gameboy"
 "$BUILD_DIR/test_gameboy"
 
