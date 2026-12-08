@@ -14,8 +14,6 @@
   <a href="#upstream-crossplay-and-crosspoint">Upstreams</a>
 </p>
 
-![The firmware CrossBoy is built on, running on an Xteink X4 Pro](site/assets/shots/og.png)
-
 CrossBoy is firmware for the **Xteink X4 Pro**, an e-ink device with an 800x480
 touch panel and two physical buttons. It is the third link in a chain, and each
 link added one thing:
@@ -334,13 +332,13 @@ Most of the shelf never touches the network. Of the parts that do:
 
 - **Reading positions sync to CrossPoint's own server by default.** That is
   upstream's infrastructure rather than this fork's, inherited so that flashing
-  CrossPlay over CrossPoint does not orphan an existing sync. The address is a
+  this firmware over CrossPoint does not orphan an existing sync. The address is a
   setting and can be pointed at any KOSync server.
 - **Connections, Wordle, xkcd, Hacker News, Trivia and Instapaper**
   fetch what you ask them for, when you ask. Connections downloads the
   published puzzle archive in one go when you press the button for it, from a
-  GitHub mirror rather than from the New York Times, and CrossPlay ships none
-  of the puzzles. Wordle does the same from another mirror, and asks the New
+  GitHub mirror rather than from the New York Times, and no build here ships
+  any of the puzzles. Wordle does the same from another mirror, and asks the New
   York Times itself only for the day or two that mirror has not caught up with,
   never for a day after today; Trivia's question pack and xkcd's comics are downloaded once onto
   the card.
@@ -410,12 +408,13 @@ losing this fork's work.
 
 ## Credit and licence
 
-CrossPlay is MIT, like the project it forks. This repository is a GitHub fork
-of
-[crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader),
-shares its commit history, and merges upstream continuously rather than
-re-implementing it. It stands on CrossPoint and the
-[FreeInk SDK](https://freeink.org/); upstream's own README is kept at
+CrossBoy is MIT, like both projects it forks. This repository is a GitHub fork
+of [ma-r-s/crossplay](https://github.com/ma-r-s/crossplay), which is itself a
+fork of
+[crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader);
+it shares both their commit histories and merges from them rather than
+re-implementing anything. It stands on CrossPlay, CrossPoint and the
+[FreeInk SDK](https://freeink.org/). CrossPoint's own README is kept at
 [docs/crosspoint-readme.md](docs/crosspoint-readme.md).
 
 The Game Boy app is a port of **Ink-boy** by thebitsworld
@@ -430,11 +429,11 @@ vendored unmodified. CrossBoy ships no ROMs; the app plays your own dumps from
 
 xkcd comics are by Randall Munroe, [CC BY-NC 2.5](https://xkcd.com/license.html),
 fetched by the device from [xkcd.com](https://xkcd.com). Connections puzzles are
-the New York Times'; CrossPlay ships none of them and fetches the archive, when
-you ask it to, from the community mirror at
+the New York Times'; no build here ships any of them, and the archive is
+fetched, when you ask for it, from the community mirror at
 [Eyefyre/NYT-Connections-Answers](https://github.com/Eyefyre/NYT-Connections-Answers).
 Wordle's answers and its list of accepted guesses are the New York Times' too;
-CrossPlay ships none of them and fetches them, when you ask, from
+again none are shipped, and they are fetched, when you ask, from
 [mfilej/wrdl](https://github.com/mfilej/wrdl) and, for the newest days, from
 the Times' own daily answer.
 Trivia's questions are built from the community
@@ -451,9 +450,9 @@ Where a game on the shelf carries the name of a published game, that name is
 its owner's trademark and is used to say what the thing is; game mechanics are
 not copyrightable. Sea Salt & Paper was designed by Bruno Cathala and Theo
 Riviere and is published by Bombyx. Toy Battle was designed by Paolo Mori and
-Alessandro Zucchini and is published by Repos Production. CrossPlay implements
-the games; it is not affiliated with, endorsed by or sponsored by any of their
-owners.
+Alessandro Zucchini and is published by Repos Production. This firmware
+implements the games; it is not affiliated with, endorsed by or sponsored by
+any of their owners.
 
 Every third-party notice in one place, including what is knowingly outstanding:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). To report a security problem,
