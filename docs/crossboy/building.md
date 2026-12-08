@@ -47,6 +47,29 @@ pio run -e x4pro
 `hakarune/freeink-sdk`. If it ever fails, the submodule pin was committed
 without being pushed -- see [upstreams.md](upstreams.md).
 
+> **Check which branch you are on before you build or review anything.**
+>
+> CrossBoy's work is on **`crossboy/main`**. The repository is a GitHub fork of
+> CrossPlay, and a fork's branch list and default branch both start as the
+> parent's: `hakarune/CrossBoy` inherited `xteink` and five `app/*` branches
+> from `ma-r-s/crossplay`, and its default branch WAS `xteink` until it was
+> changed by hand.
+>
+> That matters because `xteink` is CrossPlay, about 30 commits behind this
+> work: no Game Boy app, no gamepad, no Turbo. A clone that lands there looks
+> like a complete, working, CI-green repository, so there is nothing to notice
+> -- you would simply be reading the wrong firmware. One reviewer pointed at
+> the wrong branch is a wasted review.
+>
+> ```bash
+> git rev-parse --abbrev-ref HEAD    # expect: crossboy/main
+> git log --oneline -1               # expect a CrossBoy commit, not "chore: emulator rebuilt"
+> ```
+>
+> If GitHub offers a pull request after you push, it is proposing to send
+> CrossBoy's commits to CrossPlay. Dismiss it; this fork is not a contribution
+> upstream is waiting for.
+
 ## The gate
 
 ```bash
