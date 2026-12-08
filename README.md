@@ -1,50 +1,147 @@
-<h1 align="center">
-  <img src="site/assets/logo.svg#gh-light-mode-only" width="72" alt="CrossPlay"><img src="site/assets/logo-dark.svg#gh-dark-mode-only" width="72" alt="CrossPlay"><br>
-  CrossPlay
-</h1>
+<h1 align="center">CrossBoy</h1>
 
 <p align="center">
-  <strong>E-ink is good at waiting.</strong><br>
-  So is a chess position, a flashcard, a puzzle you are halfway through.
+  <strong>A Game Boy, a gamepad and a faster screen, on an e-reader.</strong><br>
+  Firmware for the Xteink X4 Pro: everything CrossPoint reads and CrossPlay
+  plays, plus an emulator.
 </p>
 
 <p align="center">
-  <a href="https://crossplay.ma-r-s.com">Try it in your browser</a> &middot;
-  <a href="#what-is-on-it">What is on it</a> &middot;
+  <a href="#what-crossboy-adds">What CrossBoy adds</a> &middot;
+  <a href="#what-crossboy-inherits">What it inherits</a> &middot;
   <a href="#install-it">Install it</a> &middot;
-  <a href="https://github.com/ma-r-s/crossplay/releases">Releases</a>
+  <a href="docs/crossboy/README.md">Developer docs</a> &middot;
+  <a href="#upstream-crossplay-and-crosspoint">Upstreams</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/ma-r-s/crossplay/actions/workflows/crossplay-ci.yml"><img src="https://github.com/ma-r-s/crossplay/actions/workflows/crossplay-ci.yml/badge.svg?branch=xteink" alt="Build status"></a>
-</p>
+![The firmware CrossBoy is built on, running on an Xteink X4 Pro](site/assets/shots/og.png)
 
-![CrossPlay on the Xteink X4 Pro](site/assets/shots/og.png)
+CrossBoy is firmware for the **Xteink X4 Pro**, an e-ink device with an 800x480
+touch panel and two physical buttons. It is the third link in a chain, and each
+link added one thing:
 
-The **Xteink X4 Pro**, **Seeed reTerminal Sticky**, and **M5Stack PaperMono / Lite** are e-ink
-devices with an 800x480 panel, capacitive touch and two physical buttons
-(three on the Sticky; the design uses the two shared buttons), and
-[CrossPoint](https://crosspointreader.com/) already makes them good at reading.
-CrossPlay is firmware that keeps all of that and adds the other things a screen
-that holds still is good at: **28 games and 11 apps**,
-spaced-repetition flashcards, comics, a read-later queue, and two devices that
-play together with nothing to set up.
+| | |
+| --- | --- |
+| [**CrossPoint**](https://crosspointreader.com/) | made these devices good at **reading**: the EPUB engine, sync, the file browser |
+| [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, comics, a read-later queue, and two devices that play together |
+| **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and two more games |
 
-## Try it without a device
+Between them the shelf holds **28 games and 11 apps**, three of the games
+CrossBoy's own. Everything from the two projects underneath is still here and
+still works, and all of it is listed below -- you do not have to go and read
+their feature lists to find out what this firmware does.
 
-[**crossplay.ma-r-s.com**](https://crossplay.ma-r-s.com) runs the real firmware
-in the browser: the same `src/` and `lib/` the device build compiles, put
-through `em++` instead of `g++`, against an SD card of its own. Click the screen
-in the hero, or ask for two devices and watch them find each other.
+### Why it exists
 
-It is the real thing rather than a video, with three things faked, all listed
-in [site/README.md](site/README.md): the network answers from a snapshot,
-Study's headword font is a smaller cut standing in for the large one, and sleep
-is off. The snapshot is also what put Connections in the browser at all: the
-build answers its archive fetch from a 40-puzzle slice of the real thing, so
-the import lands a real pack instead of failing on an unreachable host.
+E-ink is good at waiting, which is why a chess position or a flashcard suits it.
+A Game Boy is the opposite: it wants to redraw sixty times a second, and this
+panel takes about 680 milliseconds a frame.
 
-## What is on it
+CrossBoy is the attempt anyway, and most of its work is about that gap. The
+emulator runs at full speed and the screen shows what it can; Turbo pushes the
+panel to roughly three frames a second by driving it outside its rated timings;
+and because a thumb on glass is a poor D-pad, a Bluetooth controller can drive
+it instead.
+
+## Status: what works and what has not been tested
+
+**This fork is unfinished, and the honest state matters more than the feature
+list.** It was written on an Android tablet in Termux, where no ESP32 toolchain
+exists, so:
+
+| | |
+| --- | --- |
+| **Never compiled for the device** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The **device glue has never been through a compiler.** Expect build errors on a first `pio run`. |
+| **Turbo is written but unmeasured** | The panel driver really does change the temperature, frame rate and waveform, and turbo-off is asserted byte-identical to stock. Nobody has watched it run. The 2-3x figure is Ink-boy's measurement, not ours. |
+| **Gamepads are partly done** | The descriptor parser, the scan, the radio handover and the button mapping are done and tested. The **Controllers screen is not written**, so there is no way to pair one from the device yet. |
+| **No release has been built** | There is no `firmware.bin` to download yet. |
+
+[PROGRESS.md](PROGRESS.md) is the per-item status,
+[CHECKPOINTS.md](CHECKPOINTS.md) the hardware test plan, and
+[docs/crossboy/changes.md](docs/crossboy/changes.md) the complete record of
+what changed and what is knowingly missing.
+
+## What CrossBoy adds
+
+### A Game Boy, with your own ROMs
+
+Put `.gb` and `.gbc` files in **`/Games/GB/`** on the SD card. **CrossBoy ships
+no ROMs**; these are your own dumps. The folder is created on first use and the
+web portal's file manager can reach it, so you can upload from a phone without
+taking the card out.
+
+The picture is 160x144 drawn at 3x in portrait, centred, with a touch D-pad and
+A/B below it. Colour games run through a dither. The two side keys are A and B,
+and settings can swap them.
+
+Saves are written beside the ROM as `.sav` -- on a timer while you play, when
+you quit, and before the device sleeps. The game you played last gets a
+CONTINUE row at the top of the list. A cartridge with no battery says
+`NO BATTERY` rather than offering a save that would do nothing.
+
+The emulation is **Peanut-GB** by Mahyar Koshkouei, with **Walnut-CGB** by
+Mr. Paul for Game Boy Color, both vendored unmodified. The app around them is
+ported from **Ink-boy** by thebitsworld. See
+[Credit and licence](#credit-and-licence).
+
+### Controllers, over Bluetooth LE only
+
+**A Bluetooth Classic pad can never work here, and that is the chip rather than
+a missing feature.** The ESP32-S3's radio is BLE-only -- no BR/EDR at all -- so
+a Classic controller cannot even be detected. That rules out the 8BitDo Zero 2
+and most generic pads sold as "Bluetooth" with no qualifier.
+
+A BLE HID pad can work. The Stadia controller in Bluetooth mode is BLE 4.2;
+hold **Y + Stadia for two seconds** and its light flashes orange for pairing.
+Xbox Wireless controllers are BLE on firmware 5.x and later.
+
+Any pad is read through its own HID report descriptor rather than a per-device
+table, so a controller nobody has tested can still work, and a
+"press the button for A" flow lets you map it yourself. There is one radio
+shared with the page turner, and the game borrows it and gives it back, so a
+page turner bonded before a game still works after it.
+
+**Not finished:** the Controllers screen that would let you pair and map from
+the device is not written yet.
+
+### Turbo: a faster screen, at a cost
+
+The panel takes about 680ms a refresh, which is about 1.3 pictures a second.
+Turbo drives it harder for roughly two to three times that.
+
+> **Turbo drives the screen outside its normal limits for about 2-3x faster
+> updates. It may shorten the screen's life. Use it for games only.**
+
+It changes three things on fast refreshes only: the forced temperature, the PLL
+frame rate, and a host-loaded refresh waveform shortened to 40% of its frame
+counts. A full refresh -- the one that clears ghosting -- is left exactly as
+stock, and so is every refresh with Turbo off.
+
+It is off by default, it asks you to accept that warning once, and it is only
+offered on the panel it was validated on (UC8279 variant 0x68) -- on any other
+screen the row is greyed out and tells you which panel it found. It is scoped
+to the emulator screen and reset to stock on every way out, including sleep, a
+crash and an OTA starting, and it is reset at boot regardless, so a crash
+mid-game cannot leave the reader running in turbo.
+
+**Not yet measured on hardware.** See
+[CHECKPOINTS.md](CHECKPOINTS.md) checkpoint 4.
+
+### Two more games
+
+**Tic Tac Toe** against the device at two strengths or pass-and-play, and
+**Hangman** with your own word lists in **`/Games/hangman/`** -- one word per
+line, one file per category, named after the file. Lists written by hand are the
+expected case: blank lines, Windows line endings, mixed case and duplicates are
+all handled. A word with a character no key can guess is skipped rather than
+silently shortened, and an empty or missing folder falls back to a built-in list
+and says so on screen.
+
+## What CrossBoy inherits
+
+All of this comes from CrossPlay and CrossPoint and is present in CrossBoy
+unchanged. It is listed here so you can see what the firmware does without
+leaving this page.
 
 ### Games
 
@@ -101,6 +198,17 @@ untick what you don't play.
 And the reader is still CrossPoint's reader: the EPUB engine, sync and the file
 browser are theirs and stay theirs.
 
+And the reader is still CrossPoint's reader: the EPUB engine, sync and the file
+browser are theirs and stay theirs.
+
+### Try the games in your browser
+
+[**crossplay.ma-r-s.com**](https://crossplay.ma-r-s.com) runs the real firmware
+in the browser against an SD card of its own. **It runs CrossPlay, not
+CrossBoy**, so the Game Boy app, Turbo and the two new games are not in it --
+but everything in the two tables above except those is, and it is the quickest
+way to see what the shelf is like without a device.
+
 ### Two devices, nothing to type
 
 Eleven of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
@@ -126,29 +234,44 @@ short version of one of them:
 
 ## Install it
 
-> **The X4 Pro is not the X4.** CrossPlay is for the Xteink **X4 Pro** and the
-> Seeed reTerminal Sticky and M5Stack PaperMono / Lite, all ESP32-S3. The plain **X4** and the **X3** are
-> ESP32-C3, and writing an S3 image to one of those used to brick it. Install
-> [CrossPoint](https://crosspointreader.com/) on those instead: it is excellent,
-> and it is what this is built on.
+> **CrossBoy is for the Xteink X4 Pro only.** CrossPlay underneath it also
+> supports the Seeed reTerminal Sticky and the M5Stack PaperMono / Lite, and
+> those builds still compile here, but the Game Boy app, the gamepad and Turbo
+> were written and reasoned about for the X4 Pro. Turbo refuses to arm on any
+> other panel by design.
 >
-> **You do not have to work out which you have.** The browser installer below
-> reads the chip off the device before it writes anything, and stops with
-> "Nothing was written" if it is a C3. Between the supported S3 devices every image
-> carries its board name and both updaters refuse an image built for the other
-> board.
+> **The X4 Pro is not the X4.** The plain **X4** and the **X3** are ESP32-C3,
+> and writing an S3 image to one of those used to brick it. Install
+> [CrossPoint](https://crosspointreader.com/) on those instead: it is excellent,
+> and it is what this is built on. You do not have to work out which you have --
+> the browser installers read the chip off the device before writing anything,
+> and stop with "Nothing was written" if it is a C3.
 
-Open [**crossplay.ma-r-s.com/#get**](https://crossplay.ma-r-s.com/#get) in
-Chrome or Edge on a computer, plug the device in, wake it, and press **Install**.
-The page downloads the current release and writes it over USB itself; there is
-nothing to install first and no command to type. Safari and Firefox have no Web
-Serial, and no phone or tablet does either, so the button says so rather than
-failing when pressed.
+**There is no CrossBoy release to download yet.** Nothing has been built,
+because the machine this was written on cannot build firmware at all
+(see [Status](#status-what-works-and-what-has-not-been-tested)). Until a release
+exists you have to build it yourself -- see [Build it](#build-it) -- and then
+install the `.bin` by hand:
 
-You do not need to have installed CrossPoint first. Flashing replaces the
-firmware, not the SD card: your library, your reading positions and your fonts
-are left alone, and installing stock CrossPoint over the top puts the device
-back where it was.
+Open [**crosspointreader.com/install**](https://crosspointreader.com/install) in
+Chrome or Edge on a computer, choose **X4 Pro**, then **Advanced options** and
+**Custom .bin**, and pick the `firmware.bin` you built. A first install over USB
+is worth doing once rather than by OTA, because the partition table only
+changes on a full serial flash.
+
+Once installed, CrossBoy checks `github.com/hakarune/CrossBoy` for updates
+rather than CrossPlay's releases. **Do not install a CrossPlay build over the
+top** unless you mean to: it would replace this firmware and take the Game Boy
+app with it.
+
+Flashing replaces the firmware, not the SD card: your library, your reading
+positions and your fonts are left alone, and installing stock CrossPoint or
+CrossPlay over the top puts the device back where it was.
+
+If you want the firmware underneath this one instead,
+[**crossplay.ma-r-s.com/#get**](https://crossplay.ma-r-s.com/#get) installs
+CrossPlay in one press, and it is the better choice if you do not specifically
+want the emulator.
 
 [**docs/install.md**](docs/install.md) covers the rest: installing by hand with
 esptool, updating a device you already flashed, a **USB-locked X4 Pro** (the
@@ -164,7 +287,11 @@ X4, which had a front button row the X4 Pro dropped. Back here is a swipe and
 Confirm exists only on the Sticky, which
 [docs/buttons.md](docs/buttons.md) explains.
 
-### BOOX Picco (experimental)
+### BOOX Picco (experimental) -- CrossPlay's, not CrossBoy's
+
+> Inherited device support. CrossBoy's own work is X4 Pro only and none of it
+> has been near a Picco; this section is kept because the builds still exist.
+
 
 The **BOOX Picco** (BOOX Tiles) is an ESP32-S3 with the same 800x480 panel
 class, but it keeps its maker's partition table: one app slot at `0xE0000`
@@ -201,73 +328,6 @@ Every release is flashed to a real X4 Pro and a real Sticky before it ships.
 That is still a small field record, so if you install it, please
 [say what happened](https://github.com/ma-r-s/crossplay/issues), either way.
 
-## CrossBoy: the Game Boy, the word lists, and Turbo
-
-CrossBoy is this fork plus an emulator and two more games. Install it the same
-way as anything else here: crosspointreader.com/install, X4 Pro, Advanced
-options, **Custom .bin**, and pick CrossBoy's `firmware.bin`. It checks
-`github.com/hakarune/CrossBoy` for updates, not CrossPlay's releases -- a
-CrossPlay build installed over the top would take the Game Boy app with it.
-
-**Building it, working on it, or merging upstream into it:
-[docs/crossboy/](docs/crossboy/README.md).** Four files there cover the build
-requirements, the upstream chain and how to stay current with it, everything
-this fork changed, and the rules for AI assistants. Two things to know before
-anything else: no part of the device code has ever been compiled (it was
-written where no ESP32 toolchain runs), and the emulation itself is Peanut-GB
-by Mahyar Koshkouei, not Ink-boy's work.
-
-### ROMs go in `/Games/GB/`
-
-`.gb` and `.gbc`, on the SD card. **CrossBoy ships no ROMs**; these are your own
-dumps. The folder is created on first use and the web portal's file manager can
-reach it, so you can upload from a phone without taking the card out.
-
-Saves are written beside the ROM as `.sav` -- on a timer while you play, when
-you quit, and before the device sleeps. The game you played last gets a
-CONTINUE row at the top of the list.
-
-### Hangman word lists go in `/Games/hangman/`
-
-One word per line, one file per category, named after the file. Lists written
-by hand are the expected case: blank lines, Windows line endings, mixed case
-and duplicates are all handled. A word with a character no key can guess is
-skipped rather than silently shortened, and an empty or missing folder falls
-back to a built-in list and says so on screen.
-
-### Controllers are Bluetooth LE only
-
-**A Bluetooth Classic pad can never work here, and that is the chip rather than
-a missing feature.** The ESP32-S3's radio is BLE-only -- no BR/EDR at all -- so
-a Classic controller cannot even be detected. That rules out the 8BitDo Zero 2
-and most generic pads sold as "Bluetooth" with no qualifier.
-
-A BLE HID pad can work. The Stadia controller in Bluetooth mode is BLE 4.2;
-hold **Y + Stadia for two seconds** and its light flashes orange for pairing.
-Xbox Wireless controllers are BLE on firmware 5.x and later.
-
-**Gamepad support is not finished.** The descriptor parser and the scan are
-done; the pairing path and the Controllers screen are not. Treat pads as
-not-yet-working.
-
-### Turbo makes the screen faster and may shorten its life
-
-The panel takes about 680ms a refresh, which is about 1.3 pictures a second.
-Turbo drives it harder for roughly two to three times that.
-
-> **Turbo drives the screen outside its normal limits for about 2-3x faster
-> updates. It may shorten the screen's life. Use it for games only.**
-
-It is off by default, it asks you to accept that warning once, and it is only
-offered on the panel it was validated on (UC8279 variant 0x68) -- on any other
-screen the row is greyed out and tells you which panel it found. It is scoped
-to the emulator screen and reset to stock on every way out, including sleep, a
-crash and an OTA starting, and it is reset at boot regardless, so a crash
-mid-game cannot leave the reader running in turbo.
-
-**Turbo does nothing yet.** The setting, the warning and the scoping are in;
-the panel-driver half is not ported. The switch is safe to leave alone.
-
 ## What it does over the network
 
 Most of the shelf never touches the network. Of the parts that do:
@@ -295,11 +355,19 @@ Most of the shelf never touches the network. Of the parts that do:
 ## Build it
 
 ```bash
+git clone --recursive https://github.com/hakarune/CrossBoy.git
+cd CrossBoy
 git submodule update --init --recursive   # freeink-sdk, and nothing builds without it
 pio run -e x4pro                          # the firmware
 pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRTOS shim
 ./scripts_local/check.sh                  # host tests and both builds
 ```
+
+**Expect errors on that first `pio run`.** The device code has never been
+compiled; see [Status](#status-what-works-and-what-has-not-been-tested).
+[**docs/crossboy/building.md**](docs/crossboy/building.md) is CrossBoy's own
+build guide: the toolchain versions, how to read `check.sh`'s verdict, which
+suites run where, and what to do first on a machine that can actually compile.
 
 Always name an environment. A bare `pio run` builds `[env:default]`, which is
 upstream's ESP32-C3 target: the chip the install warning above says not to
@@ -315,6 +383,30 @@ put together. [docs/README.md](docs/README.md) indexes the rest, including
 [docs/workflow/](docs/workflow/), which is how the work itself is run.
 `site/` is the static website and the browser build;
 [site/README.md](site/README.md) says how to serve it.
+
+## Upstream: CrossPlay and CrossPoint
+
+CrossBoy is a GitHub fork of [**CrossPlay**](https://github.com/ma-r-s/crossplay),
+which is itself a fork of
+[**CrossPoint Reader**](https://github.com/crosspoint-reader/crosspoint-reader).
+It shares their commit history and merges from them rather than
+re-implementing anything: this fork adds about 30,000 lines and removes 45.
+
+| | |
+| --- | --- |
+| **CrossPlay** | [repo](https://github.com/ma-r-s/crossplay) &middot; [browser demo](https://crossplay.ma-r-s.com) &middot; [releases](https://github.com/ma-r-s/crossplay/releases) |
+| **CrossPoint Reader** | [site](https://crosspointreader.com/) &middot; [repo](https://github.com/crosspoint-reader/crosspoint-reader) &middot; [its README](docs/crosspoint-readme.md) |
+| **FreeInk SDK** | [freeink.org](https://freeink.org/), the hardware layer under all three |
+
+**Issues and pull requests about the reader, the games or the apps belong
+upstream, not here.** CrossBoy's own scope is the Game Boy app, the gamepad and
+Turbo. If GitHub offers to open a pull request after you push to this fork, it
+is proposing to send CrossBoy's commits to CrossPlay -- that is not wanted;
+dismiss it.
+
+[**docs/crossboy/upstreams.md**](docs/crossboy/upstreams.md) is the maintenance
+map: all six upstreams, who owns each, and how to pull each one forward without
+losing this fork's work.
 
 ## Credit and licence
 
