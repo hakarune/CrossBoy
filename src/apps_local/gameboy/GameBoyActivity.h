@@ -237,7 +237,6 @@ class GameBoyActivity final : public Activity {
   // Which colour profile `settings` was loaded for, so a change is saved back
   // to the file it came from.
   bool settingsAreColour = false;
-  bool sideKeysSwapped = false;
   int settingsSelected = -1;
   bool savedRecently = false;
 

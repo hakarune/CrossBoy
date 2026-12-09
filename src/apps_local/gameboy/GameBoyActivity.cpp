@@ -301,11 +301,10 @@ void GameBoyActivity::readPanelForTurbo() {
   const bool supported = false;
 #endif
   turbo.setPanel(supported, label);
-  // The preference comes from the settings file's `refresh` field: 2 is
-  // "fast if supported", which is the value Ink-boy wrote. The acknowledgement
-  // rides on the same field, because a card that already holds 2 was written by
-  // somebody who had seen a warning.
-  turbo.restore(settings.refresh == 2, settings.refresh == 2);
+  // 2 is Turbo enabled, 1 is disabled and 0 is a card that has never answered
+  // the warning. Any non-zero value therefore means the warning was read, so
+  // Cancel and turning Turbo off do not raise it again.
+  turbo.restore(settings.refresh == 2, settings.refresh != 0);
 }
 
 // The one place the display is told about turbo.
@@ -501,6 +500,8 @@ bool GameBoyActivity::startGame(const char* filename) {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
     (void)gb::load(settings, settingsAreColour);
 #endif
+    // Turbo and the side-key swap are per colour profile like the layout.
+    readPanelForTurbo();
   }
   applyLayoutFromSettings();
 
@@ -1066,9 +1067,9 @@ uint8_t GameBoyActivity::joypadBitForTouch(const TouchControl control) {
 uint8_t GameBoyActivity::joypadBitForButton(const MappedInputManager::Button button) const {
   switch (button) {
     case MappedInputManager::Button::Up:
-      return sideKeysSwapped ? JOYPAD_B : JOYPAD_A;
+      return settings.sideKeysSwapped != 0 ? JOYPAD_B : JOYPAD_A;
     case MappedInputManager::Button::Down:
-      return sideKeysSwapped ? JOYPAD_A : JOYPAD_B;
+      return settings.sideKeysSwapped != 0 ? JOYPAD_A : JOYPAD_B;
     default:
       return 0;
   }
@@ -1483,6 +1484,9 @@ void GameBoyActivity::loop() {
         // nobody asked for.
         turbo.cancel();
         settings.refresh = 1;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+        (void)gb::save(settings, settingsAreColour);
+#endif
         goTo(Screen::Settings);
         return;
     }
@@ -1619,7 +1623,7 @@ void GameBoyActivity::loop() {
           settings.showGameTitle = settings.showGameTitle != 0 ? 0 : 1;
           break;
         case gbui::SettingRow::SideKeys:
-          sideKeysSwapped = !sideKeysSwapped;
+          settings.sideKeysSwapped = settings.sideKeysSwapped != 0 ? 0 : 1;
           break;
         case gbui::SettingRow::Controllers:
           goTo(Screen::Controllers);
@@ -1829,7 +1833,7 @@ void GameBoyActivity::renderChrome() {
       gbui::SettingsModel model;
       model.settings = settings;
       model.selected = settingsSelected;
-      model.sideKeysSwapped = sideKeysSwapped;
+      model.sideKeysSwapped = settings.sideKeysSwapped != 0;
       model.turboEnabled = turbo.enabled();
       model.turboSupported = turbo.panelSupported();
       model.panelLabel = turbo.panelLabel();

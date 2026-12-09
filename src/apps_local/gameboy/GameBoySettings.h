@@ -38,28 +38,32 @@ constexpr std::array<uint8_t, 8> kDefaultControllerUsages{{0x52, 0x51, 0x50, 0x4
 struct Settings {
   // 0 portrait (the handheld arrangement, game above the controls), 1 landscape.
   uint8_t layout = 0;
-  // 0 auto, 1 stock, 2 fast-if-supported.
+  // 0 never set, 1 stock (explicitly off), 2 fast-if-supported.
   //
-  // KEPT AND IGNORED in item 4. PLAN.md strips every fast-refresh path for now
-  // and asks that the structure survive so item 6 can put them back behind one
-  // flag, so the field stays in the struct and in the wire format and the
-  // activity forces stock. Dropping it would change the file format twice and
-  // orphan the value on cards Ink-boy wrote.
+  // 2 is Turbo enabled; 1 is Turbo disabled. Both non-zero values mean the
+  // player has seen the warning, so Cancel and turning Turbo off do not raise
+  // it again on the next launch. 0 is the default for a card that has never
+  // answered the warning.
   uint8_t refresh = 0;
   uint8_t touchControls = 1;
   uint8_t bluetoothEnabled = 0;
   uint8_t showGameTitle = 1;
+  // Swap the two side keys between A/B and B/A. Persisted so the setting does
+  // not reset every time the app is entered.
+  uint8_t sideKeysSwapped = 0;
   std::array<uint8_t, 8> controllerUsages = kDefaultControllerUsages;
 };
 
 // The wire format. V1 was 8 bytes, V2 added the Bluetooth flag, V3 the HID
-// usages and V4 the title visibility; this writes V4 and reads all four, which
-// is what keeps a card written by an older build loadable. Versioning the file
-// and accepting the older version rather than rejecting it is the rule
-// docs/building-apps.md gives, and an upgrade that threw the file away would
-// silently reset every preference.
-constexpr uint8_t kFormatVersion = 4;
-constexpr size_t kSettingsBytes = 18;
+// usages, V4 the title visibility and V5 the side-key swap; this writes V5 and
+// reads all five, which is what keeps a card written by an older build
+// loadable. Versioning the file and accepting the older version rather than
+// rejecting it is the rule docs/building-apps.md gives, and an upgrade that
+// threw the file away would silently reset every preference.
+constexpr uint8_t kFormatVersion = 5;
+constexpr size_t kSettingsV3Bytes = 17;
+constexpr size_t kSettingsV4Bytes = 18;
+constexpr size_t kSettingsBytes = 19;
 // The shortest buffer any accepted version occupies.
 constexpr size_t kMinSettingsBytes = 8;
 
@@ -70,7 +74,7 @@ constexpr size_t kMinSettingsBytes = 8;
 // Freestanding: no storage, no logging.
 bool unpack(const uint8_t* bytes, size_t count, Settings& out);
 
-// Write `settings` as V4. `bytes` must hold kSettingsBytes.
+// Write `settings` as V5. `bytes` must hold kSettingsBytes.
 void pack(const Settings& settings, uint8_t* bytes);
 
 // Where the two profiles live. A colour game and a monochrome one keep separate
