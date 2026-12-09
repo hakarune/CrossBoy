@@ -3,6 +3,7 @@
 Run date: 2026-12-09
 Branch: `crossboy/main` (user directed all work into main; no gauntlet branch)
 Starting HEAD: `a4ee0f2e` ("audit compile fix agajn")
+Current HEAD: `920754a9` ("compile test audit fix")
 
 ## Environment / verification commands
 
@@ -50,8 +51,8 @@ the effect is only observable on a device.
 
 | ID | Title | Files | Sev | Class | Status |
 | --- | --- | --- | --- | --- | --- |
-| GB-HOST-REGRESSION | New main commit breaks Game Boy host suite (FreeRTOS include) | `src/apps_local/gameboy/core/walnut_cgb_impl.c` | P0 | STATIC | FIXED (pending commit) |
-| GB-STORE | ControllerStore lookup breaks after forgetting a non-last pad | `ControllerStore.{h,cpp}`, `GameBoyActivity.cpp`, `GameBoyScreens.cpp`, `test_controllerstore.cpp` | P1 | STATIC | TODO |
+| GB-HOST-REGRESSION | New main commit breaks Game Boy host suite (FreeRTOS include) | `src/apps_local/gameboy/core/walnut_cgb_impl.c` | P0 | STATIC | FIXED, build/suite pass; audit not run (run paused) |
+| GB-STORE | ControllerStore lookup breaks after forgetting a non-last pad | `ControllerStore.{h,cpp}`, `GameBoyActivity.cpp`, `GameBoyScreens.cpp`, `test_controllerstore.cpp` | P1 | STATIC | FIXED, suite 185 checks and x4pro build pass; audit not run (run paused) |
 | GB-TURBO | Turbo acknowledgement not persisted; Turbo read from wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | TODO |
 | GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
 | GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
@@ -79,3 +80,12 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   remote-tracking refs; only `crossboy/main` remains.
 - GB-HOST-REGRESSION: guarded FreeRTOS includes and `vTaskDelay` with
   `ARDUINO_ARCH_ESP32`; Game Boy host suite passes; x4pro build passes.
+  Commit `7fd5e8c4`.
+- GB-STORE: `forget()` now compacts the used entries; added
+  `testForgetKeepsTheRemainingPadsReachable`; controller-store suite went from
+  175 to 185 checks and passes; x4pro build passes. Commit `920754a9`.
+- The user directed all work into `crossboy/main` and asked for branch cleanup;
+  the run was paused there before the remaining issues. No gauntlet branch exists.
+- Side effect fixed: a temporary shallow `crosspoint` fetch made the repository
+  shallow; `git fetch --unshallow origin` restored full history (5,579 commits
+  on `crossboy/main`), and the temporary remote was removed again.
