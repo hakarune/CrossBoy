@@ -461,6 +461,7 @@ void GameBoyActivity::openRow(const int row) {
 bool GameBoyActivity::startGame(const char* filename) {
   stopGame();
   error[0] = '\0';
+  fatal.store(false, std::memory_order_release);
   gameTitle[0] = '\0';
   saveDirty = false;
   savedRecently = false;
@@ -805,14 +806,40 @@ void GameBoyActivity::cleanup() {
 }
 
 void GameBoyActivity::showError(const char* message) {
-  // A crash is an exit path too: the panel goes back to stock before the error
-  // screen is drawn.
-  turbo.onCrash();
-  applyTurboToDisplay();
+  if (!fatal.load(std::memory_order_acquire)) {
+    // A load failure runs on the main task before any emulator exists: put the
+    // panel back to stock here. A core crash runs on the emulator task, which
+    // must not take the RenderLock (the exiting path already holds it); those
+    // exits restore stock themselves (goTo's leaveGameScreen, onExit, sleep).
+    turbo.onCrash();
+    applyTurboToDisplay();
+  }
   std::snprintf(error, sizeof(error), "%s", message != nullptr ? message : "Game Boy error");
   running.store(false, std::memory_order_release);
   displayDue.store(true, std::memory_order_release);
   requestUpdate();
+}
+
+// After a core fatal the emulator task must not return into the core: both
+// end their error paths in __builtin_unreachable(), and returning is UB.
+// Park here, inert, until stopEmuTask() (from stopGame, sleep or onExit) ends
+// the task; cleanup() then frees the cores of a task that can no longer
+// touch them.
+void GameBoyActivity::parkAfterFatal() {
+  emuRun.store(false, std::memory_order_release);
+  for (;;) {
+    if (!emuRun.load(std::memory_order_acquire)) break;
+    vTaskDelay(1);
+  }
+  emuStopped.store(true, std::memory_order_release);
+#ifdef SIMULATOR
+  // The shim's vTaskDelete(nullptr) is a no-op and the thread cannot delete
+  // itself; stopEmuTask() detaches it by handle. Park so control never
+  // returns into the core.
+  for (;;) vTaskDelay(1000);
+#else
+  vTaskDelete(nullptr);  // never returns; the stack is reclaimed here
+#endif
 }
 
 // --- the emulator task -----------------------------------------------------
@@ -876,6 +903,9 @@ void GameBoyActivity::emuTaskLoop() {
 }
 
 void GameBoyActivity::runEmulation(const uint64_t nowUs) {
+  // A fatal or a stopGame set running=false: the cores must not run again
+  // against state the main task may already be tearing down.
+  if (!running.load(std::memory_order_acquire)) return;
   if (gb == nullptr && cgb == nullptr) return;
   if (nextFrameUs == 0) nextFrameUs = nowUs;
 
@@ -1921,8 +1951,11 @@ void GameBoyActivity::walnutFatalError(void* user, const int errorCode, const ui
   // NOT a restart. Ink-boy reboots the device here; this fork shows the error
   // screen and lets the player go back to the library, because a reader that
   // reboots itself over a bad cartridge loses whatever the rest of the device
-  // was doing.
+  // was doing. The callback must not return (the core's error path ends in
+  // "unreachable"), so the task parks here for good.
+  self->fatal.store(true, std::memory_order_release);
   self->showError("The game stopped unexpectedly");
+  self->parkAfterFatal();
 }
 
 void GameBoyActivity::writeGameBoyLine(const uint8_t* pixels, const uint_fast8_t line) {
@@ -1935,7 +1968,10 @@ void GameBoyActivity::fatalError(gb_s* state, const enum gb_error_e errorCode, c
   if (self == nullptr) return;
   LOG_ERR(TAG, "Game Boy fatal error=%d addr=0x%04X", static_cast<int>(errorCode), addr);
   if (!self->saveCartRam()) LOG_ERR(TAG, "Emergency save failed: %s", self->savePath);
+  // Never return: Peanut-GB ends every error site in __builtin_unreachable().
+  self->fatal.store(true, std::memory_order_release);
   self->showError("The game stopped unexpectedly");
+  self->parkAfterFatal();
 }
 
 const char* GameBoyActivity::initErrorString(const int errorCode) {
