@@ -429,8 +429,8 @@ important fact about this item. What IS verified here:
   byte-identical state between a run that composes every frame and one that
   skips most, all 65,536 colours through the luminance tables, and CgbDither
   byte-identical to the per-pixel Floyd-Steinberg it replaced;
-- the app's own logic, 933 checks: ROM bank counts, battery-backed cartridge
-  types exhaustively, save-path derivation, the settings file across all four
+- the app's own logic, 1,092 checks: ROM bank counts, battery-backed cartridge
+  types exhaustively, save-path derivation, the settings file across all five
   format versions, and the library's row-to-ROM conversion;
 - the three screens, through `host-tests/ui`.
 
