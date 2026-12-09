@@ -179,6 +179,7 @@ void GameBoyActivity::onEnter() {
   libraryTopRow = 0;
   error[0] = '\0';
   saveMutex = xSemaphoreCreateMutex();
+  if (saveMutex == nullptr) LOG_ERR(TAG, "Could not create the save mutex; saves will fail");
 
   // The monochrome profile until a ROM says otherwise. startGame() reloads for
   // the colour profile when the cartridge wants it.
@@ -700,8 +701,15 @@ bool GameBoyActivity::loadSave() {
   if (cartRamSize == 0 || cartRam == nullptr || !batteryBacked) return true;
   std::memset(cartRam, 0, cartRamSize);
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // A missing file is the normal new-save case. An existing file that cannot
+  // be opened or read is not: starting from zeros and later overwriting it
+  // would destroy the player's save on a transient SD error.
+  if (!Storage.exists(savePath)) return true;
   HalFile file;
-  if (!Storage.openFileForRead(TAG, savePath, file)) return true;  // a new save, the normal case
+  if (!Storage.openFileForRead(TAG, savePath, file)) {
+    showError("Unable to read the save file");
+    return false;
+  }
   size_t offset = 0;
   while (offset < cartRamSize) {
     const int got = file.read(cartRam + offset, cartRamSize - offset);
@@ -709,6 +717,10 @@ bool GameBoyActivity::loadSave() {
     offset += static_cast<size_t>(got);
   }
   LOG_INF(TAG, "Loaded save: %u/%u bytes", static_cast<unsigned>(offset), static_cast<unsigned>(cartRamSize));
+  if (offset != cartRamSize) {
+    showError("The save file is incomplete");
+    return false;
+  }
 #endif
   return true;
 }
@@ -724,8 +736,9 @@ bool GameBoyActivity::saveCartRam() {
     xSemaphoreGive(saveMutex);
     return ok;
   }
-  // No mutex means no game is running and there is nothing to save.
-  return true;
+  // onEnter() creates this; null means creation failed, not "nothing to save".
+  LOG_ERR(TAG, "Save skipped: save mutex unavailable");
+  return false;
 }
 
 bool GameBoyActivity::writeSaveCartRam() {
