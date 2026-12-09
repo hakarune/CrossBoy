@@ -19,6 +19,9 @@ SDK=../../freeink-sdk/libs/ui/FreeInkUI
 # Icons is freestanding too (a struct and generated arrays), so the screens
 # can carry real icons and still be tested with no renderer and no device.
 ICONS=../../freeink-sdk/libs/assets/Icons
+# The Game Boy Controllers screen includes ControllerMap, whose HID types live
+# in the SDK's BLE host. These are freestanding too.
+BLEHID=../../freeink-sdk/libs/network/BleKeyboardHost
 mkdir -p "$BUILD_DIR"
 # -Wno-comment: see host-tests/dungeon/run.sh. -Wno-format-truncation used to
 # sit beside it and does not any more: it was hiding seventeen buffers that
@@ -31,7 +34,7 @@ mkdir -p "$BUILD_DIR"
 # -Wformat-truncation is a middle-end warning and every suite here compiles
 # at -O0, where it reports nothing at all. See host-tests/fmtwidth/check_widths.py.
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Wno-comment \
-  -I"$SDK/include" -I"$ICONS/include" \
+  -I"$SDK/include" -I"$ICONS/include" -I"$BLEHID/include" \
   "$SDK/src/FreeInkUI.cpp" \
   ../../src/apps_local/battleship/BattleshipScreens.cpp \
   ../../src/apps_local/ShelfScreen.cpp \
@@ -65,6 +68,9 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/gameboy/GameBoyLibrary.cpp \
   ../../src/apps_local/gameboy/GameBoyRom.cpp \
   ../../src/apps_local/gameboy/GameBoySettings.cpp \
+  ../../src/apps_local/gameboy/ControllerStore.cpp \
+  ../../src/apps_local/gameboy/ControllerMap.cpp \
+  "$BLEHID/src/HidGamepad.cpp" \
   ../../src/apps_local/toybattle/ToyBattleScreens.cpp \
   ../../src/apps_local/toybattle/ToyBattleMenus.cpp \
   ../../src/apps_local/toybattle/ToyBattleHowTo.cpp \
