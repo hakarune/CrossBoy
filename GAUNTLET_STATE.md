@@ -112,3 +112,29 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   app-doc contradictions. `docsclaims` 135/0, `nodash` 0 failed; brand shows the
   same two Windows-only baseline failures. Commit `d9e8dc6d`. Lower-severity
   app-doc nits are listed as deferred in the final report.
+- DOCS follow-up `a6877d94`: updated the settings format count to V5 and the
+  app-logic check count to 1,092 in `docs/crossboy/changes.md` and `PROGRESS.md`.
+
+## Final verification (Pass 2)
+
+- `pio run -e x4pro`: SUCCESS, RAM 59.7%, Flash 91.9%, 0 warnings in the final
+  incremental build.
+- `host-tests/gameboy`: PASS (900-frame equivalence; 1,092 app, 309 gamepad,
+  337 mapping, 185 store, 78 dither; dual-core link).
+- `host-tests/ui`: PASS, 103,887 checks.
+- `host-tests/docsclaims`: PASS 135/0.
+- `host-tests/nodash`: PASS 1/0.
+- `host-tests/forkoverrides`: PASS 2/0.
+- `host-tests/settingsorder`: PASS 7/0.
+- `host-tests/homeshelf`: PASS 175/0.
+- `host-tests/devreport`: PASS 418/0.
+- `host-tests/brand`: the same two Windows-only baseline failures (backslash
+  relpath and CRLF logo), no new content failure.
+- Lint: `clang-format` is absent and `pio check` crashed launching cppcheck
+  (`FileNotFoundError`); lint could not be run on this host. The compiler
+  warning count is 0 in the final incremental build.
+- Final cumulative auditor: started, ran the Game Boy/UI/docs gates, and
+  stalled in the harness before a verdict, like the per-issue auditors. The
+  full committed diff `99850bf4..HEAD` was reviewed in the main thread; no
+  regression or conflict was found. The extra docs fix `a6877d94` is outside
+  that auditor's range and was reviewed in the main thread.
