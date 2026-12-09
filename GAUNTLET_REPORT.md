@@ -196,6 +196,8 @@ Branch `gauntlet/2026-12-09`, based on `99850bf4`:
 - `57afbe86` chore(gauntlet): BUILD-WARN verified
 - `d9e8dc6d` docs(DOCS): carry CrossBoy identity and current status through the docs
 - `c14bce86` chore(gauntlet): DOCS verified
+- `a6877d94` docs(DOCS): update the Game Boy settings format and check counts
+- `fc598acb` chore(gauntlet): final state and report
 
 The branch is fast-forwarded into `crossboy/main` and deleted after this report
 is committed. No push was made.
