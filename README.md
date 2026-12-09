@@ -49,7 +49,7 @@ exists, so:
 
 | | |
 | --- | --- |
-| **Never compiled for the device** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The **device glue has never been through a compiler.** Expect build errors on a first `pio run`. |
+| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue, never compiled when it was written, now **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, RAM 59.7%, flash 91.8%): two bugs found and fixed on that first compile, on 2026-12-08. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
 | **Turbo is written but unmeasured** | The panel driver really does change the temperature, frame rate and waveform, and turbo-off is asserted byte-identical to stock. Nobody has watched it run. The 2-3x figure is Ink-boy's measurement, not ours. |
 | **Gamepads are partly done** | The descriptor parser, the scan, the radio handover and the button mapping are done and tested. The **Controllers screen is not written**, so there is no way to pair one from the device yet. |
 | **No release has been built** | There is no `firmware.bin` to download yet. |
@@ -361,8 +361,9 @@ pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRT
 ./scripts_local/check.sh                  # host tests and both builds
 ```
 
-**Expect errors on that first `pio run`.** The device code has never been
-compiled; see [Status](#status-what-works-and-what-has-not-been-tested).
+**It builds now** -- the first `pio run`, on 2026-12-08, found two compile bugs
+(both fixed); see [Status](#status-what-works-and-what-has-not-been-tested).
+What has never happened is a device running it.
 [**docs/crossboy/building.md**](docs/crossboy/building.md) is CrossBoy's own
 build guide: the toolchain versions, how to read `check.sh`'s verdict, which
 suites run where, and what to do first on a machine that can actually compile.

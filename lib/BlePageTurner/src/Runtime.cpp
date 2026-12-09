@@ -690,6 +690,26 @@ void releaseRadioForGamepad() {
 
 bool gamepadLeaseHeld() { return gamepadLease.load(std::memory_order_relaxed); }
 
+bool gamepadLinked() { return port::compiledIn() && port::connected() && port::hasGamepad(); }
+
+bool popGamepadState(freeink::GamepadState& out) {
+  if (!port::compiledIn() || !port::connected() || !port::hasGamepad()) return false;
+  return port::popGamepad(out);
+}
+
+bool connectGamepad(const char* addr) {
+  if (!gamepadLease.load(std::memory_order_relaxed) || addr == nullptr || addr[0] == '\0') return false;
+  // Already the peer connected: true, and nothing for the stack to redo.
+  if (port::connected()) return strncmp(port::linked().addr, addr, sizeof(Config::peerAddr) - 1) == 0;
+  return port::connect(addr);
+}
+
+GamepadShape gamepadShape() {
+  GamepadShape out{};
+  if (!port::compiledIn() || !port::connected()) return out;
+  return port::gamepadShape();
+}
+
 bool service() {
   port::poll();
   if (pairing.addr[0] == '\0' || !port::connected() ||

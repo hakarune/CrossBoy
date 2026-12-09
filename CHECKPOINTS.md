@@ -33,7 +33,7 @@ pio run -e gh_release_x4pro      # what a release would ship
 unattended run: its suite loop requires an exec bit that Android shared storage
 cannot provide, so the suites were run individually instead. **Expect it to
 find things Termux could not**, in particular any ESP32 compile error in the
-Game Boy app, which has never been compiled for the target.
+Game Boy app, which compiled for the first time only on 2026-12-08.
 
 ## Flashing order
 
@@ -49,9 +49,10 @@ Game Boy app, which has never been compiled for the target.
    ported. It is the same `.bin` as checkpoint 2, so no extra flash: do it in
    the same session, right after measuring the stock update rate.
 
-Checkpoint 3b belongs to work that is not written yet (the pairing path and the
-Controllers screen); it is listed at the foot so the order is visible, but
-there is nothing to flash for it.
+Checkpoint 3b is now written too (the pairing path and the Controllers screen,
+2026-12-08): it is the same `.bin` as checkpoint 2, so it needs no extra flash
+-- do it in the same session, after checkpoint 2 and before or with checkpoint
+4. Its steps are at the foot.
 
 Install with crosspointreader.com/install, X4 Pro, Advanced options, Custom
 `.bin`. The partition table only changes on a full serial flash, so a first
@@ -101,11 +102,12 @@ Check, in order:
 
 **Build:** `pio run -e x4pro`, then flash `.pio/build/x4pro/firmware.bin`.
 
-**This code has never been compiled.** Expect to fix compile errors before this
-checkpoint is reachable at all. What is verified is the emulator cores (900
-frames of state equivalence, the dither byte-identical to its reference) and the
-app's own logic (933 checks); what is NOT verified is a single line of the
-device glue.
+**Compiled 2026-12-08, never run on hardware.** The first compile found two
+bugs (a lost `CROSSINK_GAMEBOY` gate in `peanut_gb_impl.c` and Turbo's missing
+`HalDisplay` forwarders), both fixed; it now builds and links clean. What is
+verified is the emulator cores (900 frames of state equivalence, the dither
+byte-identical to its reference) and the app's own logic (933 checks); what is
+NOT verified is any line of the device glue against real hardware.
 
 Put your own dumps in `/Games/GB/` on the card first. The folder is created on
 first entry if it is missing, and it is reachable from the web portal's file
@@ -240,10 +242,33 @@ Check, in order:
 - [ ] A full refresh during a game -- the periodic de-ghost -- should look like
       a normal full refresh, not a fast one. Turbo is Fast-only by design.
 
-## Not yet reachable
+## CHECKPOINT 3b -- pair, map, play, hand back
 
-Nothing to flash for this; the work is not written.
+**Build:** the same `.pio/build/x4pro/firmware.bin` as checkpoint 2; the
+Controllers screen shipped in it. The app's GAMEPAD toggle must be ON
+(Controllers screen) before any of this.
 
-- **CHECKPOINT 3b (play)** -- item 5. Pair, map, play; then leave the game and
-  confirm a page turner still works in the reader; re-enter and confirm the
-  Stadia reconnects without re-pairing.
+- [ ] **The screen is where the plan says.** Game Boy app, in-game menu,
+      SETTINGS, CONTROLLERS. With the GAMEPAD toggle off, FIND CONTROLLERS and
+      MAP BUTTONS are greyed, and the toggle's turning on brings the radio up
+      (the header's right label says so once a pad links).
+- [ ] **Scan and pair.** Put the Stadia in pairing mode (hold Y + Stadia for 2
+      seconds; the light flashes orange). FIND CONTROLLERS lists it; tap it.
+      The status line should name the pad once it links. A pad that fails to
+      link shows the failure text instead.
+- [ ] **Map it.** MAP BUTTONS, TEACH THIS CONTROLLER: press A, B, START,
+      SELECT on the pad when asked. A pad with a hat or sticks asks only for
+      those four; a pad with neither also asks UP/DOWN/LEFT/RIGHT. The
+      mapping survives leaving the app (stored per controller on the card).
+- [ ] **Play with the pad.** Start a game; the D-pad, A/B, START/SELECT all
+      come from the pad, and touch and the side keys still work at the same
+      time.
+- [ ] **A dropped pad comes back.** Turn the pad off and on mid-game; within
+      about 5 seconds the link returns without leaving the game.
+- [ ] **Hand-back.** Quit the game to the shelf, open an EPUB, and turn pages
+      with a BLE page turner (if one is bonded): the reader's radio must work
+      again. Then re-enter a game: the pad reconnects without re-pairing.
+- [ ] **FORGET.** On the Controllers screen, FORGET a pad: it disappears from
+      the list and the radio forgets the bond.
+- [ ] **Battery**: this build does NOT show a pad's battery level -- the
+      stack does not read the HID battery service yet. Not a defect to hunt.

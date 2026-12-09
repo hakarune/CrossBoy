@@ -163,3 +163,16 @@ uint16_t HalDisplay::getDisplayHeight() const { return einkDisplay.getDisplayHei
 uint16_t HalDisplay::getDisplayWidthBytes() const { return einkDisplay.getDisplayWidthBytes(); }
 
 uint32_t HalDisplay::getBufferSize() const { return einkDisplay.getBufferSize(); }
+
+// Turbo passthroughs (CROSSBOY): the Game Boy app drives the panel outside its
+// stock limits on Fast refreshes only. All four forward to the SDK, whose
+// defaults are no-ops, so every other caller is unaffected. See
+// src/apps_local/gameboy/GameBoyActivity.cpp.
+
+void HalDisplay::setFastRefreshTuning(uint8_t tsset, uint8_t pll) { einkDisplay.setFastRefreshTuning(tsset, pll); }
+
+void HalDisplay::setFastRefreshDuScale(uint8_t percent) { einkDisplay.setFastRefreshDuScale(percent); }
+
+void HalDisplay::setFastRefreshDiffWindow(bool on) { einkDisplay.setFastRefreshDiffWindow(on); }
+
+void HalDisplay::setDisplaySpiHz(uint32_t hz) { einkDisplay.setDisplaySpiHz(hz); }

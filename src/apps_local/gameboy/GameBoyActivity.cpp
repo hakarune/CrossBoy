@@ -69,6 +69,43 @@ bool hitRect(const int x, const int y, const int rx, const int ry, const int rw,
   return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 }
 
+// A merged GbPad as the emulator's joypad bits.
+uint8_t joypadBitsForPad(const gb::GbPad& pad) {
+  uint8_t mask = 0;
+  if (pad.up) mask |= JOYPAD_UP;
+  if (pad.down) mask |= JOYPAD_DOWN;
+  if (pad.left) mask |= JOYPAD_LEFT;
+  if (pad.right) mask |= JOYPAD_RIGHT;
+  if (pad.a) mask |= JOYPAD_A;
+  if (pad.b) mask |= JOYPAD_B;
+  if (pad.start) mask |= JOYPAD_START;
+  if (pad.select) mask |= JOYPAD_SELECT;
+  return mask;
+}
+
+// The learner's and the mapping display's names for the eight inputs.
+const char* gbInputLabel(const gb::GbInput input) {
+  switch (input) {
+    case gb::GbInput::Up:
+      return "UP";
+    case gb::GbInput::Down:
+      return "DOWN";
+    case gb::GbInput::Left:
+      return "LEFT";
+    case gb::GbInput::Right:
+      return "RIGHT";
+    case gb::GbInput::A:
+      return "A";
+    case gb::GbInput::B:
+      return "B";
+    case gb::GbInput::Start:
+      return "START";
+    case gb::GbInput::Select:
+      return "SELECT";
+  }
+  return "?";
+}
+
 // Whether panel pixel (x, y) is black for Game Boy shade 0 (white, the
 // lightest) to 3 (black). This panel is black and white only, so the two greys
 // are dithered: one dot in four for light grey, three in four for dark.
@@ -141,12 +178,16 @@ void GameBoyActivity::onEnter() {
   librarySelected = -1;
   libraryTopRow = 0;
   error[0] = '\0';
+  saveMutex = xSemaphoreCreateMutex();
 
   // The monochrome profile until a ROM says otherwise. startGame() reloads for
   // the colour profile when the cartridge wants it.
   settingsAreColour = false;
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   (void)gb::load(settings, settingsAreColour);
+  // The pads' button mappings, shared by both colour profiles: a controller
+  // does not change when the game does. See ControllerStore.h.
+  (void)controllerStore.load();
 #endif
   readPanelForTurbo();
   scanLibrary();
@@ -162,7 +203,17 @@ void GameBoyActivity::onExit() {
   turbo.leaveGameScreen();
   applyTurboToDisplay(/*lockHeld=*/true);
   stopGame();
+  // The lease never survives the app (BlePageTurner.h). releaseRadioForGamepad
+  // is safe when none is held, and the reader's next tick starts page-turner
+  // mode fresh.
+  bleturner::releaseRadioForGamepad();
   renderer.setOrientation(GfxRenderer::Portrait);
+  // Only here: cleanup() runs mid-session (every stopGame), and the next
+  // startGame() in the same visit still needs the mutex.
+  if (saveMutex != nullptr) {
+    vSemaphoreDelete(saveMutex);
+    saveMutex = nullptr;
+  }
   Activity::onExit();
 }
 
@@ -177,6 +228,9 @@ void GameBoyActivity::prepareForSleep() {
     stopEmuTask();
     if (!saveCartRam()) LOG_ERR(TAG, "Save failed before sleep: %s", savePath);
   }
+  // Sleep drops the lease whatever the app did (Runtime.cpp does it too, in
+  // beforeSleep); doing it here as well keeps the app's own state honest.
+  bleturner::releaseRadioForGamepad();
 }
 
 void GameBoyActivity::goTo(const Screen next) {
@@ -191,6 +245,16 @@ void GameBoyActivity::goTo(const Screen next) {
     turbo.leaveGameScreen();
   }
   if (turbo.driving() != wasDriving) applyTurboToDisplay();
+
+  if (next == Screen::Controllers) {
+    // The screen pairs and scans, and the lease is what puts the radio up for
+    // it. A refusal (the heap refused the stack) shows in the status line.
+    controllersView = gbui::ControllerView::Menu;
+    controllersSelected = -1;
+    learner.cancel();
+    if (!bleturner::gamepadLeaseHeld()) (void)bleturner::takeRadioForGamepad();
+    controllersSignature = 0;  // force the first repaint to show the radio's state
+  }
 
   screen = next;
   displayDue.store(true, std::memory_order_release);
@@ -403,6 +467,7 @@ bool GameBoyActivity::startGame(const char* filename) {
   menuRequested = false;
   physicalJoypadMask = 0;
   touchJoypadMask = 0;
+  gamepadJoypadMask = 0;
   activeTouch = TouchControl::None;
 
   std::snprintf(playingName, sizeof(playingName), "%s", filename);
@@ -481,6 +546,9 @@ bool GameBoyActivity::startGame(const char* filename) {
   fullRefreshDue.store(true, std::memory_order_release);
   running.store(true, std::memory_order_release);
   startEmuTask();
+  // PLAN.md: auto-reconnect a bonded controller when the game starts.
+  nextPadRetryMs = millis() + kPadReconnectMs;
+  connectRememberedPad();
   LOG_INF(TAG, "Started %s (%u bytes, save=%u bytes)", gameTitle, static_cast<unsigned>(romSize),
           static_cast<unsigned>(cartRamSize));
   return true;
@@ -491,6 +559,10 @@ void GameBoyActivity::stopGame() {
   stopEmuTask();  // before the save and cleanup touch its state
   if (wasRunning) {
     if (!saveCartRam()) LOG_ERR(TAG, "Save failed on the way out: %s", savePath);
+    // The game is over: the radio goes back to page-turner ownership. A pad
+    // still linked is dropped; re-entering a game takes the lease again.
+    bleturner::releaseRadioForGamepad();
+    gamepadJoypadMask = 0;
   }
   cleanup();
 }
@@ -634,6 +706,21 @@ bool GameBoyActivity::loadSave() {
 }
 
 bool GameBoyActivity::saveCartRam() {
+  // The menu Save runs on the main task while the emulator task autosaves:
+  // without the mutex, two interleaved write-temp / stage-old / promote
+  // sequences could promote a half-written temp file. Everything inside is
+  // bounded (one save's SD I/O), so no path stalls waiting on it.
+  if (saveMutex != nullptr) {
+    xSemaphoreTake(saveMutex, portMAX_DELAY);
+    const bool ok = writeSaveCartRam();
+    xSemaphoreGive(saveMutex);
+    return ok;
+  }
+  // No mutex means no game is running and there is nothing to save.
+  return true;
+}
+
+bool GameBoyActivity::writeSaveCartRam() {
   // A CGB game always writes: its cartridge RAM lives inside the core and
   // nothing here sees the individual writes that would set saveDirty.
   if (!saveDirty && !useWalnutCgb) return true;
@@ -959,7 +1046,9 @@ uint8_t GameBoyActivity::joypadBitForButton(const MappedInputManager::Button but
 
 void GameBoyActivity::applyJoypad() {
   // The cores take an ACTIVE-LOW mask: a cleared bit is a pressed button.
-  const uint8_t activeLow = static_cast<uint8_t>(~(physicalJoypadMask | touchJoypadMask));
+  // Three sources at once (PLAN.md task 6): the side keys, a finger, and a
+  // BLE pad -- the merge is OR, so all three work together.
+  const uint8_t activeLow = static_cast<uint8_t>(~(physicalJoypadMask | touchJoypadMask | gamepadJoypadMask));
   if (useWalnutCgb && cgb != nullptr) {
     walnut_cgb_set_joypad(cgb, activeLow);
   } else if (gb != nullptr) {
@@ -1000,6 +1089,8 @@ void GameBoyActivity::handleGameInput() {
     applyJoypad();
   }
 
+  handleGamepadReport();
+
   if (settings.touchControls == 0) {
     if (touchJoypadMask != 0 || activeTouch != TouchControl::None) {
       activeTouch = TouchControl::None;
@@ -1024,6 +1115,291 @@ void GameBoyActivity::handleGameInput() {
   }
 }
 
+void GameBoyActivity::handleGamepadReport() {
+  freeink::GamepadState state;
+  if (!bleturner::popGamepadState(state)) return;
+  // The pad's mapping: its stored one, or the built-in default for its name --
+  // mapFor() is also what the Controllers screen displays, so play and screen
+  // cannot disagree about what the pad is doing.
+  const gameboy::ControllerMap map = controllerStore.mapFor(lastPadAddr, lastPadName, nullptr);
+  const uint8_t next = joypadBitsForPad(gb::fromGamepad(map, state, kPadDeadzone));
+  if (next != gamepadJoypadMask) {
+    gamepadJoypadMask = next;
+    applyJoypad();
+  }
+  // The same reports also arrive as button edges: drain them, or the port's
+  // raw ring fills with frames nobody routes.
+  bleturner::Event edge;
+  while (bleturner::pollEvent(edge)) {
+  }
+}
+
+// --- BLE gamepad: the Controllers screen -------------------------------------
+
+void GameBoyActivity::connectRememberedPad() {
+  if (!settings.bluetoothEnabled) return;
+  // No pad chosen yet this session: the store's first entry. remember() keeps
+  // the store ordered by pairing, so entry 0 is the oldest pad still known --
+  // good enough for a device with one player.
+  if (lastPadAddr[0] == '\0' && controllerStore.count() > 0) {
+    const auto& entry = controllerStore.at(0);
+    std::snprintf(lastPadAddr, sizeof(lastPadAddr), "%s", entry.addr);
+    std::snprintf(lastPadName, sizeof(lastPadName), "%s", entry.name);
+  }
+  if (lastPadAddr[0] == '\0') return;
+  if (!bleturner::gamepadLeaseHeld() && !bleturner::takeRadioForGamepad()) {
+    LOG_ERR(TAG, "Radio refused for the gamepad (heap)");
+    return;
+  }
+  if (!bleturner::connectGamepad(lastPadAddr)) LOG_ERR(TAG, "Gamepad connect refused: %s", lastPadAddr);
+}
+
+void GameBoyActivity::pumpControllers() {
+  const uint32_t now = millis();
+  if (now - lastControllersPollMs < 250) return;
+  lastControllersPollMs = now;
+
+  const auto st = bleturner::status();
+
+  // Retry a pad that dropped mid-session, whichever screen is up -- but never
+  // over a scan in flight, which owns the radio's attention.
+  if (!st.connected && !st.scanning && lastPadAddr[0] != '\0' && bleturner::gamepadLeaseHeld() &&
+      settings.bluetoothEnabled && now >= nextPadRetryMs) {
+    nextPadRetryMs = now + kPadReconnectMs;
+    (void)bleturner::connectGamepad(lastPadAddr);
+  }
+
+  // The learner drinks the pad's reports one frame at a time.
+  if (controllersView == gbui::ControllerView::Map && learner.running()) {
+    freeink::GamepadState state;
+    while (bleturner::popGamepadState(state)) {
+      if (learner.offer(state.buttons)) requestUpdate();
+    }
+    if (learner.done() && st.connected) {
+      const auto peer = bleturner::linked();
+      std::snprintf(lastPadAddr, sizeof(lastPadAddr), "%s", peer.addr);
+      std::snprintf(lastPadName, sizeof(lastPadName), "%s", peer.name);
+      if (controllerStore.remember(peer.addr, peer.name, learner.result())) {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+        (void)controllerStore.save();
+#endif
+        LOG_INF(TAG, "Saved mapping for %s", peer.addr);
+      }
+      requestUpdate();
+    }
+  } else {
+    // Not learning: keep the level state from piling up.
+    freeink::GamepadState state;
+    while (bleturner::popGamepadState(state)) {
+    }
+  }
+
+  // The signature decides whether anything changed enough to repaint an e-ink
+  // panel: the radio's state, the scan list and the learner's question.
+  char failure[40] = {};
+  const bool hasFailure = bleturner::takeConnectFailure(failure, sizeof(failure));
+  const uint32_t signature = (st.running ? 1u : 0u) | (st.scanning ? 2u : 0u) | (st.connected ? 4u : 0u) |
+                             (st.connecting ? 8u : 0u) | (bleturner::gamepadLeaseHeld() ? 16u : 0u) |
+                             (hasFailure ? 32u : 0u) | static_cast<uint32_t>(bleturner::foundCount()) << 8 |
+                             static_cast<uint32_t>(controllerStore.count()) << 12 |
+                             static_cast<uint32_t>(learner.running() ? static_cast<int>(learner.asking()) + 1 : 0) << 16;
+  if (signature == controllersSignature) return;
+  controllersSignature = signature;
+  if (hasFailure) {
+    std::snprintf(controllersStatus, sizeof(controllersStatus), "%s", failure);
+  } else if (!bleturner::gamepadLeaseHeld() || !st.running) {
+    std::snprintf(controllersStatus, sizeof(controllersStatus), "RADIO UNAVAILABLE");
+  } else if (st.connected) {
+    const auto peer = bleturner::linked();
+    std::snprintf(controllersStatus, sizeof(controllersStatus), "%s", peer.name[0] != '\0' ? peer.name : peer.addr);
+  } else if (st.connecting) {
+    std::snprintf(controllersStatus, sizeof(controllersStatus), "CONNECTING...");
+  } else if (st.scanning) {
+    std::snprintf(controllersStatus, sizeof(controllersStatus), "SCANNING...");
+  } else {
+    controllersStatus[0] = '\0';
+  }
+  requestUpdate();
+}
+
+void GameBoyActivity::fillControllersModel(gbui::ControllersModel& model) {
+  model.view = controllersView;
+  model.selected = controllersSelected;
+  model.status = controllersStatus[0] != '\0' ? controllersStatus : nullptr;
+  model.gamepadOn = settings.bluetoothEnabled != 0;
+  model.store = &controllerStore;
+
+  const auto st = bleturner::status();
+  model.connectedGamepad = st.connected && bleturner::gamepadLinked();
+  if (model.connectedGamepad) {
+    const auto peer = bleturner::linked();
+    std::snprintf(lastPadAddr, sizeof(lastPadAddr), "%s", peer.addr);
+    if (peer.name[0] != '\0') std::snprintf(lastPadName, sizeof(lastPadName), "%s", peer.name);
+  }
+  if (st.connected && !model.connectedGamepad) {
+    model.mapRowHint = "CONNECTED DEVICE IS NOT A GAMEPAD";
+  } else if (!st.connected) {
+    model.mapRowHint = "NOT CONNECTED";
+  }
+
+  // The scan list, copied out of the stack's buffers once per repaint.
+  if (controllersView == gbui::ControllerView::Scan) {
+    model.scanning = st.scanning;
+    const uint8_t found = st.running ? bleturner::foundCount() : 0;
+    for (uint8_t i = 0; i < found && i < kMaxFoundPads; ++i) {
+      const auto peer = bleturner::found(i);
+      std::snprintf(foundAddrs[i], sizeof(foundAddrs[i]), "%s", peer.addr);
+      std::snprintf(foundNames[i], sizeof(foundNames[i]), "%s", peer.name);
+      foundRowLabels[i] = foundNames[i][0] != '\0' ? foundNames[i] : foundAddrs[i];
+    }
+    model.found = foundRowLabels;
+    model.foundCount = found > kMaxFoundPads ? kMaxFoundPads : found;
+  }
+
+  if (controllersView == gbui::ControllerView::Map) {
+    model.learning = learner.running();
+    model.asking = learner.running() ? gbInputLabel(learner.asking()) : nullptr;
+    const bool stored = controllerStore.find(lastPadAddr) != nullptr;
+    const gameboy::ControllerMap map =
+        stored ? controllerStore.find(lastPadAddr)->map : gameboy::defaultMapFor(lastPadName, nullptr);
+    model.learnedLabel = lastPadName[0] != '\0' ? lastPadName : lastPadAddr;
+    for (size_t i = 0; i < gameboy::kGbInputs; ++i) {
+      const auto input = static_cast<gameboy::GbInput>(i);
+      model.rows[i].input = gbInputLabel(input);
+      if (learner.running() && learner.asking() == input) {
+        model.rows[i].value = "PRESS IT";
+      } else if (map.at(input) != gameboy::kUnmapped) {
+        static char values[gameboy::kGbInputs][12];
+        std::snprintf(values[i], sizeof(values[i]), "BUTTON %u", static_cast<unsigned>(map.at(input)) + 1);
+        model.rows[i].value = values[i];
+      } else {
+        model.rows[i].value = "NOT SET";
+      }
+    }
+    // The learner also asks for the directions only when the pad has no other
+    // way to drive a D-pad.
+    const auto shape = bleturner::gamepadShape();
+    model.withDirections = learner.running() ? !shape.hat && !shape.axes : false;
+  }
+}
+
+void GameBoyActivity::activateControllersRow(const int index) {
+  if (index < 0) return;
+  controllersSelected = index;
+
+  if (controllersView == gbui::ControllerView::Menu) {
+    if (index == 0) {
+      // The GAMEPAD toggle.
+      settings.bluetoothEnabled = settings.bluetoothEnabled != 0 ? 0 : 1;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+      (void)gb::save(settings, settingsAreColour);
+#endif
+      if (settings.bluetoothEnabled) {
+        if (!bleturner::gamepadLeaseHeld()) (void)bleturner::takeRadioForGamepad();
+      } else {
+        bleturner::disconnect();
+        gamepadJoypadMask = 0;
+        applyJoypad();
+      }
+      controllersSignature = 0;
+      requestUpdate();
+      return;
+    }
+    if (index == 1) {
+      controllersView = gbui::ControllerView::Scan;
+      controllersSelected = -1;
+      bleturner::scan(kScanMs);
+      controllersSignature = 0;
+      requestUpdate();
+      return;
+    }
+    if (index == 2) {
+      controllersView = gbui::ControllerView::Map;
+      controllersSelected = -1;
+      controllersSignature = 0;
+      requestUpdate();
+      return;
+    }
+    // FORGET, for each stored pad.
+    const size_t which = static_cast<size_t>(index - 3);
+    if (which < controllerStore.count()) {
+      char addr[gameboy::kAddrBytes];
+      std::snprintf(addr, sizeof(addr), "%s", controllerStore.at(which).addr);
+      // The radio's bond AND the mapping go together: one without the other
+      // is either a row that cannot reconnect or a connection with no mapping.
+      (void)bleturner::forget(addr);
+      (void)controllerStore.forget(addr);
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+      (void)controllerStore.save();
+#endif
+      if (strcmp(lastPadAddr, addr) == 0) lastPadAddr[0] = '\0';
+      controllersSignature = 0;
+      requestUpdate();
+    }
+    return;
+  }
+
+  if (controllersView == gbui::ControllerView::Scan) {
+    if (index == 0) {
+      bleturner::scan(bleturner::status().scanning ? 0 : kScanMs);
+      controllersSignature = 0;
+      requestUpdate();
+      return;
+    }
+    const uint8_t which = static_cast<uint8_t>(index - 1);
+    if (which < kMaxFoundPads && foundAddrs[which][0] != '\0') {
+      bleturner::scan(0);
+      std::snprintf(lastPadAddr, sizeof(lastPadAddr), "%s", foundAddrs[which]);
+      std::snprintf(lastPadName, sizeof(lastPadName), "%s", foundNames[which]);
+      // connectGamepad pairs (the stack encrypts and bonds) WITHOUT touching
+      // the page turner's chosen remote, which pair()+service() would.
+      if (bleturner::connectGamepad(foundAddrs[which])) {
+        const char* label = nullptr;
+        if (controllerStore.find(foundAddrs[which]) == nullptr) {
+          (void)controllerStore.remember(foundAddrs[which], foundNames[which],
+                                         gameboy::defaultMapFor(foundNames[which], &label));
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+          (void)controllerStore.save();
+#endif
+        }
+        LOG_INF(TAG, "Pairing %s (%s default mapping)", foundAddrs[which], label != nullptr ? label : "no");
+        controllersView = gbui::ControllerView::Menu;
+      }
+      controllersSelected = -1;
+      controllersSignature = 0;
+      requestUpdate();
+    }
+    return;
+  }
+
+  if (controllersView == gbui::ControllerView::Map && index == 0 && !learner.running()) {
+    bleturner::Event stale;
+    while (bleturner::pollEvent(stale)) {
+    }
+    freeink::GamepadState staleState;
+    while (bleturner::popGamepadState(staleState)) {
+    }
+    // A pad with neither hat nor axes needs its directions as buttons.
+    const auto shape = bleturner::gamepadShape();
+    learner.start(!shape.hat && !shape.axes);
+    controllersSignature = 0;
+    requestUpdate();
+  }
+}
+
+void GameBoyActivity::closeControllers() {
+  if (learner.running()) learner.cancel();
+  if (bleturner::status().scanning) bleturner::scan(0);
+  // Keep the radio while a pad is linked or a game is live: the next screen
+  // may be the emulator and the pad should survive the trip. Otherwise give
+  // it back -- nobody is using it, and the lease would hold the heap for
+  // nothing.
+  if (!bleturner::status().connected && !running.load(std::memory_order_acquire)) {
+    bleturner::releaseRadioForGamepad();
+  }
+  goTo(running.load(std::memory_order_acquire) ? Screen::Menu : Screen::Settings);
+}
+
 // --- the loop --------------------------------------------------------------
 
 void GameBoyActivity::loop() {
@@ -1045,6 +1421,31 @@ void GameBoyActivity::loop() {
         return;
       case Screen::Settings:
         goTo(Screen::Menu);
+        return;
+      case Screen::Controllers:
+        // Back walks the screen's inner views out first.
+        if (learner.running()) {
+          learner.cancel();
+          controllersSignature = 0;
+          requestUpdate();
+          return;
+        }
+        if (controllersView == gbui::ControllerView::Scan) {
+          bleturner::scan(0);
+          controllersView = gbui::ControllerView::Menu;
+          controllersSelected = -1;
+          controllersSignature = 0;
+          requestUpdate();
+          return;
+        }
+        if (controllersView == gbui::ControllerView::Map) {
+          controllersView = gbui::ControllerView::Menu;
+          controllersSelected = -1;
+          controllersSignature = 0;
+          requestUpdate();
+          return;
+        }
+        closeControllers();
         return;
       case Screen::TurboConfirm:
         // Back out of the warning is a CANCEL, not a dismissal: the player saw
@@ -1070,6 +1471,15 @@ void GameBoyActivity::loop() {
       return;
     }
     handleGameInput();
+    // A pad that dropped mid-game comes back on its own, on a slow timer.
+    const uint32_t nowMs = millis();
+    if (nowMs >= nextPadRetryMs) {
+      nextPadRetryMs = nowMs + kPadReconnectMs;
+      if (settings.bluetoothEnabled && lastPadAddr[0] != '\0' && bleturner::gamepadLeaseHeld() &&
+          !bleturner::status().connected && !bleturner::status().scanning) {
+        (void)bleturner::connectGamepad(lastPadAddr);
+      }
+    }
     if (menuRequested) {
       menuRequested = false;
       // The buttons move under the finger, so the contact that opened the menu
@@ -1122,6 +1532,7 @@ void GameBoyActivity::loop() {
   }
 
   // The chrome screens route taps through the interaction table.
+  if (screen == Screen::Controllers) pumpControllers();
   fui::InputSnapshot input;
   int tapX = 0;
   int tapY = 0;
@@ -1180,6 +1591,9 @@ void GameBoyActivity::loop() {
         case gbui::SettingRow::SideKeys:
           sideKeysSwapped = !sideKeysSwapped;
           break;
+        case gbui::SettingRow::Controllers:
+          goTo(Screen::Controllers);
+          return;
         case gbui::SettingRow::Turbo: {
           const gb::Turbo::Request request = turbo.toggle();
           if (request == gb::Turbo::Request::Refused) return;  // unsupported panel
@@ -1223,6 +1637,14 @@ void GameBoyActivity::loop() {
 
     case gbui::ActionBackToMenu:
       goTo(running.load(std::memory_order_acquire) ? Screen::Menu : Screen::Library);
+      return;
+
+    case gbui::ActionControllerRow:
+      activateControllersRow(event.value);
+      return;
+
+    case gbui::ActionControllersDone:
+      closeControllers();
       return;
 
     default:
@@ -1313,7 +1735,7 @@ bool GameBoyActivity::drawGameFramePortrait(const uint8_t* source, uint8_t* fram
 }
 
 void GameBoyActivity::drawControls() {
-  const uint8_t currentMask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask);
+  const uint8_t currentMask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask | gamepadJoypadMask);
 
   renderer.drawRect(gameX - 1, gameY - 1, gameW + 2, gameH + 2, true);
   // 16, not 8. host-tests/fmtwidth reasons about the TYPE rather than the
@@ -1390,6 +1812,12 @@ void GameBoyActivity::renderChrome() {
       gbui::buildTurboConfirm(surface, model);
       break;
     }
+    case Screen::Controllers: {
+      gbui::ControllersModel model;
+      fillControllersModel(model);
+      gbui::buildControllers(surface, model);
+      break;
+    }
     case Screen::Playing:
       break;
   }
@@ -1430,7 +1858,7 @@ void GameBoyActivity::render(RenderLock&&) {
   // The panel is single-buffered, so the framebuffer keeps the title and the
   // buttons from the last picture: they are redrawn only when they change, and
   // on every cleaning refresh in case something else drew on the screen.
-  const uint8_t mask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask);
+  const uint8_t mask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask | gamepadJoypadMask);
   static uint32_t lastChrome = 0xFFFFFFFFu;
   const uint32_t chrome = static_cast<uint32_t>(mask) | (static_cast<uint32_t>(activeTouch) << 8) |
                           (portrait ? 0x10000u : 0u) | (settings.touchControls != 0 ? 0x20000u : 0u) |

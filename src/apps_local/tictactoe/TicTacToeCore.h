@@ -78,7 +78,7 @@ inline void start(Game& game) {
   game.outcome = Outcome::Running;
 }
 
-inline bool over(const Game& game) { return game.outcome != Outcome::Running; }
+constexpr bool over(const Game& game) { return game.outcome != Outcome::Running; }
 
 inline bool canPlay(const Game& game, const int cell) {
   if (over(game) || !validCell(cell)) return false;

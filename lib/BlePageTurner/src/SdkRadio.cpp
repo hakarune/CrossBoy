@@ -97,6 +97,18 @@ Peer bond(const uint8_t index) { return peerOf(hid().paired(index).addr, hid().p
 uint8_t foundCount() { return hid().deviceCount(); }
 Peer found(const uint8_t index) { return peerOf(hid().device(index).addr, hid().device(index).name); }
 
+bool hasGamepad() { return hid().hasGamepad(); }
+bool popGamepad(freeink::GamepadState& out) { return hid().popGamepadState(out); }
+GamepadShape gamepadShape() {
+  GamepadShape out{};
+  const auto& layout = hid().gamepadLayout();
+  out.valid = layout.valid;
+  out.hat = layout.valid && layout.hat.present();
+  out.axes = layout.valid &&
+             (layout.axes[0].present() || layout.axes[1].present() || layout.axes[2].present() || layout.axes[3].present());
+  return out;
+}
+
 bool spawnStart() { return xTaskCreate(startTaskEntry, "ble-start", 3072, nullptr, 2, nullptr) == pdPASS; }
 uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000ULL); }
 void sleepMs(const uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms)); }

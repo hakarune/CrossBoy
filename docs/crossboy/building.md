@@ -143,14 +143,15 @@ rather than fixed:
 So on a desktop, the first job is to run the things Android could not:
 
 ```bash
-pio run -e x4pro                 # the Game Boy app and Turbo have NEVER been compiled for ESP32
+pio run -e x4pro                 # built clean 2026-12-08; the device itself has never run it
 pio run -e gh_release_x4pro
 scripts_local/check.sh           # the real gate, never run whole in Termux
 scripts_local/sim.sh             # the simulator
 ```
 
-**Expect compile errors on that first `pio run`.** The app's device glue was
-written against the repo's APIs by reading them, with no compiler to check it.
+It compiles: the first `pio run`, on 2026-12-08, found two bugs (both fixed,
+see [changes.md](changes.md)), and `x4pro` and `gh_release_x4pro` now build and
+link clean. Nothing has been run on hardware.
 What *is* verified is everything freestanding: the emulator cores, the app
 logic, the HID parser, the controller mapping, the panel driver's register
 writes, the radio-ownership rules.
