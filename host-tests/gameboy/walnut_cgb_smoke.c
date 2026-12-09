@@ -4,25 +4,25 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "walnut_cgb_port.h"
 #include "walnut_cgb_color.h"
+#include "walnut_cgb_port.h"
 
 static unsigned lines;
 
-static void draw(void *user, const uint8_t *pixels, uint_fast8_t line) {
+static void draw(void* user, const uint8_t* pixels, uint_fast8_t line) {
   (void)user;
   (void)pixels; /* 8-bit luminance, 0 = black; the value ranges are checked in walnut_cgb_equiv_test.c */
   assert(line < 144);
   ++lines;
 }
 
-static void die(void *user, int code, uint16_t address) {
+static void die(void* user, int code, uint16_t address) {
   (void)user;
   fprintf(stderr, "Walnut-CGB fatal error=%d at 0x%04X\n", code, address);
   abort();
 }
 
-static uint8_t checksum(const uint8_t *rom) {
+static uint8_t checksum(const uint8_t* rom) {
   uint8_t sum = 0;
   size_t i;
   for (i = 0x134; i <= 0x14C; ++i) sum = (uint8_t)(sum - rom[i] - 1U);
@@ -42,8 +42,8 @@ static void test_color_conversion(void) {
 
 int main(void) {
   const size_t rom_size = 0x8000;
-  uint8_t *rom = (uint8_t *)calloc(1, rom_size);
-  WalnutCgbContext *ctx;
+  uint8_t* rom = (uint8_t*)calloc(1, rom_size);
+  WalnutCgbContext* ctx;
   int init_result = -99;
   size_t i;
 
@@ -71,8 +71,7 @@ int main(void) {
   walnut_cgb_set_joypad(ctx, 0xFF);
   for (i = 0; i < 3; ++i) walnut_cgb_run_frame(ctx);
   assert(lines > 0);
-  printf("Walnut-CGB smoke OK: %u scanlines, save=%zu\n",
-         lines, walnut_cgb_save_size(ctx));
+  printf("Walnut-CGB smoke OK: %u scanlines, save=%zu\n", lines, walnut_cgb_save_size(ctx));
   walnut_cgb_destroy(ctx);
   free(rom);
   return 0;

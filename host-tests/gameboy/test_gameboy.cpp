@@ -479,7 +479,6 @@ void testTheRefreshFieldSurvivesForItemSix() {
   }
 }
 
-
 // --- turbo mode ------------------------------------------------------------
 //
 // PLAN.md item 6's host test: "turbo never stays active outside the game
@@ -565,9 +564,8 @@ void testTheWarningIsShownOnceAndCancelCountsAsSeen() {
 void testTurboNeverSurvivesLeavingTheGameScreen() {
   // Each exit, applied to a turbo that IS driving, must stop it.
   using Exit = void (Turbo::*)();
-  const Exit exits[] = {&Turbo::onQuit,       &Turbo::onMenuOpened, &Turbo::onSleep,
-                        &Turbo::onLowBattery, &Turbo::onCrash,      &Turbo::onOtaStart,
-                        &Turbo::leaveGameScreen};
+  const Exit exits[] = {&Turbo::onQuit,  &Turbo::onMenuOpened, &Turbo::onSleep,        &Turbo::onLowBattery,
+                        &Turbo::onCrash, &Turbo::onOtaStart,   &Turbo::leaveGameScreen};
   int covered = 0;
   for (const Exit exit : exits) {
     Turbo turbo = validatedPanel();

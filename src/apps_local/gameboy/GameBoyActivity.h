@@ -42,6 +42,7 @@
 // per-board calibration. Surfacing it means an SDK addition plus a HalGPIO seam
 // plus a MappedInputManager seam, which is beyond this item. See PROGRESS.md.
 
+#include <BlePageTurner.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -51,8 +52,6 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-
-#include <BlePageTurner.h>
 
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxScreen.h"

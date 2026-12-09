@@ -1198,11 +1198,11 @@ void GameBoyActivity::pumpControllers() {
   // panel: the radio's state, the scan list and the learner's question.
   char failure[40] = {};
   const bool hasFailure = bleturner::takeConnectFailure(failure, sizeof(failure));
-  const uint32_t signature = (st.running ? 1u : 0u) | (st.scanning ? 2u : 0u) | (st.connected ? 4u : 0u) |
-                             (st.connecting ? 8u : 0u) | (bleturner::gamepadLeaseHeld() ? 16u : 0u) |
-                             (hasFailure ? 32u : 0u) | static_cast<uint32_t>(bleturner::foundCount()) << 8 |
-                             static_cast<uint32_t>(controllerStore.count()) << 12 |
-                             static_cast<uint32_t>(learner.running() ? static_cast<int>(learner.asking()) + 1 : 0) << 16;
+  const uint32_t signature =
+      (st.running ? 1u : 0u) | (st.scanning ? 2u : 0u) | (st.connected ? 4u : 0u) | (st.connecting ? 8u : 0u) |
+      (bleturner::gamepadLeaseHeld() ? 16u : 0u) | (hasFailure ? 32u : 0u) |
+      static_cast<uint32_t>(bleturner::foundCount()) << 8 | static_cast<uint32_t>(controllerStore.count()) << 12 |
+      static_cast<uint32_t>(learner.running() ? static_cast<int>(learner.asking()) + 1 : 0) << 16;
   if (signature == controllersSignature) return;
   controllersSignature = signature;
   if (hasFailure) {

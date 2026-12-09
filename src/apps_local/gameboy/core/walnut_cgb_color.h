@@ -34,7 +34,7 @@ typedef struct WalnutCgbLuminanceCache {
 
 /* Brings the cache up to date with `palette` (64 RGB565 values). The common
  * case, an unchanged palette, is one 128-byte compare. */
-static inline void walnut_cgb_luminance_cache_sync(WalnutCgbLuminanceCache *cache, const uint16_t *palette) {
+static inline void walnut_cgb_luminance_cache_sync(WalnutCgbLuminanceCache* cache, const uint16_t* palette) {
   unsigned i;
   if (memcmp(palette, cache->source, sizeof(cache->source)) == 0) return;
   for (i = 0; i < 64U; ++i) {
@@ -46,15 +46,15 @@ static inline void walnut_cgb_luminance_cache_sync(WalnutCgbLuminanceCache *cach
 }
 
 /* CGB scanline: each pixel is an index (low 6 bits) into the palette cache. */
-static inline void walnut_cgb_convert_cgb_line(const WalnutCgbLuminanceCache *cache, const uint8_t *__restrict pixels,
-                                               uint8_t *__restrict out) {
-  const uint8_t *__restrict luminance = cache->luminance;
+static inline void walnut_cgb_convert_cgb_line(const WalnutCgbLuminanceCache* cache, const uint8_t* __restrict pixels,
+                                               uint8_t* __restrict out) {
+  const uint8_t* __restrict luminance = cache->luminance;
   unsigned x;
   for (x = 0; x < 160U; ++x) out[x] = luminance[pixels[x] & 0x3FU];
 }
 
 /* DMG-compatible scanline (a DMG cartridge run by the CGB core). */
-static inline void walnut_cgb_convert_dmg_line(const uint8_t *__restrict pixels, uint8_t *__restrict out) {
+static inline void walnut_cgb_convert_dmg_line(const uint8_t* __restrict pixels, uint8_t* __restrict out) {
   static const uint8_t kShadeLuminance[4] = {255U, 170U, 85U, 0U};
   unsigned x;
   for (x = 0; x < 160U; ++x) out[x] = kShadeLuminance[pixels[x] & 0x03U];

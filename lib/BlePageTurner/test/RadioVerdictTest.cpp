@@ -54,10 +54,11 @@ TEST(RadioVerdictTest, AGamepadLeaseDecidesPolicyAndNeverPhysics) {
   EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.pageShown = false; })), Why::Ok);
   EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.idleStopped = true; })), Why::Ok);
   EXPECT_EQ(radioVerdict(leased(Phase::Idle, [](RadioInputs& i) { i.bookIndexing = true; })), Why::Ok);
-  EXPECT_EQ(radioVerdict(leased(Phase::Running, [](RadioInputs& i) {
-              i.linked = false;
-              i.idleMs = kIdleOffMs * 10;
-            })),
+  EXPECT_EQ(radioVerdict(leased(Phase::Running,
+                                [](RadioInputs& i) {
+                                  i.linked = false;
+                                  i.idleMs = kIdleOffMs * 10;
+                                })),
             Why::Ok);
 
   // PHYSICS: the heap phases are untouched. No lease can make the stack fit,

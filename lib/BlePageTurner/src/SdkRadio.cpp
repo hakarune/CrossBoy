@@ -104,8 +104,8 @@ GamepadShape gamepadShape() {
   const auto& layout = hid().gamepadLayout();
   out.valid = layout.valid;
   out.hat = layout.valid && layout.hat.present();
-  out.axes = layout.valid &&
-             (layout.axes[0].present() || layout.axes[1].present() || layout.axes[2].present() || layout.axes[3].present());
+  out.axes = layout.valid && (layout.axes[0].present() || layout.axes[1].present() || layout.axes[2].present() ||
+                              layout.axes[3].present());
   return out;
 }
 

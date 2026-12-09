@@ -78,14 +78,30 @@ static std::mt19937 rng(12345);
 static void fill(std::vector<uint8_t>& f, int mode) {
   for (size_t i = 0; i < f.size(); ++i) {
     switch (mode) {
-      case 0: f[i] = rng() & 255; break;
-      case 1: f[i] = 0; break;
-      case 2: f[i] = 255; break;
-      case 3: f[i] = (i / 160 + i % 160) & 1 ? 255 : 0; break;
-      case 4: f[i] = (i % 160) * 255 / 159; break;            // horizontal ramp
-      case 5: f[i] = 127 + (rng() & 3); break;                // right at threshold
-      case 6: f[i] = (rng() & 1) ? 255 : 0; break;            // worst-case error swings
-      default: f[i] = ((i / 160) * 255 / 143); break;         // vertical ramp
+      case 0:
+        f[i] = rng() & 255;
+        break;
+      case 1:
+        f[i] = 0;
+        break;
+      case 2:
+        f[i] = 255;
+        break;
+      case 3:
+        f[i] = (i / 160 + i % 160) & 1 ? 255 : 0;
+        break;
+      case 4:
+        f[i] = (i % 160) * 255 / 159;
+        break;  // horizontal ramp
+      case 5:
+        f[i] = 127 + (rng() & 3);
+        break;  // right at threshold
+      case 6:
+        f[i] = (rng() & 1) ? 255 : 0;
+        break;  // worst-case error swings
+      default:
+        f[i] = ((i / 160) * 255 / 143);
+        break;  // vertical ramp
     }
   }
 }
@@ -102,21 +118,31 @@ int main() {
           // Panel 480x800 as on the X4 Pro: stride 60 bytes, 800 rows.
           const int panelBytes = 60, panelRows = 800;
           int gameX, gameY;
-          if (portrait) { gameX = ((480 - gw) / 2); gameY = 40; if (gameX < 0) gameX = 0; }
-          else { gameX = 160; gameY = 24; if (gameX + gw > 800) gameX = 0; }
+          if (portrait) {
+            gameX = ((480 - gw) / 2);
+            gameY = 40;
+            if (gameX < 0) gameX = 0;
+          } else {
+            gameX = 160;
+            gameY = 24;
+            if (gameX + gw > 800) gameX = 0;
+          }
           if (!portrait) gameX &= ~7;
           // Landscape logical space is 800 wide: stride must hold gameX+gw bits.
           const int strideBytes = portrait ? panelBytes : 100;
           const int rows = portrait ? panelRows : 480;
           std::vector<uint8_t> a(strideBytes * rows), b;
-          for (auto& v : a) v = rng() & 255;   // garbage: untouched bytes must stay identical
+          for (auto& v : a) v = rng() & 255;  // garbage: untouched bytes must stay identical
           b = a;
-          bool ok1 = reference::drawCgbFloydSteinberg(src.data(), a.data(), gameX, gameY, scale, strideBytes, rows, portrait != 0);
-          bool ok2 = cgbdither::cgbDitherFrame(src.data(), b.data(), gameX, gameY, scale, strideBytes, rows, portrait != 0);
+          bool ok1 = reference::drawCgbFloydSteinberg(src.data(), a.data(), gameX, gameY, scale, strideBytes, rows,
+                                                      portrait != 0);
+          bool ok2 =
+              cgbdither::cgbDitherFrame(src.data(), b.data(), gameX, gameY, scale, strideBytes, rows, portrait != 0);
           ++cases;
           if (ok1 != ok2 || a != b) {
             ++bad;
-            size_t first = 0; while (first < a.size() && a[first] == b[first]) ++first;
+            size_t first = 0;
+            while (first < a.size() && a[first] == b[first]) ++first;
             printf("MISMATCH portrait=%d scale=%d mode=%d: first diff at byte %zu\n", portrait, scale, mode, first);
           }
         }
@@ -124,7 +150,10 @@ int main() {
   std::vector<uint8_t> s(160 * 144), fb(60 * 800);
   if (cgbdither::cgbDitherFrame(nullptr, fb.data(), 0, 0, 1, 60, 800, true) ||
       cgbdither::cgbDitherFrame(s.data(), fb.data(), 0, 0, 4, 60, 800, true) ||
-      cgbdither::cgbDitherFrame(s.data(), fb.data(), 0, 3, 1, 60, 800, true)) { puts("bad rejection"); ++bad; }
+      cgbdither::cgbDitherFrame(s.data(), fb.data(), 0, 3, 1, 60, 800, true)) {
+    puts("bad rejection");
+    ++bad;
+  }
   printf("%d cases, %d mismatches\n", cases, bad);
   return bad != 0;
 }
