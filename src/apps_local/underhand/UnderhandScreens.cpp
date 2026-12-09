@@ -484,7 +484,7 @@ void options(toybox::Screen& screen, const fui::Rect& area, const CardModel& mod
     }
     // For the guide, room round the row for a bracket: 12px under it and 6px
     // more at each side, so a bracket clears both the border and the tokens.
-    const int side = model.guide ? kPad + 6 : kPad;
+    const int16_t side = static_cast<int16_t>(model.guide ? kPad + 6 : kPad);
     const fui::Rect inner = box.inset(fui::Insets{4, side, 3, side});
     // From the bottom: why it cannot be taken (a closed option), what else
     // it does, the row of what it takes and gives, and its words above. What
