@@ -207,6 +207,11 @@ class GameBoyActivity final : public Activity {
   void stopEmuTask();
   static void emuTaskEntry(void* arg);
   void emuTaskLoop();
+  // The cores' error paths sit in front of compiler "unreachable" markers
+  // (Peanut-GB's PGB_UNREACHABLE, Walnut-CGB's own), so the fatal callbacks
+  // must never return. This parks the emulator task, inert, until
+  // stopEmuTask() ends it; it does not return.
+  [[noreturn]] void parkAfterFatal();
 
   void goTo(Screen next);
   void renderChrome();
@@ -333,6 +338,10 @@ class GameBoyActivity final : public Activity {
   int titleY = 0;
 
   std::atomic<bool> running{false};
+  // A core raised its fatal error. Set before showError on the emulator task,
+  // so the error screen skips the RenderLock-taking turbo restore (the exit
+  // paths own that on the main task) and the callbacks know to park.
+  std::atomic<bool> fatal{false};
   std::atomic<bool> displayDue{true};
   std::atomic<bool> fullRefreshDue{false};
   bool saveDirty = false;

@@ -20,6 +20,9 @@
 #include <esp_system.h>
 #include <string.h>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 #include "walnut_cgb_color.h"
 #include "walnut_cgb_port.h"
 
@@ -155,8 +158,12 @@ static void walnut_lcd_draw_line(struct gb_s* gb, const uint8_t* pixels, const u
 static void walnut_core_error(struct gb_s* gb, const enum gb_error_e error, const uint16_t address) {
   struct WalnutCgbContext* ctx = context_from_gb(gb);
   if (ctx && ctx->fatal_callback) ctx->fatal_callback(ctx->user, (int)error, address);
-  esp_restart();
+  /* The callback never returns (it parks the emulator task), and the core's
+   * error sites end in "unreachable" — returning is undefined. Park here
+   * rather than rebooting the device: a reader that reboots over a bad
+   * cartridge loses whatever the rest of the device was doing. */
   for (;;) {
+    vTaskDelay(portMAX_DELAY);
   }
 }
 
