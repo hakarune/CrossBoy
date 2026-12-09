@@ -48,7 +48,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 | --- | --- | --- | --- | --- | --- |
 | GATE | Gate hygiene: nodash em-dash regression; docsclaims branch parsing and inherited-workflow false positive; contributor branch text | `walnut_cgb_impl.c`, `host-tests/docsclaims/run.sh`, `docs/contributing/*.md` | P0 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled after running the tests and build. Commit `23870fcb`. |
 | GB-TURBO | Turbo acknowledgement not persisted; Turbo restored from the wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `ce2be9be`. |
-| GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
+| GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `7e1a8230`. |
 | GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
 | TEST-UI | UI host suite cannot compile Game Boy screens | `host-tests/ui/run.sh` | P1 | STATIC | TODO |
 | DOCS | Documentation drift: CrossBoy identity, status, contributor/agent instructions, technical and app docs | `README.md`, `SECURITY.md`, `docs/**`, `AGENTS.md`, `.agents/**`, `scripts_local/README.md`, `.gitattributes` | P1/P2 | STATIC | TODO |
@@ -89,3 +89,7 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   with V1-V4 still readable. Gameboy suite 1,092 app checks + 185 store checks
   pass; nodash 0 failed; x4pro SUCCESS 59.7%/91.9%. Commit `ce2be9be`.
   Auditor harness stalled after running the tests; main-thread re-run recorded.
+- GB-ORIENT: `goTo(Playing)` and the Playing render now restore Portrait or
+  LandscapeCounterClockwise before touch hit-testing, so leaving the menu no
+  longer leaves the renderer in the chrome orientation. Gameboy suite passes;
+  x4pro SUCCESS. Commit `7e1a8230`.
