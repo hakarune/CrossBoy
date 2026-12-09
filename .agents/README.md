@@ -1,4 +1,9 @@
-# CrossPoint Reader agent instructions
+# CrossBoy agent instructions
+
+> **These `rules/` and `skills/` are inherited from CrossPoint.** For CrossBoy,
+> read [AGENTS.md](../AGENTS.md), [LOCAL_SCOPE.md](../LOCAL_SCOPE.md) and
+> [docs/crossboy/agents.md](../docs/crossboy/agents.md) first. LOCAL_SCOPE
+> overrides `SCOPE.md`, and games/apps are in scope here.
 
 The root `AGENTS.md` is the always-loaded policy and router. Detailed repository facts live in `rules/`; reusable procedures and review axes live in `skills/`.
 

@@ -1,5 +1,9 @@
 ## Git Workflow and Repository Awareness
 
+> **CrossBoy:** the trunk is `crossboy/main`; `origin` is `hakarune/CrossBoy`,
+> `upstream` is `ma-r-s/crossplay`, and `xteink`/`develop` are inherited.
+> The upstream-oriented wording below predates this fork.
+
 ### Repository Detection Protocol
 
 Use the session's branch, remote, and status checks; inspect their roles rather

@@ -3,10 +3,10 @@
 PLAN.md's hardware checkpoints, written up by the unattended run so they can be
 worked through on the device without re-reading the plan.
 
-**No firmware was built.** The run happened in Termux on Android, where
-PlatformIO's ESP32 toolchains do not run, so every `.bin` below has to be built
-on a build machine first. The build command is given with each checkpoint. See
-PROGRESS.md for the full deferred list.
+**No firmware has run on hardware.** The first compile, on a build machine on
+2026-12-08, found and fixed two bugs; `x4pro` and `gh_release_x4pro` now build
+and link clean. The build command is given with each checkpoint. See PROGRESS.md
+for the deferred list and the device results still outstanding.
 
 ## Before any of it: get the tree
 
@@ -18,8 +18,8 @@ git submodule update --init --recursive     # freeink-sdk at gb/main
 ```
 
 The SDK submodule points at `hakarune/freeink-sdk` branch `gb/main`, which is
-pushed and whose pinned commit (`58ee439`) is reachable there, so `--recursive`
-resolves without any extra step.
+pushed and whose pinned commit (`0352e7c`, seven commits past the CrossPlay pin
+`58ee439`) is reachable there, so `--recursive` resolves without any extra step.
 
 Then, before trusting anything below:
 

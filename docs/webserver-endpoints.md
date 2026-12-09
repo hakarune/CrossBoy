@@ -67,7 +67,7 @@ Response:
 | `freeHeap` | number | Free heap in bytes |
 | `uptime` | number | Seconds since boot |
 | `deviceId` | string | With `?plugin=<name>`: 64 hex chars, stable per device and plugin (SHA-256 of an on-device NVS secret and the name); omitted if NVS is unavailable |
-| `device` | string | `"X3"` or `"X4"` hardware detection |
+| `device` | string | The board name: `"X3"`/`"X4"` on the C3 builds, otherwise the `BoardConfig` name such as `"xteink_x4_pro"` |
 
 ## File Management
 

@@ -1,8 +1,8 @@
 # What CrossBoy changed
 
 The complete delta between CrossPlay's `xteink` branch and CrossBoy's
-`crossboy/main`: **29 commits, 87 files, about 30,000 lines added and 45
-removed**. Regenerate the raw version any time with:
+`crossboy/main`: **34 commits, 104 files, 32,479 lines added and 115
+removed** (at the audit on 2026-12-09). Regenerate the raw version any time with:
 
 ```bash
 git diff --stat xteink..crossboy/main
@@ -197,7 +197,7 @@ Two deliberate departures from Ink-boy, both because this tree's rules differ:
 
 | Suite | Checks |
 | --- | --- |
-| `host-tests/gameboy/run.sh` | 5 parts: cores (900 frames of state equivalence), dither, app logic (1,088), HID gamepad (309), controller mapping (337), dual-core link |
+| `host-tests/gameboy/run.sh` | 8 binaries: cores (900 frames of state equivalence), dither, app logic (1,092), HID gamepad (309), controller mapping (337), controller store (185), smoke, dual-core link |
 | `host-tests/tictactoe/`, `host-tests/hangman/` | the two games' rules |
 | `lib/BlePageTurner/test/` | radio ownership, 14 cases |
 | `freeink-sdk/.../test/host/test_pro.cpp` | Turbo: stock-identical, per-register, the DU bank, DC balance, the restore |
@@ -236,4 +236,4 @@ Kept because each is a trap the next person can fall into.
 | `_diffWindow` not ported | overlaps `displayWindow()`; needs the panel |
 | Turbo unmeasured | Checkpoint 4 |
 | Stadia descriptor and default tables constructed, not captured | Checkpoint 3a |
-| `PROGRESS.md` predates the lease and the mapping module | update it next |
+| `PROGRESS.md` predates the lease and the mapping module | updated with the 2026-12-08 sections; keep it current |

@@ -6,8 +6,8 @@ tell a reader.
 
 ## What it is
 
-- **On the shelf** as RSS, the last row of the Apps folder (appended, so no
-  existing row moved under a thumb that knew where it was).
+- **On the shelf** as RSS, appended below NOTES (Reading Stats is the last row),
+  so no existing row moved under a thumb that knew where it was.
 - **The first screen is every post from every feed**, newest first, with the
   site's name at the right of each row, the way Hacker News's front page carries
   its comment counts. A dot in front of a headline means the post has not been

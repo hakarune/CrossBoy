@@ -68,6 +68,12 @@ doc. If you are AUTHORING rather than reconciling, you are in the wrong tree.
 
 #### The release itself, in order
 
+> **This section is CrossPlay's, not CrossBoy's.** CrossBoy uses
+> `[crossboy] version` in `platformio.ini` and
+> [docs/crossboy-release-notes.md](../docs/crossboy-release-notes.md); the
+> `crossplay-release.yml` workflow named below does not exist. See
+> [docs/crossboy/building.md](../docs/crossboy/building.md).
+
 1. `check.sh --committed` green on the merged tree.
 2. Rebuild `site/emulator/`.
 3. Bump `version` under **`[crossplay]`** in `platformio.ini`. There are two

@@ -35,18 +35,19 @@ serialized by a save mutex. Full audit trail in docs/crossboy/changes.md.
 
 ## The one thing that matters most
 
-**No firmware was ever compiled.** PlatformIO's ESP32 toolchains do not run on
-Android, so every line of device code written in this run -- the whole Game Boy
-app, the turbo wiring, the SDK display API -- has never been through a compiler
-for the target. `pio run -e x4pro` on a build machine is the first real test of
-it, and it will find things. Everything below is written knowing that.
+**No firmware had been compiled when this run was written.** PlatformIO's ESP32
+toolchains do not run on Android, so every line of device code written in this
+run -- the whole Game Boy app, the turbo wiring, the SDK display API -- had never
+been through a compiler for the target. The first `pio run -e x4pro`, on a build
+machine on 2026-12-08, found two bugs (both fixed) and now builds and links
+clean. Nothing has run on hardware. Everything below is written knowing that.
 
-What IS proved is everything that could be run here: 115 host-test suites, and
+What IS proved is everything that could be run here: 116 host-test suites, and
 the emulator cores actually executing a ROM.
 
 ## The final suite run
 
-All 115 suites, after the last commit: **102 passed, 14 failed.**
+All 116 suites, after the last commit: **102 passed, 14 failed.**
 
 The failure set was compared against the environmental baseline taken before
 any CrossBoy code was written, rather than eyeballed:
@@ -71,7 +72,7 @@ So the honest reading is: one real red, and it is a screenshot deliverable.
 | 2. Tic-tac-toe | **done** | `3836d685` |
 | 3. Hangman | **done** | `3836d685` |
 | 4. Game Boy app | **written, never compiled for ESP32** | `43fa9542` `b2dbd8a3` `8e3f5cc8` |
-| 5. BLE gamepad | **parser, decoder, scan, report dispatch, the 3a capture dump, the radio lease and the controller mapping done; Controllers SCREEN not written** | SDK `a715d04` `3dbfc8b` `698732e` `70ec548` `12b5c49` + `3b268673` `61b70862` `cccf452b` |
+| 5. BLE gamepad | **software-complete** (2026-12-08): parser, decoder, scan, report dispatch, the 3a capture dump, radio lease, Controllers screen, learner and input merge. Never run on hardware -- CHECKPOINT 3a/3b. | SDK `a715d04` `3dbfc8b` `698732e` `70ec548` `12b5c49` + `3b268673` `61b70862` `cccf452b` |
 | 6. Turbo mode | **done in software, unvalidated on hardware** -- state machine, gate, dialog, SDK API and the UC8279 register/waveform port, all host-tested and mutation-checked. `_diffWindow` deliberately not ported. | `d39fedcc` `a96abfba` + SDK `59ca9f8` `PENDING-SDK` |
 | 7. Release prep | **done except the build and the tag** | `fab9cd2a` |
 
@@ -674,10 +675,11 @@ makes in thirty seconds.
   stick rather than replacing them, and **`merge()`**, which is OR so that
   touching the screen cannot switch the controller off.
 
-`ControllerStore.h` is **declared only** -- no `.cpp`, and nothing includes it.
-Its header records the decision behind it: mappings go in a file of their own
-rather than in the per-colour settings file, because the same pad drives a
-`.gb` and a `.gbc` and storing it twice would let the two copies disagree.
+`ControllerStore.{h,cpp}` is implemented (the `.cpp` was written on 2026-12-08
+after the link found it missing) and host-tested. Its header records the
+decision behind it: mappings go in a file of their own rather than in the
+per-colour settings file, because the same pad drives a `.gb` and a `.gbc` and
+storing it twice would let the two copies disagree.
 
 Two things the mutation pass found, both worth keeping in view:
 
