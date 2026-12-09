@@ -50,7 +50,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 | GB-TURBO | Turbo acknowledgement not persisted; Turbo restored from the wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `ce2be9be`. |
 | GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `7e1a8230`. |
 | GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `54a3c87a`. |
-| TEST-UI | UI host suite cannot compile Game Boy screens | `host-tests/ui/run.sh` | P1 | STATIC | TODO |
+| TEST-UI | UI host suite cannot compile Game Boy screens | `host-tests/ui/run.sh` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `3cc8c70a`. |
 | DOCS | Documentation drift: CrossBoy identity, status, contributor/agent instructions, technical and app docs | `README.md`, `SECURITY.md`, `docs/**`, `AGENTS.md`, `.agents/**`, `scripts_local/README.md`, `.gitattributes` | P1/P2 | STATIC | TODO |
 | BUILD-WARN | Build is not warning-free: narrowing, enum-compare; michi UB warning | `UnderhandScreens.cpp`, `WallpapersActivity.cpp`, `go/michi/board.h` | P2 | STATIC | TODO |
 | GB-STORE | ControllerStore lookup broke after forgetting a non-last pad | `ControllerStore.cpp`, `test_controllerstore.cpp` | P1 | STATIC | ALREADY-FIXED in baseline (`920754a9`); suite 185 checks passes |
@@ -97,3 +97,7 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   short one and refuses to continue rather than zeroing and later overwriting
   it; a null save mutex logs and returns false instead of silently "saving".
   Gameboy suite and nodash pass; x4pro SUCCESS. Commit `54a3c87a`.
+- TEST-UI: the UI suite now has the BLE host include path and compiles
+  `ControllerStore.cpp`, `ControllerMap.cpp` and `HidGamepad.cpp`; the suite
+  passes 103,887 checks. Firmware source unchanged since the last SUCCESS
+  build. Commit `3cc8c70a`.
