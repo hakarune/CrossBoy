@@ -5,6 +5,11 @@ description: Dedicated e-reader feature scope. Use when adding features, activit
 
 # Scope Discipline
 
+> **CrossBoy overrides this skill's inherited scope.** `LOCAL_SCOPE.md` overrides
+> `SCOPE.md`; games, apps and the Game Boy emulator are this fork's reason to
+> exist. Read `LOCAL_SCOPE.md`, `docs/shelf.md` and `docs/crossboy/agents.md`
+> before applying the inherited "interactive apps are out" rule below.
+
 The mission: do one thing exceptionally well, focused reading on constrained
 hardware. `SCOPE.md` is the source of truth for what is in and out. Read it
 before adding surface. This is the gate to run before writing a new feature.
@@ -13,9 +18,10 @@ before adding surface. This is the gate to run before writing a new feature.
 
 Before adding a feature, activity, lib, setting, or dependency, answer in order:
 
-1. **Is it in `SCOPE.md`?** Explicitly out: interactive apps (notepad,
-   calculator, games), active connectivity (RSS, news, browser), media/audio
-   playback. If it is out, say so and stop.
+1. **Is it in `LOCAL_SCOPE.md` (which overrides `SCOPE.md` for CrossBoy)?**
+   Upstream `SCOPE.md` excludes interactive apps and games; this fork exists to
+   add them, so follow LOCAL_SCOPE.md. Other exclusions (media/audio playback,
+   for example) still apply unless LOCAL_SCOPE.md says otherwise.
 2. **Does it materially improve focused reading?** If the benefit is
    "nice to have" or serves a different use case, it is out. This is not a PDA.
 3. **What resources does it need?** Account for steady-state and peak RAM,

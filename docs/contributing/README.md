@@ -11,7 +11,7 @@ who may be new to embedded development.
 - [Touch and UI Development](./touch-and-ui.md)
 
 If you are new, start with [Getting Started](./getting-started.md). It is
-written for **CrossPlay**, this fork: the repository to clone, the branch to
+written for **CrossBoy**, this fork: the repository to clone, the branch to
 target and the build environments are all different from upstream's, and a
 build that names no environment targets the wrong chip. `architecture.md` and
 `touch-and-ui.md` are upstream's and describe the firmware both projects share.

@@ -1,2 +1,4 @@
 # Preserve the original whitespace in copied license texts.
 licenses/*.txt -whitespace
+# PDFs are binary; CRLF conversion corrupts their xref table on Windows.
+*.pdf binary

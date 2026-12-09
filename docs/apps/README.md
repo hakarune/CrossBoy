@@ -72,10 +72,9 @@ The on-disk shapes. Read these before changing a writer.
 
 ## Decision records for things that shipped
 
-Written before the code, kept for the reasoning. **All of these landed**, and
-all are in the present tense of the day they were drafted, so read "not built
-yet" here as "not built yet then". Only some carry a marker saying so at the
-top; the rest is this row.
+Written before the code, kept for the reasoning. **Most of these landed.** Where
+a record still says a step is "not built", read that step as still open rather
+than as history; only some carry a marker saying so at the top.
 
 | | |
 | --- | --- |
@@ -107,9 +106,10 @@ edited.
 | --- | --- |
 | [`guesswho.md`](guesswho.md) | There is no `src/apps_local/guesswho/`. The doc talks the idea down to the reason it does not work: the faces are hashes, and hashes have no askable attributes. |
 
-## Seven things on the shelf have no doc of their own
+## Ten things on the shelf have no doc of their own
 
-Battleship, Connections, Solitaire, Insider, Hacker News, xkcd and Wallpapers.
+Battleship, Connections, Solitaire, Insider, Hacker News, xkcd, Wallpapers,
+Tic Tac Toe, Hangman and Game Boy.
 Some have auxiliary records here (a format, a plan, a flow); none has a file
 saying what the app is. That is a gap
 rather than a decision. To check the number, read `Shelf.cpp`'s `kGames` and

@@ -49,9 +49,9 @@ exists, so:
 
 | | |
 | --- | --- |
-| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue, never compiled when it was written, now **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, RAM 59.7%, flash 91.8%): two bugs found and fixed on that first compile, on 2026-12-08. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
+| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue, never compiled when it was written, now **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, RAM 59.7%, flash 91.9%): two bugs found and fixed on that first compile, on 2026-12-08. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
 | **Turbo is written but unmeasured** | The panel driver really does change the temperature, frame rate and waveform, and turbo-off is asserted byte-identical to stock. Nobody has watched it run. The 2-3x figure is Ink-boy's measurement, not ours. |
-| **Gamepads are partly done** | The descriptor parser, the scan, the radio handover and the button mapping are done and tested. The **Controllers screen is not written**, so there is no way to pair one from the device yet. |
+| **Gamepads are implemented; not yet on hardware** | The descriptor parser, the scan, the radio handover, the button mapping and the in-app Controllers screen are written and host-tested. Pairing and mapping have never run against a real pad; CHECKPOINT 3a/3b is the test plan. The Stadia descriptor is still constructed until 3a captures it. |
 | **No release has been built** | There is no `firmware.bin` to download yet. |
 
 [PROGRESS.md](PROGRESS.md) is the per-item status,
@@ -99,8 +99,9 @@ table, so a controller nobody has tested can still work, and a
 shared with the page turner, and the game borrows it and gives it back, so a
 page turner bonded before a game still works after it.
 
-**Not finished:** the Controllers screen that would let you pair and map from
-the device is not written yet.
+**Not verified on hardware:** the Controllers screen pairs, scans, forgets and
+teaches a mapping, and the descriptor parser, radio lease and input merge are
+host-tested. No real pad has been through it; CHECKPOINT 3b is that test.
 
 ### Turbo: a faster screen, at a cost
 
@@ -192,9 +193,6 @@ leaving this page.
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
-
-And the reader is still CrossPoint's reader: the EPUB engine, sync and the file
-browser are theirs and stay theirs.
 
 And the reader is still CrossPoint's reader: the EPUB engine, sync and the file
 browser are theirs and stay theirs.
@@ -389,7 +387,8 @@ CrossBoy is a GitHub fork of [**CrossPlay**](https://github.com/ma-r-s/crossplay
 which is itself a fork of
 [**CrossPoint Reader**](https://github.com/crosspoint-reader/crosspoint-reader).
 It shares their commit history and merges from them rather than
-re-implementing anything: this fork adds about 30,000 lines and removes 45.
+re-implementing anything: this fork has added about 32,500 lines and removed
+about 115, against CrossPlay's `xteink`.
 
 | | |
 | --- | --- |

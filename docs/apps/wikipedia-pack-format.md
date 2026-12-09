@@ -187,8 +187,8 @@ Anything else that grows with the pack must be read the same way: the title
 index already is, and its in-memory sampler is 859 KB for 8.4 million
 entries.
 
-The whole directory is loaded into PSRAM at open (16 bytes x blocks: 2.9 MB
-for the full pack, 112 KB for the essentials).
+The directory stays on the card; a lookup seeks to the record and reads sixteen
+bytes.
 
 ## A shard, and a block
 

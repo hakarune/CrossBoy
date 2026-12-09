@@ -16,8 +16,8 @@ platform will do to you.
 You have a full desktop simulator. Use it for everything.
 
 ```bash
-./scripts/dev.sh          # Mario's window: rebuilds and restarts on every change
-./scripts/sim-shot.sh '<input>' '<screenshots>'   # scripted, headless, for you
+./scripts_local/dev.sh          # Mario's window: rebuilds and restarts on every change
+./scripts_local/sim-shot.sh '<input>' '<screenshots>'   # scripted, headless, for you
 ```
 
 `sim-shot.sh` and `sim-link.sh` open no visible window (a shown one is brought
@@ -130,7 +130,7 @@ one and delete the rest with the switch.
 ```
 
 ```bash
-PLATFORMIO_BUILD_FLAGS="-DMENU_VARIANT=2" ./scripts/sim-shot.sh '<input>' '<shot>'
+PLATFORMIO_BUILD_FLAGS="-DMENU_VARIANT=2" ./scripts_local/sim-shot.sh '<input>' '<shot>'
 ```
 
 Two things this catches that discussion never does. First, the options that
@@ -764,13 +764,13 @@ Then watch two of them actually find each other. With no arguments you get two
 windows to play one against the other with the mouse:
 
 ```bash
-./scripts/sim-link.sh
+./scripts_local/sim-link.sh
 ```
 
 With a script it runs headless, which is the regression-test form:
 
 ```bash
-./scripts/sim-link.sh '1800:TAP:120,635;3600:TAP:120,411;5400:TAP:120,144;20000:QUIT' '12000:./qa-artifacts/pair.bmp'
+./scripts_local/sim-link.sh '1800:TAP:120,635;3600:TAP:120,411;5400:TAP:120,144;20000:QUIT' '12000:./qa-artifacts/pair.bmp'
 ```
 
 Two simulators, their own SD cards (`fs_link_a`, `fs_link_b`), launched together
@@ -982,7 +982,7 @@ can fail".
 | Host tests: screens           | `host-tests/ui/run.sh`                              |
 | Asset generators              | `tools_local/`                                      |
 | Vendored assets + licences    | `assets_local/`                                     |
-| Simulator scripts             | `scripts_local/`, symlinked from `../scripts/`      |
-| Verify everything             | `./scripts/check.sh`                                |
-| Pull CrossPoint forward       | `./scripts/sync.sh`                                 |
+| Simulator scripts             | `scripts_local/`      |
+| Verify everything             | `./scripts_local/check.sh`                                |
+| Pull CrossPoint forward       | `./scripts_local/sync.sh`                                 |
 | Upstream-owned files we touch | listed in `LOCAL_SCOPE.md`, keep it short           |

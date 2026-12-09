@@ -52,10 +52,12 @@ previously did not: it accepted keyboards only, and several pads -- the Stadia
 controller among them -- advertise a gamepad appearance with no HID service in
 their advertisement, so they were invisible.
 
-**Gamepad support is incomplete in this release.** The report-descriptor parser
-and the report decoder are done and tested, and the scan lists pads; the
-connect-and-pair path and the in-app Controllers screen are not written yet.
-Treat controllers as not-yet-working in 1.17.0.
+**Gamepad support is implemented and host-tested, but has not run on hardware.**
+The report-descriptor parser and decoder, the scan, the radio lease, the
+Controllers screen and the button learner are in this release. Pairing and
+mapping have not been tried against a real pad; CHECKPOINT 3b is that test. The
+Stadia default table and descriptor are constructed from public descriptions
+until CHECKPOINT 3a captures one.
 
 ### Turbo mode: off by default, and read this before turning it on
 
@@ -80,10 +82,11 @@ accept it. Beyond that:
   the reader running in turbo.
 - The periodic cleaning refresh stays on while it is active.
 
-**Turbo does nothing in this release.** The settings row, the warning, the panel
-gate and the scoping are all in and tested, but the panel-driver half is not
-ported: this fork's display driver and Ink-boy's have diverged, and merging them
-needs the hardware to validate against. The switch is safe to leave alone.
+**Turbo is implemented and host-tested, but unverified on the panel.** The
+settings row, the warning, the panel gate, the scoping, the SDK API and the
+UC8279 register/waveform port are in this release, and turbo-off is asserted
+byte-identical to stock. What has not been measured is the panel's response:
+the speed and the ghosting are CHECKPOINT 4. The switch is safe to leave off.
 
 ### Updating
 

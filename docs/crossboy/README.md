@@ -25,9 +25,10 @@ And at the tree root:
 
 ## Three things worth knowing immediately
 
-1. **None of the device code has ever been compiled.** It was written in
-   Termux on Android, where no ESP32 toolchain exists. Everything freestanding
-   is tested; the device glue is not. Expect errors on the first `pio run`.
+1. **The device glue compiles and links for the ESP32-S3, but nothing has run on
+   hardware.** The first `pio run`, on 2026-12-08, found and fixed two compile
+   bugs; both `x4pro` images build clean. Everything freestanding is host-tested;
+   the parts that need a panel, radio or card have not been run.
 2. **Turbo drives the panel outside its rated limits** and may shorten the
    screen's life. It is off by default, resets to off at every boot, arms only
    on the emulator screen, and refuses any panel but the one it was validated

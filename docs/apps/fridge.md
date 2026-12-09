@@ -3,8 +3,9 @@
 Leave a handwritten note, a drawing or a photo on a device that is asleep on
 somebody's fridge, from a phone, anywhere in the world.
 
-Card #552, branch `app/fridge`. Design settled 2026-09-20; the Wallpapers
-tile is built, nothing else is.
+Card #552, branch `app/fridge`. Design settled 2026-09-20; the tile, the Live
+screen, the engine and the sender list are built. The reader-side schedule
+display and hardware measurements remain.
 
 ## What it is for
 
@@ -788,13 +789,18 @@ countdown by checking in at its very next sleep -- which, straight after
 pairing, is seconds. The page's first figure is therefore an upper bound, and
 the two agree from the first check-in onwards.
 
-### Two cadences, and the window where they differ -- NOT BUILT
+### Two cadences, and the window where they differ
+
+> **Status note (2026-12-09):** the `pending` field described below is now
+> implemented in `server/fridge-bridge` and the reader. The historical paragraph
+> explains why an earlier attempt was cut.
 
 Mario, 2026-09-21: _"should we let user see the actual refresh time that is on
 the device and what will it be after it syncs? Can we do so in a minimalistic
 way?"_
 
-**The question is real and the answer is not built.** There are two facts. **The
+**The question is real, and the shipped service sends `pending`.** The history
+below explains why the first attempt was cut. There are two facts. **The
 alarm** is what the reader will actually do: the interval the service sent at
 the last check-in, the one the RTC timer was armed from, and what `nextCheck`
 and `cadence` on the panel already come off. **The schedule** is what the
@@ -804,9 +810,9 @@ two disagree and the panel shows only the first.
 
 The service already models both -- `next_wake` is the alarm the reader reported,
 `interval_s` is the schedule, and `next_expected()` returns the former for
-exactly this reason. What is missing is any way for the READER to see the
-latter: `/api/pull` sends `X-Next-Wake`, which the reader adopts on arrival, so
-a pull can never show it a schedule it is not already on.
+exactly this reason. Before the `pending` field, there was no way for the READER
+to see the latter: `/api/pull` sends `X-Next-Wake`, which the reader adopts on
+arrival, so a pull could never show it a schedule it was not already on.
 
 **A first attempt was cut rather than shipped** (card #552, 2026-09-21). The
 reader-side half was built -- a `pending` field parsed off `/api/senders`, a

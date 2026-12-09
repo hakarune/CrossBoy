@@ -14,8 +14,8 @@ several decks; the deck screen switches between them.
 The site has an installer page: **[crossplay.ma-r-s.com/study](https://crossplay.ma-r-s.com/study/)**.
 Export your deck from Anki (`File > Export`, .apkg, scheduling included),
 drop it on the page, see your own cards running on the emulated device, and
-write the deck to the SD card -- then, after studying, the same page replays
-your reviews back into your Anki collection. Everything happens in the tab;
+write the deck to the SD card. After studying, press SYNC on the deck screen;
+the device sends the reviews back through the bridge. Everything happens in the tab;
 nothing is uploaded anywhere. The page runs the exact tools documented
 below, so the two routes cannot disagree; the command line remains the power
 tool, and the only route that pushes to AnkiWeb itself.

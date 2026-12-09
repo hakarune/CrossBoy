@@ -17,6 +17,12 @@
 > upstream. If you are adding a fork-specific rule, put it in
 > [LOCAL_SCOPE.md](LOCAL_SCOPE.md) or `docs/`, not here.
 
+> **This checkout is CrossBoy, not CrossPlay.** `origin` is
+> `hakarune/CrossBoy`, `upstream` is `ma-r-s/crossplay`, and work lands on
+> `crossboy/main`. `xteink` is inherited from CrossPlay. The `firmware-next/`
+> and `wt/` workspace instructions below are CrossPlay's; CrossBoy is a single
+> checkout and uses `scripts_local/` paths.
+
 Project: Open-source e-reader firmware for Xteink X4 (ESP32-C3) upstream; this
 fork targets the Xteink X4 Pro and the Seeed reTerminal Sticky, both ESP32-S3.
 Mission: Provide a lightweight, high-performance reading experience focused on EPUB rendering on constrained hardware.
@@ -783,10 +789,11 @@ upstream    https://github.com/crosspoint-reader/crosspoint-reader.git (fetch/pu
 
 ### Git Operation Rules
 
-1. Integration branches and PR comparisons target **`xteink`**, this fork's
-   default branch, and the remote is `origin` (`ma-r-s/crossplay`). `develop`
-   is upstream's branch, not this one's, and the example remotes above are
-   upstream's too: here `origin` is the fork and `crosspoint` is upstream.
+1. Integration branches and PR comparisons target **`crossboy/main`**, this
+   fork's default branch, and the remote is `origin` (`hakarune/CrossBoy`).
+   `upstream` is `ma-r-s/crossplay`; `xteink` and `develop` are inherited
+   branches, not this one's. Add a `crosspoint` remote only if a tool asks for
+   one; it is not configured by default.
 2. Never push to any remote or open/close a PR without explicit user approval. Complete local work and any requested local commit, then stop.
 3. If the user explicitly approves a push, inspect remotes again and push the
    feature branch to `origin` unless the user specifies otherwise.

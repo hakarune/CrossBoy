@@ -49,7 +49,9 @@ Fixing them is a translator pass and needs judgement about meaning: see
 | italian | 0 | - | 2 | - |
 | norwegian | 0 | - | 1 | - |
 
-25 of 32 languages have at least one overflowing unwrapped string.
+25 of the 32 languages in the original overflow sweep have at least one
+overflowing unwrapped string. The three newest languages are not in that
+measurement.
 
 ## Not measurable, and worse than overflowing
 

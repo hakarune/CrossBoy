@@ -8,8 +8,8 @@ shelf runs out of screen, and the website starts lying.
 **Read this as the plan it was, not as a description of today.** The cycle it
 sets out is the one still in use, and Phase 4 below is the part worth reading;
 the numbers in the next section were measured on the day and have moved since.
-GAMES holds 20 rather than 13 and APPS 6 rather than 3,
-`site/assets/shots/` is 33 PNGs rather than 28, and `.claude/skills/` no
+GAMES holds 28 rather than 13 and APPS 11 rather than 3,
+`site/assets/shots/` is 44 PNGs rather than 28, and `.claude/skills/` no
 longer exists at all -- the per-game judgement it was to hold lives in
 `docs/apps/` and in this file.
 

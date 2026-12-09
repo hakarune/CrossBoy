@@ -1,9 +1,9 @@
 # Getting Started
 
-This guide builds and runs **CrossPlay** locally. CrossPlay is a fork of
-CrossPoint Reader, so most of what is here also applies upstream, but the
-repository, the branch and the build environments are all different. If you
-came looking for CrossPoint itself, it lives at
+This guide builds and runs **CrossBoy** locally. CrossBoy is a fork of
+CrossPlay, which is itself a fork of CrossPoint Reader, so most of what is here
+also applies upstream, but the repository, the branch and the build environments
+are all different. If you came looking for CrossPoint itself, it lives at
 [crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader).
 
 ## Read this before you build anything
@@ -11,8 +11,8 @@ came looking for CrossPoint itself, it lives at
 > **Never build or flash without naming an environment.** `platformio.ini` sets
 > `default_envs = default`, and `[env:default]` is upstream's: it defines
 > `FREEINK_DEVICE_X4` and `FREEINK_DEVICE_X3`, which are the **ESP32-C3**
-> devices. CrossPlay is for the **ESP32-S3** Xteink X4 Pro and Seeed reTerminal
-> Sticky, and writing an S3 image to a C3 device used to brick it. Every build
+> devices. CrossBoy is for the **ESP32-S3** Xteink X4 Pro, and writing an S3
+> image to a C3 device used to brick it. Every build
 > and every upload in this guide carries `-e <env>` for that reason.
 
 The environments you will actually use:
@@ -77,8 +77,8 @@ here.
 ## Clone and initialize
 
 ```sh
-git clone https://github.com/ma-r-s/crossplay
-cd crossplay
+git clone --recursive https://github.com/hakarune/CrossBoy.git
+cd CrossBoy
 git submodule update --init --recursive
 ```
 
@@ -179,7 +179,7 @@ use the [normal build command](#build).
 pio run -e x4pro --target upload      # or -e sticky
 ```
 
-Once a device has CrossPlay on it, Developer Mode reflashes it over Wi-Fi with
+Once a device has CrossBoy on it, Developer Mode reflashes it over Wi-Fi with
 no cable at all: [docs/developer-mode.md](../developer-mode.md). Installing
 onto a device for the first time, by browser or by esptool, is
 [docs/install.md](../install.md); if a flash goes wrong,
@@ -199,10 +199,9 @@ symbols that were never committed while every check ran green.
 
 Pull requests go into **`crossboy/main`**, this fork's default branch, not
 `xteink` (inherited from CrossPlay) or `develop`. CI is an advisory nightly
-audit only; the local gate is what decides whether a change lands. Note what that does
-**not** cover: `x4pro` and `sticky`, the dev envs in the table above, carry
-`CROSSPOINT_DEV_SERIAL_BRIDGE` and CI never compiles them. Only your local
-`check.sh` does.
+audit only; the local gate decides whether a change lands. CI also does not
+build the `x4pro` and `sticky` dev environments in the table above, which carry
+`CROSSPOINT_DEV_SERIAL_BRIDGE`; only your local `check.sh` does.
 [Landing and integration](./landing-and-integration.md) covers which gate a
 branch actually needs and what to do when integration goes red.
 

@@ -1,5 +1,10 @@
 # Activity & ActivityManager Migration Guide
 
+> **This is upstream CrossPoint's C3 guidance.** CrossBoy is a dual-core
+> ESP32-S3 fork and its apps do use FreeRTOS tasks (Game Boy, Go, Hex), so the
+> single-core "do not use `xTaskCreate` inside activities" rule below is
+> upstream's, not this fork's.
+
 This document explains the refactoring from the original per-activity render task model to the centralized `ActivityManager` introduced in [PR #1016](https://github.com/crosspoint-reader/crosspoint-reader/pull/1016). It covers the architectural differences, what changed for activity authors, and the FreeRTOS task and locking model that underpins the system.
 
 ## Overview of Changes

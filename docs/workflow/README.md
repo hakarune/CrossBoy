@@ -1,7 +1,11 @@
 # Workflow machinery
 
+> **This is CrossPlay's multi-tree workspace runbook.** CrossBoy is a single
+> checkout on `crossboy/main`; `firmware-next/`, `wt/`, the board and Mario's
+> dispatch role are inherited and are not this fork's day-to-day workflow.
+
 The rules sessions kept forgetting, moved out of prose and into things that
-refuse. Three pieces:
+refuse. Seven pieces:
 
 | Piece                                                 | What it is                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -1,12 +1,12 @@
 # Security
 
-CrossPlay is firmware. It runs on a device you own, talks to the network, and
+CrossBoy is firmware. It runs on a device you own, talks to the network, and
 listens on a radio, so it is worth saying plainly what to do if you find a
 problem and what this project can honestly promise.
 
 ## Reporting something
 
-Open a [private security advisory](https://github.com/ma-r-s/crossplay/security/advisories/new).
+Open a [private security advisory](https://github.com/hakarune/CrossBoy/security/advisories/new).
 That reaches me and nobody else, and it lets us talk before anything is public.
 
 If you would rather not use GitHub, a normal issue is fine for anything that is
@@ -49,9 +49,10 @@ more people, and they are better placed to fix it.
   proxies through `r.jina.ai` to extract readable text, so that service learns
   what you open. This is stated on the site and in the README because it is a
   choice, not an accident.
-- **Only the `xteink` branch is supported.** There is no long-term support
-  branch and no backported fixes; the fix goes in the next release.
+- **Only the `crossboy/main` branch is supported.** There is no long-term
+  support branch and no backported fixes; the fix goes in the next release.
 
 ## Supported versions
 
-The latest release. This fork tracks CrossPoint daily and has one branch.
+The latest release. CrossBoy tracks CrossPlay and CrossPoint and carries one
+branch for its own work, `crossboy/main`.

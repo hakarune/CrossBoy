@@ -1,5 +1,11 @@
 # Installing CrossPlay
 
+> **This is the inherited CrossPlay install guide; CrossBoy has no release yet.**
+> The download links below name `ma-r-s/crossplay` and install CrossPlay, not
+> CrossBoy. For CrossBoy, build `firmware.bin` as `README.md` says and install it
+> with **X4 Pro -> Advanced options -> Custom .bin**. CrossBoy's own work is the
+> X4 Pro only; the Sticky, PaperMono and Picco instructions below are inherited.
+
 The README covers the one-click browser install, which is what almost
 everybody wants. This file is the rest: installing by hand, updating a device
 you already flashed, and reflashing with no cable at all.
