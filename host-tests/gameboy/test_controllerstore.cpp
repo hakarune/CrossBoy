@@ -148,6 +148,25 @@ void testForget() {
   CHECK(read.find("aa:bb:cc:dd:ee:02") != nullptr);
 }
 
+void testForgetKeepsTheRemainingPadsReachable() {
+  ControllerStore store;
+  CHECK(store.remember("aa:bb:cc:dd:ee:01", "One", mapWith(GbInput::A, 0)));
+  CHECK(store.remember("aa:bb:cc:dd:ee:02", "Two", mapWith(GbInput::B, 1)));
+
+  // Forgetting the first of two must leave the second at index 0, not a blank
+  // slot that auto-reconnect, the Controllers list and FORGET all read.
+  CHECK(store.forget("aa:bb:cc:dd:ee:01"));
+  CHECK(store.count() == 1);
+  CHECK(std::string(store.at(0).addr) == "aa:bb:cc:dd:ee:02");
+  CHECK(store.find("aa:bb:cc:dd:ee:02") == &store.at(0));
+
+  // The freed slot is at the end, so a later remember does not create a hole.
+  CHECK(store.remember("aa:bb:cc:dd:ee:03", "Three", mapWith(GbInput::Start, 2)));
+  CHECK(store.count() == 2);
+  CHECK(std::string(store.at(0).addr) == "aa:bb:cc:dd:ee:02");
+  CHECK(std::string(store.at(1).addr) == "aa:bb:cc:dd:ee:03");
+}
+
 void testMapForFallsBackInOrder() {
   ControllerStore store;
   CHECK(store.remember("aa:bb:cc:dd:ee:01", "Stadia Controller", mapWith(GbInput::A, 7)));
@@ -180,6 +199,7 @@ int main() {
   testBadMagicAndVersionAreRefused();
   testRememberReplacesButNeverEvicts();
   testForget();
+  testForgetKeepsTheRemainingPadsReachable();
   testMapForFallsBackInOrder();
   std::printf("controller store: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
