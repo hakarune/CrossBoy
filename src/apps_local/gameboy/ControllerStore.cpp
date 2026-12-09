@@ -52,7 +52,13 @@ bool ControllerStore::remember(const char* addr, const char* name, const Control
 bool ControllerStore::forget(const char* addr) {
   ControllerEntry* entry = find(addr);
   if (entry == nullptr) return false;
-  *entry = ControllerEntry{};
+  // Keep the used entries packed. at() indexes the array directly and count()
+  // counts used entries, so leaving a hole here makes at(0) blank while a
+  // surviving pad sits at index 1: auto-reconnect, the Controllers list and
+  // FORGET then act on the wrong entry.
+  const size_t slot = static_cast<size_t>(entry - entries_);
+  for (size_t i = slot; i + 1 < kMaxControllers; ++i) entries_[i] = entries_[i + 1];
+  entries_[kMaxControllers - 1] = ControllerEntry{};
   return true;
 }
 
