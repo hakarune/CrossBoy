@@ -29,8 +29,9 @@ bool unpack(const uint8_t* bytes, const size_t count, Settings& out) {
   // A version claiming fields the buffer does not hold is a truncated file, and
   // a truncated file is refused WHOLE rather than read as far as it goes: a
   // half-read settings file is a set of preferences the player never chose.
-  if (version >= 3 && count < 17) return false;
-  if (version >= 4 && count < kSettingsBytes) return false;
+  if (version >= 3 && count < kSettingsV3Bytes) return false;
+  if (version >= 4 && count < kSettingsV4Bytes) return false;
+  if (version >= 5 && count < kSettingsBytes) return false;
 
   // Parsed into a local and committed at the end.
   //
@@ -48,7 +49,9 @@ bool unpack(const uint8_t* bytes, const size_t count, Settings& out) {
   parsed.refresh = bytes[6] <= 2 ? bytes[6] : 0;
   parsed.touchControls = bytes[7] <= 1 ? bytes[7] : 1;
   parsed.bluetoothEnabled = (version >= 2 && count >= 9 && bytes[8] <= 1) ? bytes[8] : 0;
-  parsed.showGameTitle = (version >= 4 && count >= kSettingsBytes && bytes[17] <= 1) ? bytes[17] : 1;
+  parsed.showGameTitle = (version >= 4 && count >= kSettingsV4Bytes && bytes[17] <= 1) ? bytes[17] : 1;
+  parsed.sideKeysSwapped =
+      (version >= 5 && count >= kSettingsBytes && bytes[18] <= 1) ? bytes[18] : 0;
   parsed.controllerUsages = kDefaultControllerUsages;
   if (version >= 3) {
     for (size_t i = 0; i < parsed.controllerUsages.size(); ++i) {
@@ -75,6 +78,7 @@ void pack(const Settings& settings, uint8_t* bytes) {
     bytes[9 + i] = settings.controllerUsages[i];
   }
   bytes[17] = settings.showGameTitle != 0 ? 1 : 0;
+  bytes[18] = settings.sideKeysSwapped != 0 ? 1 : 0;
 }
 
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)

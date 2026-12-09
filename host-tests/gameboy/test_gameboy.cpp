@@ -343,6 +343,7 @@ void testSettingsRoundTrip() {
   in.touchControls = 0;
   in.bluetoothEnabled = 1;
   in.showGameTitle = 0;
+  in.sideKeysSwapped = 1;
   in.controllerUsages = {{1, 2, 3, 4, 5, 6, 7, 8}};
 
   uint8_t bytes[kSettingsBytes] = {};
@@ -354,8 +355,9 @@ void testSettingsRoundTrip() {
   CHECK(out.touchControls == 0);
   CHECK(out.bluetoothEnabled == 1);
   CHECK(out.showGameTitle == 0);
+  CHECK(out.sideKeysSwapped == 1);
   CHECK(out.controllerUsages == in.controllerUsages);
-  // What pack writes is V4, which is what this build reads.
+  // What pack writes is V5, which is what this build reads.
   CHECK(bytes[4] == kFormatVersion);
   CHECK(bytes[0] == 'I' && bytes[1] == 'B' && bytes[2] == 'G' && bytes[3] == 'S');
 }
@@ -391,6 +393,16 @@ void testAnOlderFileStillLoads() {
   CHECK(three.controllerUsages[1] == kDefaultControllerUsages[1]);
   CHECK(three.controllerUsages[2] == 0x33);
   CHECK(three.controllerUsages[7] == kDefaultControllerUsages[7]);
+
+  // V4 adds the title flag and is still 18 bytes. V5's side-key byte must not
+  // make an 18-byte V4 file unreadable.
+  uint8_t v4[18] = {'I', 'B', 'G', 'S', 4, 0, 0, 1, 0};
+  for (size_t i = 0; i < kDefaultControllerUsages.size(); ++i) v4[9 + i] = kDefaultControllerUsages[i];
+  v4[17] = 0;
+  Settings four;
+  CHECK(unpack(v4, sizeof(v4), four));
+  CHECK(four.showGameTitle == 0);
+  CHECK(four.sideKeysSwapped == 0);
 }
 
 void testACorruptSettingsFileIsRefusedWhole() {
