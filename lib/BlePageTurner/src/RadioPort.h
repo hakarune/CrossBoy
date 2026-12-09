@@ -64,6 +64,14 @@ Peer bond(uint8_t index);
 uint8_t foundCount();
 Peer found(uint8_t index);
 
+// CROSSBOY: gamepad state, forwarded from BleKeyboardHost. Level, not edges:
+// the newest unread decoded frame, and one not read is superseded by the next.
+// hasGamepad(): the linked device's report map described a gamepad.
+bool hasGamepad();
+bool popGamepad(freeink::GamepadState& out);
+// What the linked pad's descriptor declared (bleturner::GamepadShape).
+GamepadShape gamepadShape();
+
 // Runs detail::startTask() on a task of its own. False when no task could be made.
 bool spawnStart();
 uint32_t nowMs();

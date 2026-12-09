@@ -4,6 +4,33 @@ Run started 2026-12-05, finished 2026-12-06. Termux on Android (aarch64).
 
 ---
 
+## 2026-12-08, later: item 5's app side is closed
+
+The Controllers screen, the auto-reconnect and the input merge are written and
+both device envs still build clean. The screen pairs through a new
+`bleturner::connectGamepad()` so a gamepad can never overwrite the page
+turner's chosen remote; the lease is taken when the screen opens or a game
+starts and released on quit, exit and sleep. Item 5 is now software-complete;
+CHECKPOINT 3b has steps to flash. One more Termux blind spot surfaced at link:
+`ControllerStore` had a header and a file format but no `.cpp` anywhere --
+written on 2026-12-08. Full trail in docs/crossboy/changes.md.
+
+---
+
+## 2026-12-08, on a build machine
+
+`pio run -e x4pro` and `pio run -e gh_release_x4pro` both **build and link
+clean** (RAM ~59%, flash ~91%). The first compile found exactly the class of
+error the run predicted, twice: Turbo's four display calls had no
+`HalDisplay` methods to reach (the "no seam needed" note in LOCAL_SCOPE.md was
+wrong; four forwarders added and the row corrected), and `peanut_gb_impl.c`
+still sat behind Ink-boy's `CROSSINK_GAMEBOY` gate, which this fork never
+defines, so every `gb_*` symbol was missing at link. A third fix, found by
+reading: `saveCartRam()` could run on two tasks at once, so it is now
+serialized by a save mutex. Full audit trail in docs/crossboy/changes.md.
+
+---
+
 # FINAL SUMMARY
 
 ## The one thing that matters most

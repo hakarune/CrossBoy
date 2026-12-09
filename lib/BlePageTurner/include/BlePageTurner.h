@@ -5,6 +5,9 @@
 #include <cstdint>
 
 #include "BleKeyBinding.h"
+// Freestanding (no NimBLE, no FreeRTOS): the gamepad state type the CROSSBOY
+// section below forwards from the SDK's BleKeyboardHost.
+#include "HidGamepad.h"
 
 // Bluetooth page turner: a BLE remote turns the pages of the book in front.
 //
@@ -259,6 +262,38 @@ bool takeRadioForGamepad();
 // what the next reader tick starts. Safe to call when no lease is held.
 void releaseRadioForGamepad();
 bool gamepadLeaseHeld();
+
+// --- CROSSBOY: reading a gamepad ---------------------------------------------
+//
+// A gamepad is LEVEL state, not a stream of edges: what a game wants is "what
+// is held now", and a dropped frame is simply superseded by the next one. The
+// button edges of the same reports still arrive through pollEvent() -- drain
+// them there or the raw ring overflows -- but the game itself reads here.
+//
+// All three answer false, harmlessly, in a build without the radio.
+
+// True when the linked device's report map described a gamepad or joystick.
+bool gamepadLinked();
+// One decoded gamepad frame: buttons as the descriptor numbered them, the hat
+// normalised to HidGamepad.h's eight directions, axes centred to
+// kAxisMin..kAxisMax whatever the pad's own range was.
+bool popGamepadState(freeink::GamepadState& out);
+// Connects (and so pairs: the stack encrypts and bonds before it subscribes)
+// this address while the lease is held, and answers true if it is already the
+// peer connected. Deliberately NOT the page turner's pair(): that promotes the
+// peer into Config::peerAddr once it links, the reader's chosen remote, which
+// a gamepad must never overwrite. False when no lease is held, the address is
+// empty, or the stack refused the connect.
+bool connectGamepad(const char* addr);
+// What the linked pad's descriptor declared, so the app's learner knows
+// whether the D-pad needs button mappings: a pad with a hat or axes covers the
+// directions itself. All false when nothing linked or the link is not a pad.
+struct GamepadShape {
+  bool valid = false;
+  bool hat = false;
+  bool axes = false;
+};
+GamepadShape gamepadShape();
 
 // One raw edge of the linked remote. Key events are drained on the way: while the settings
 // screen is open the remote's input belongs to it.

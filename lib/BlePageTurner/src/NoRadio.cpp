@@ -31,6 +31,9 @@ uint8_t bondCount() { return 0; }
 Peer bond(uint8_t) { return {"", ""}; }
 uint8_t foundCount() { return 0; }
 Peer found(uint8_t) { return {"", ""}; }
+bool hasGamepad() { return false; }
+bool popGamepad(freeink::GamepadState&) { return false; }
+GamepadShape gamepadShape() { return {}; }
 bool spawnStart() { return false; }
 uint32_t nowMs() { return 0; }
 void sleepMs(uint32_t) {}

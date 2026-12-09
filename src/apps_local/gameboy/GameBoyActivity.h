@@ -43,6 +43,7 @@
 // plus a MappedInputManager seam, which is beyond this item. See PROGRESS.md.
 
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 
 #include <atomic>
@@ -51,10 +52,15 @@
 #include <memory>
 #include <string>
 
+#include <BlePageTurner.h>
+
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxScreen.h"
+#include "ControllerMap.h"
+#include "ControllerStore.h"
 #include "GameBoyLibrary.h"
 #include "GameBoyRom.h"
+#include "GameBoyScreens.h"
 #include "GameBoySettings.h"
 #include "GameBoyTurbo.h"
 #include "core/walnut_cgb_port.h"
@@ -100,6 +106,8 @@ class GameBoyActivity final : public Activity {
     // The in-game menu, which is where Resume/Save/Settings/Quit live.
     Menu,
     Settings,
+    // BLE gamepads: scan, pair, forget and teach. PLAN.md item 5 task 5.
+    Controllers,
     // The confirm dialog turbo raises the first time it is turned on.
     TurboConfirm,
   };
@@ -155,9 +163,27 @@ class GameBoyActivity final : public Activity {
   bool initEmulator();
   bool loadSave();
   bool saveCartRam();
+  // saveCartRam() with the save mutex held: the temp-write-and-rename sequence
+  // is only safe when one task runs it at a time.
+  bool writeSaveCartRam();
   void stopGame();
   void cleanup();
   void showError(const char* message);
+
+  // --- BLE gamepad (PLAN.md item 5) -----------------------------------------
+  // Takes the radio for a gamepad and connects the remembered pad, when the
+  // preference allows and one is known. Called when a game starts.
+  void connectRememberedPad();
+  // Everything the Controllers screen does between repaints: service the
+  // learner, retry a dropped pad, refresh the status line.
+  void pumpControllers();
+  void activateControllersRow(int index);
+  void closeControllers();
+  // The current screen state, for buildControllers().
+  void fillControllersModel(gbui::ControllersModel& model);
+  // One gamepad report merged into the joypad. LEVEL state: the newest frame
+  // wins, and an unread frame is superseded.
+  void handleGamepadReport();
 
   void setLayout();
   void addControl(TouchControl control, int x, int y, int w, int h, const char* label);
@@ -263,7 +289,38 @@ class GameBoyActivity final : public Activity {
 
   uint8_t physicalJoypadMask = 0;
   uint8_t touchJoypadMask = 0;
+  // The gamepad's contribution to the merge, from its newest report.
+  uint8_t gamepadJoypadMask = 0;
   TouchControl activeTouch = TouchControl::None;
+
+  // --- BLE gamepad state -----------------------------------------------------
+  // The Controllers screen's inner view, and the list selection in it.
+  gbui::ControllerView controllersView = gbui::ControllerView::Menu;
+  int controllersSelected = -1;
+  // The pad this session plays with: set when one is paired or found in the
+  // store, and reconnected whenever the game starts.
+  char lastPadAddr[gameboy::kAddrBytes] = {};
+  char lastPadName[gameboy::kNameBytes] = {};
+  // The scan list's storage: bleturner::found() points into the stack's own
+  // buffers, which the next poll invalidates, so the rows are copied out.
+  static constexpr uint8_t kMaxFoundPads = 8;
+  char foundAddrs[kMaxFoundPads][gameboy::kAddrBytes] = {};
+  char foundNames[kMaxFoundPads][gameboy::kNameBytes] = {};
+  const char* foundRowLabels[kMaxFoundPads] = {};
+  // The learner, driven one report at a time from pumpControllers().
+  gameboy::MapLearner learner;
+  gameboy::ControllerStore controllerStore;
+  // The status line on the Controllers screen, and the repaint signature.
+  char controllersStatus[48] = {};
+  uint32_t controllersSignature = 0;
+  uint32_t lastControllersPollMs = 0;
+  // A dropped pad is retried this often while a game runs.
+  static constexpr uint32_t kPadReconnectMs = 5000;
+  static constexpr uint32_t kScanMs = 15000;
+  // Axes are centred to +-511 (HidGamepad.h); 128 is the 25% deadzone the
+  // gamepad host tests reason about.
+  static constexpr int16_t kPadDeadzone = 128;
+  uint32_t nextPadRetryMs = 0;
 
   int scale = kMaxScale;
   int gameX = 0;
@@ -294,6 +351,13 @@ class GameBoyActivity final : public Activity {
   TaskHandle_t emuTask = nullptr;
   std::atomic<bool> emuRun{false};
   std::atomic<bool> emuStopped{true};
+
+  // Serializes saveCartRam() between the emulator task (autosave, and the
+  // fatal-error emergency save) and the main task (menu Save, stopGame,
+  // sleep). Without it, an autosave and a menu Save can interleave the
+  // write-temp / stage-old / promote sequence and corrupt the save. Created in
+  // onEnter, deleted in onExit -- never in cleanup(), which runs mid-session.
+  SemaphoreHandle_t saveMutex = nullptr;
 
   char gameTitle[32] = {};
   char error[160] = {};

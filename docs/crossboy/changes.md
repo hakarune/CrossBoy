@@ -21,8 +21,8 @@ two upstreams tractable.
 | 1. Setup, OTA, version | done |
 | 2. Tic-tac-toe | done |
 | 3. Hangman | done |
-| 4. Game Boy app | written, **never compiled for ESP32** |
-| 5. BLE gamepad | parser, decoder, scan, report dump, radio lease and mapping done; **Controllers screen not written** |
+| 4. Game Boy app | written; **compiles and links for ESP32-S3** (2026-12-08), never run on hardware |
+| 5. BLE gamepad | **software-complete** (2026-12-08): parser, decoder, scan, report dump, radio lease, Controllers screen with scan/pair/forget/learner, auto-reconnect, input merge. Never run on hardware -- CHECKPOINT 3a/3b |
 | 6. Turbo mode | software-complete, **unvalidated on hardware** |
 | 7. Release prep | done except the build and the tag |
 
@@ -53,8 +53,44 @@ freestanding screen builders, thin Activity. Registered on the shelf in
 | `GameBoyScreens.{h,cpp}` | library, in-game menu, settings, turbo confirm |
 | `GameBoyTurbo.h` | Turbo's state machine |
 | `ControllerMap.{h,cpp}` | gamepad mapping, the learner, the input merge |
-| `ControllerStore.h` | per-controller persistence. **Declared only, no `.cpp` yet.** |
-| `GameBoyActivity.{h,cpp}` | the device glue, 1,500 lines, never compiled |
+| `ControllerStore.{h,cpp}` | per-controller persistence |
+| `GameBoyActivity.{h,cpp}` | the device glue; the Controllers screen, the lease lifecycle and the three-source input merge live here too |
+
+### The Controllers screen (2026-12-08)
+
+PLAN.md item 5's app side, closed. What it does and the three decisions in it:
+
+- **Reach it** from Game Boy settings, CONTROLLERS row. Three views in one
+  screen: the menu (GAMEPAD toggle, FIND CONTROLLERS, MAP BUTTONS, one FORGET
+  row per known pad), the scan list, and the mapping display driven by
+  `MapLearner`.
+- **Pairing never touches the reader's chosen remote.** The screen pairs via
+  the new `bleturner::connectGamepad(addr)` -- a plain connect while the lease
+  is held -- and NOT via `pair()` + `service()`, because `service()` promotes
+  the peer into `Config::peerAddr`, the page turner's chosen remote, and a
+  gamepad must never overwrite it.
+- **One radio, one owner, stated through the lease.** Opening the screen or
+  starting a game takes `takeRadioForGamepad()`; quitting a game, leaving the
+  app and sleep release it (`releaseRadioForGamepad()` is idempotent, and
+  Runtime's `beforeSleep` drops it too, belt and braces). Leaving the screen
+  keeps the radio only while a pad is linked or a game is live.
+- **The bond store is shared with the page turner** -- 4 bonds, one NimBLE
+  stack. FORGET on this screen forgets a radio bond whatever it was paired
+  for, and pairing a fifth device evicts the oldest bond at the stack level.
+  That is the hardware's shape, not a choice this screen makes.
+- **Auto-reconnect**: the store's first remembered pad is connected when a
+  game starts, and retried every 5 s while a game runs if the link drops.
+- **Input merge**: pad + touch + side keys all at once, OR'ed in
+  `applyJoypad()`. The pad is LEVEL state (`popGamepadState`), the D-pad comes
+  from hat and left stick through `directionsFrom` with a 25% deadzone, and
+  mapped direction buttons are ORed on top.
+- **Battery**: not shown. The SDK's BleKeyboardHost does not read the HID
+  battery service; the row appears when the stack does.
+
+`lib/BlePageTurner` gained the gamepad seam: `gamepadLinked()`,
+`popGamepadState()`, `connectGamepad()` and `gamepadShape()` over a new
+`port::hasGamepad` / `port::popGamepad` / `port::gamepadShape`, with the
+allow-list test amended for the freestanding `HidGamepad.h`.
 
 ## Vendored in
 
@@ -77,6 +113,7 @@ each is listed with what breaks if it does.
 | `src/apps_local/ui/ToyboxIcons.h`, `tools_local/toybox/icons.txt` | icons for the new apps | missing art |
 | `docs/buttons.md`, `docs/README.md`, `README.md` | censuses and docs `docsclaims` verifies | the gate goes red (which is the system working) |
 | `host-tests/nodash/check_nodash.py` | `PLAN.md` allowlisted | the typography gate goes red on the brief |
+| `lib/hal/HalDisplay.{h,cpp}` | four Turbo passthroughs (`setFastRefreshTuning/DuScale/DiffWindow`, `setDisplaySpiHz`), forwarding to the SDK's no-op-by-default API. The plan predicted this seam; the unattended run recorded that none was needed, and the first device compile proved that wrong | the Game Boy app does not compile; Turbo cannot reach the panel |
 
 ### `lib/BlePageTurner` -- the gamepad radio lease
 
@@ -185,14 +222,16 @@ Kept because each is a trap the next person can fall into.
 | Five buffers too small, a 4.3 KB stack temporary, 1 KB path buffers per loop iteration | `fmtwidth`, review |
 | A failed ROM load discarded its error; a SAVED badge never cleared; library paging was unreachable; the menu and library shared one action id | review |
 | A mutation reported "caught" whose anchor never applied -- a green result for a test that never ran | re-running it from a Python driver |
+| `peanut_gb_impl.c` still sat behind Ink-boy's `CROSSINK_GAMEBOY` gate, which this fork never defines -- every `gb_*` symbol missing at link | the first device compile, 2026-12-08 |
+| Turbo's four display calls went straight to `HalDisplay`, which has no such methods -- the "no seam needed" note was wrong | the same compile; the four forwarders now exist and LOCAL_SCOPE.md's row was corrected |
+| `ControllerStore` was declared with a fully specified file format but had **no `.cpp` anywhere** -- the Termux run listed it as a gap and the link confirmed it | closing the gap, 2026-12-08 |
 
 ## Known gaps
 
 | Gap | Why |
 | --- | --- |
-| Nothing has been compiled for ESP32 | no toolchain on Android; expect errors on the first `pio run` |
-| Controllers screen, auto-reconnect, hand-back UI | not written |
-| `ControllerStore` has no `.cpp` | not written |
+| Nothing has been run on hardware | no device in the loop yet; CHECKPOINTS.md is the list |
+| Gamepad battery level not shown on the Controllers screen | the SDK's BleKeyboardHost does not read the HID battery service; the row appears when the stack does |
 | Single-finger touch only | needs an SDK multi-touch accessor plus two seams |
 | `_diffWindow` not ported | overlaps `displayWindow()`; needs the panel |
 | Turbo unmeasured | Checkpoint 4 |

@@ -38,6 +38,9 @@ TEST(BlePageTurnerSourceContractTest, IncludesStayInsideTheAllowList) {
         const std::string file = entry.path().filename().string();
         if (kOwn.count(name) || kStd.count(name)) continue;
         if (name == "BleRemoteProfiles.h" && file == "BleKeyBinding.h") continue;
+        // Freestanding (no NimBLE, no FreeRTOS): the gamepad state type the
+        // CROSSBOY gamepad seam forwards. Any port and the public header see it.
+        if (name == "HidGamepad.h") continue;
         if (name == "ArduinoJson.h" && file == "BlePageTurnerJson.h") continue;
         if (kSdkRadioOnly.count(name) && file == "SdkRadio.cpp") continue;
         outside += file + ": " + name + "\n";

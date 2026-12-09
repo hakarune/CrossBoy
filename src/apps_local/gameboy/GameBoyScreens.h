@@ -10,6 +10,8 @@
 // writes bytes the FreeInkUI draw target cannot express.
 
 #include "../ui/ToyboxScreen.h"
+#include "ControllerMap.h"
+#include "ControllerStore.h"
 #include "GameBoyLibrary.h"
 #include "GameBoySettings.h"
 #include "GameBoyTurbo.h"
@@ -30,6 +32,9 @@ enum : fui::ActionId {
   // The turbo warning's two buttons.
   ActionTurboEnable = 5,
   ActionTurboCancel = 6,
+  // The Controllers screen's rows.
+  ActionControllerRow = 7,
+  ActionControllersDone = 8,
 };
 
 struct LibraryModel {
@@ -54,7 +59,7 @@ struct MenuModel {
   bool saved = false;
 };
 
-enum class SettingRow : int { Layout = 0, TouchControls, ShowTitle, SideKeys, Turbo, Count };
+enum class SettingRow : int { Layout = 0, TouchControls, ShowTitle, SideKeys, Controllers, Turbo, Count };
 
 struct SettingsModel {
   gameboy::Settings settings;
@@ -76,6 +81,54 @@ struct SettingsModel {
 struct TurboConfirmModel {
   const char* panelLabel = "";
 };
+
+// The Controllers screen, PLAN.md item 5 task 5. Three views inside one screen
+// enum, the way the activity's own screens work.
+enum class ControllerView : uint8_t { Menu = 0, Scan, Map };
+
+// What each row of the mapping display says, in learner order. Directions are
+// only asked for a pad with neither hat nor axes (see MapLearner::start).
+struct ControllerMapRow {
+  const char* input = nullptr;  // "A", "B", "START", "SELECT", ...
+  const char* value = nullptr;  // "BUTTON 3" or "NOT SET"
+};
+
+struct ControllersModel {
+  ControllerView view = ControllerView::Menu;
+
+  // --- all views -----------------------------------------------------------
+  // The radio's state, as one line for the header's right label: OFF,
+  // SCANNING, the connected pad's name, or ON. Null means nothing to say.
+  const char* status = nullptr;
+  int selected = -1;
+
+  // --- Menu ----------------------------------------------------------------
+  // The GAMEPAD row's toggle: the app's own bluetoothEnabled preference.
+  bool gamepadOn = false;
+  // Rows for every pad the store remembers, each with a FORGET value. The
+  // labels point into the activity's storage, not into this model.
+  const gameboy::ControllerStore* store = nullptr;
+  // True when the connected device parsed as a gamepad, so MAP BUTTONS can be
+  // offered; false greys the row out with a reason.
+  bool connectedGamepad = false;
+  const char* mapRowHint = nullptr;  // why MAP BUTTONS is greyed, when it is
+
+  // --- Scan ----------------------------------------------------------------
+  bool scanning = false;
+  // The devices the radio found this scan. Names (or addresses for the
+  // unnamed) point into the activity's storage.
+  const char* const* found = nullptr;
+  uint8_t foundCount = 0;
+
+  // --- Map -----------------------------------------------------------------
+  bool learning = false;               // the learner is mid-sequence
+  const char* asking = nullptr;        // the input being asked for, while learning
+  const char* learnedLabel = nullptr;  // the pad the mapping belongs to
+  ControllerMapRow rows[gameboy::kGbInputs] = {};
+  bool withDirections = false;         // the learner will also ask Up/Down/Left/Right
+};
+
+void buildControllers(toybox::Screen& screen, const ControllersModel& model);
 
 void buildLibrary(toybox::Screen& screen, const LibraryModel& model);
 void buildMenu(toybox::Screen& screen, const MenuModel& model);

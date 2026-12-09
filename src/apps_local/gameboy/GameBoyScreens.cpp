@@ -169,6 +169,11 @@ void buildSettings(toybox::Screen& screen, const SettingsModel& model) {
   rows[static_cast<int>(SettingRow::SideKeys)].value = model.sideKeysSwapped ? "B / A" : "A / B";
   rows[static_cast<int>(SettingRow::SideKeys)].actionValue = static_cast<int16_t>(SettingRow::SideKeys);
 
+  // CONTROLLERS. Always offered: the screen is where a pad is paired, so the
+  // row cannot depend on one being connected.
+  rows[static_cast<int>(SettingRow::Controllers)].label = "CONTROLLERS";
+  rows[static_cast<int>(SettingRow::Controllers)].actionValue = static_cast<int16_t>(SettingRow::Controllers);
+
   // TURBO. On an unvalidated panel the row is GREYED and says which panel it
   // found, rather than being hidden: PLAN.md asks for exactly that, and a row
   // that vanishes leaves the player unable to tell an unsupported screen from
@@ -245,6 +250,97 @@ void buildTurboConfirm(toybox::Screen& screen, const TurboConfirmModel& model) {
     small.align = fui::TextAlign::Left;
     screen.target().text(fui::makeRect(area.x, static_cast<int16_t>(area.y + 232), area.width, 26), panel, small);
   }
+}
+
+void buildControllers(toybox::Screen& screen, const ControllersModel& model) {
+  const char* title = model.view == ControllerView::Scan ? "SCAN" : (model.view == ControllerView::Map ? "MAP BUTTONS" : "CONTROLLERS");
+  toyboxChrome(screen, title, model.status);
+
+  fui::ListItem rows[12] = {};
+  uint16_t count = 0;
+  // Row codes, per view. Menu: 0 toggle, 1 scan, 2 map, 3+i forget a stored pad.
+  // Scan: 0 start/stop, 1+i pair a found device. Map: 0 teach, 1+i display only.
+  switch (model.view) {
+    case ControllerView::Menu: {
+      rows[count].label = "GAMEPAD";
+      rows[count].toggle = true;
+      rows[count].toggleChecked = model.gamepadOn;
+      rows[count].actionValue = 0;
+      ++count;
+
+      rows[count].label = "FIND CONTROLLERS";
+      rows[count].actionValue = 1;
+      rows[count].subtitle = model.gamepadOn ? nullptr : "TURN GAMEPAD ON FIRST";
+      rows[count].enabled = model.gamepadOn;
+      ++count;
+
+      rows[count].label = "MAP BUTTONS";
+      rows[count].actionValue = 2;
+      rows[count].enabled = model.connectedGamepad;
+      if (!model.connectedGamepad && model.mapRowHint != nullptr) rows[count].subtitle = model.mapRowHint;
+      ++count;
+
+      if (model.store != nullptr) {
+        for (size_t i = 0; i < model.store->count() && count < 11; ++i) {
+          const auto& entry = model.store->at(i);
+          rows[count].label = entry.name[0] != '\0' ? entry.name : entry.addr;
+          rows[count].value = "FORGET";
+          rows[count].actionValue = static_cast<int16_t>(3 + static_cast<int>(i));
+          ++count;
+        }
+      }
+      break;
+    }
+    case ControllerView::Scan: {
+      rows[count].label = model.scanning ? "STOP SCAN" : "SCAN AGAIN";
+      rows[count].actionValue = 0;
+      ++count;
+      for (uint8_t i = 0; i < model.foundCount && count < 11; ++i) {
+        rows[count].label = model.found[i] != nullptr && model.found[i][0] != '\0' ? model.found[i] : "UNKNOWN DEVICE";
+        rows[count].value = "PAIR";
+        rows[count].actionValue = static_cast<int16_t>(1 + static_cast<int>(i));
+        ++count;
+      }
+      if (model.foundCount == 0) {
+        rows[count].label = model.scanning ? "SCANNING..." : "NOTHING FOUND";
+        rows[count].enabled = false;
+        rows[count].actionValue = -1;
+        ++count;
+      }
+      break;
+    }
+    case ControllerView::Map: {
+      rows[count].label = model.learning ? "LEARNING -- PRESS IT ON THE PAD" : "TEACH THIS CONTROLLER";
+      rows[count].actionValue = 0;
+      rows[count].enabled = !model.learning;
+      if (model.learning && model.asking != nullptr) rows[count].value = model.asking;
+      ++count;
+      // The directions only appear when the learner will ask for them, so a
+      // pad with a hat never shows four rows nothing can fill.
+      const size_t shown = model.withDirections ? gameboy::kGbInputs : 4;
+      for (size_t i = 0; i < shown && count < 11; ++i) {
+        rows[count].label = model.rows[i].input;
+        rows[count].value = model.rows[i].value;
+        rows[count].enabled = false;  // display, not a control
+        rows[count].actionValue = static_cast<int16_t>(1 + static_cast<int>(i));
+        ++count;
+      }
+      break;
+    }
+  }
+
+  fui::ListProps list;
+  list.items = rows;
+  list.count = count;
+  list.selectedIndex = static_cast<int16_t>(model.selected < 0 ? 0 : model.selected);
+  list.action = ActionControllerRow;
+  const int16_t height = static_cast<int16_t>(count * toybox::kRowHeight + count * toybox::kGutter / 2 + toybox::kGutter);
+  screen.list(list, height, fui::LayoutAnchor::Top);
+
+  fui::ButtonProps done;
+  done.label = "DONE";
+  done.action = ActionControllersDone;
+  screen.button(done, screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
 }
 
 }  // namespace gbui
