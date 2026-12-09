@@ -256,6 +256,12 @@ void GameBoyActivity::goTo(const Screen next) {
     controllersSignature = 0;  // force the first repaint to show the radio's state
   }
 
+  // The chrome forces Portrait in render(); the game's own orientation must be
+  // restored before loop() hit-tests the next touch against the game controls.
+  if (next == Screen::Playing) {
+    renderer.setOrientation(portrait ? GfxRenderer::Portrait : GfxRenderer::LandscapeCounterClockwise);
+  }
+
   screen = next;
   displayDue.store(true, std::memory_order_release);
   fullRefreshDue.store(true, std::memory_order_release);
@@ -1870,6 +1876,10 @@ void GameBoyActivity::render(RenderLock&&) {
     renderChrome();
     return;
   }
+
+  // Returning from chrome must put the game back in its own orientation, not
+  // leave the renderer in the Portrait it used for the menu.
+  renderer.setOrientation(portrait ? GfxRenderer::Portrait : GfxRenderer::LandscapeCounterClockwise);
 
   // Taken at the START: a request made while this refresh runs then starts the
   // next one straight away. Cleared at the end it was lost, and the screen
