@@ -49,7 +49,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 | GATE | Gate hygiene: nodash em-dash regression; docsclaims branch parsing and inherited-workflow false positive; contributor branch text | `walnut_cgb_impl.c`, `host-tests/docsclaims/run.sh`, `docs/contributing/*.md` | P0 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled after running the tests and build. Commit `23870fcb`. |
 | GB-TURBO | Turbo acknowledgement not persisted; Turbo restored from the wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `ce2be9be`. |
 | GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `7e1a8230`. |
-| GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
+| GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `54a3c87a`. |
 | TEST-UI | UI host suite cannot compile Game Boy screens | `host-tests/ui/run.sh` | P1 | STATIC | TODO |
 | DOCS | Documentation drift: CrossBoy identity, status, contributor/agent instructions, technical and app docs | `README.md`, `SECURITY.md`, `docs/**`, `AGENTS.md`, `.agents/**`, `scripts_local/README.md`, `.gitattributes` | P1/P2 | STATIC | TODO |
 | BUILD-WARN | Build is not warning-free: narrowing, enum-compare; michi UB warning | `UnderhandScreens.cpp`, `WallpapersActivity.cpp`, `go/michi/board.h` | P2 | STATIC | TODO |
@@ -93,3 +93,7 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   LandscapeCounterClockwise before touch hit-testing, so leaving the menu no
   longer leaves the renderer in the chrome orientation. Gameboy suite passes;
   x4pro SUCCESS. Commit `7e1a8230`.
+- GB-SAVE: `loadSave` now distinguishes a missing save from an unreadable or
+  short one and refuses to continue rather than zeroing and later overwriting
+  it; a null save mutex logs and returns false instead of silently "saving".
+  Gameboy suite and nodash pass; x4pro SUCCESS. Commit `54a3c87a`.
