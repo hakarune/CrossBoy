@@ -48,7 +48,7 @@ freestanding screen builders, thin Activity. Registered on the shelf in
 | `core/peanut_gb_impl.c`, `core/walnut_cgb_impl.c`, `core/walnut_cgb_port.h`, `core/walnut_cgb_color.h` | every ESP32 concern, so the vendored cores stay unmodified |
 | `GameBoyRom.{h,cpp}` | cartridge header, title, battery detection, save paths |
 | `GameBoyLibrary.{h,cpp}` | the ROM list, ordered, paged, FAT-case-aware |
-| `GameBoySettings.{h,cpp}` | the settings file: freestanding `pack`/`unpack`, V1-V4 readable |
+| `GameBoySettings.{h,cpp}` | the settings file: freestanding `pack`/`unpack`, V1-V5 readable |
 | `CgbDither.h` | the colour dither, byte-identical to the per-pixel Floyd-Steinberg it replaced |
 | `GameBoyScreens.{h,cpp}` | library, in-game menu, settings, turbo confirm |
 | `GameBoyTurbo.h` | Turbo's state machine |
