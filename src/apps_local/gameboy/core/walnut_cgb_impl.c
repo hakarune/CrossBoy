@@ -161,7 +161,7 @@ static void walnut_core_error(struct gb_s* gb, const enum gb_error_e error, cons
   struct WalnutCgbContext* ctx = context_from_gb(gb);
   if (ctx && ctx->fatal_callback) ctx->fatal_callback(ctx->user, (int)error, address);
   /* The callback never returns (it parks the emulator task), and the core's
-   * error sites end in "unreachable" — returning is undefined. Park here
+   * error sites end in "unreachable" -- returning is undefined. Park here
    * rather than rebooting the device: a reader that reboots over a bad
    * cartridge loses whatever the rest of the device was doing. */
   for (;;) {

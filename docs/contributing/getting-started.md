@@ -197,9 +197,9 @@ pio check --fail-on-defect high
 work masks a broken commit, which is how three apps once shipped against
 symbols that were never committed while every check ran green.
 
-Pull requests go into **`xteink`**, this fork's default branch, not `develop`.
-CI compiles `gh_release_x4pro`, `gh_release_sticky` and `simulator_x4_pro` on a
-runner, so you do not have to build for a device to land. Note what that does
+Pull requests go into **`crossboy/main`**, this fork's default branch, not
+`xteink` (inherited from CrossPlay) or `develop`. CI is an advisory nightly
+audit only; the local gate is what decides whether a change lands. Note what that does
 **not** cover: `x4pro` and `sticky`, the dev envs in the table above, carry
 `CROSSPOINT_DEV_SERIAL_BRIDGE` and CI never compiles them. Only your local
 `check.sh` does.

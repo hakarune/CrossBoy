@@ -8,8 +8,8 @@ This page defines the expected local workflow before opening a pull request.
 - Clone your fork locally and add the upstream repository if needed
 - Enable repo hooks once per clone: `git config core.hooksPath .githooks && chmod +x .githooks/pre-commit`
 
-- Branch from `xteink`, this fork's default branch. Upstream's is `develop`;
-  they are not interchangeable.
+- Branch from `crossboy/main`, this fork's default branch. `xteink` is
+  inherited from CrossPlay and lags this work; upstream's is `develop`.
 - Keep each PR focused on one fix or feature area
 
 ## 2) Implement with scope in mind
@@ -39,7 +39,7 @@ build one directly.
 
 ## 4) Open the PR
 
-- Target `xteink` (this repository's default branch)
+- Target `crossboy/main` (this repository's default branch)
 - Use a semantic title (example: `fix: avoid crash when opening malformed epub`)
 - Describe the problem, approach, and any tradeoffs
 - Say what you did **not** verify. Hardware always counts as not verified.

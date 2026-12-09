@@ -203,7 +203,7 @@ for dp, dns, fns in os.walk(root):
     for fn in sorted(fns):
         if not fn.endswith(".md"):
             continue
-        rel = os.path.relpath(os.path.join(dp, fn), root)
+        rel = os.path.relpath(os.path.join(dp, fn), root).replace(os.sep, "/")
         if rel in EXEMPT:
             continue
         scanned += 1
@@ -279,8 +279,26 @@ for rel in ["README.md", "AGENTS.md"] + [
 # sent contributors there while staying green.
 _r = subprocess.run(["git", "-C", root, "symbolic-ref", "--short",
                      "refs/remotes/origin/HEAD"], capture_output=True, text=True)
-origin_head = _r.stdout.strip().split("/")[-1] if _r.returncode == 0 else ""
+# Keep the full branch path: CrossBoy's default is crossboy/main, and taking
+# the last segment turned that into "main" and made every branch check lie.
+_full_prefix = "refs/remotes/origin/"
+_short_prefix = "origin/"
+_raw_head = _r.stdout.strip()
+if _raw_head.startswith(_full_prefix):
+    origin_head = _raw_head[len(_full_prefix):]
+elif _raw_head.startswith(_short_prefix):
+    origin_head = _raw_head[len(_short_prefix):]
+else:
+    origin_head = _raw_head.rsplit("/", 1)[-1] if _raw_head else ""
+if _r.returncode != 0:
+    origin_head = ""
 workflow_branches = {}
+# Inherited CrossPlay workflows that still name CrossPlay's branch. They are
+# not claims about this fork's default branch; the README says the emulator
+# workflow runs on xteink and blocks nothing here.
+INHERITED_BRANCH_WORKFLOWS = {
+    "crossplay-emulator.yml": "inherited CrossPlay workflow, still pinned to xteink",
+}
 for _fn in sorted(os.listdir(os.path.join(root, ".github/workflows"))):
     if not _fn.startswith("crossplay-") or not _fn.endswith(".yml"):
         continue
@@ -291,6 +309,9 @@ for _fn in sorted(os.listdir(os.path.join(root, ".github/workflows"))):
     _b = re.search(r"^\s*branches:\s*\[([A-Za-z0-9._/-]+)\]",
                    _push.group(1) if _push else "", re.M)
     if _b:
+        if _fn in INHERITED_BRANCH_WORKFLOWS:
+            print(f"SKIP docsclaims {_fn} names `{_b.group(1)}`: {INHERITED_BRANCH_WORKFLOWS[_fn]}")
+            continue
         workflow_branches[_fn] = _b.group(1)
 default_branch = origin_head or next(iter(workflow_branches.values()), "")
 check(bool(default_branch),
