@@ -47,7 +47,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 | ID | Title | Files | Sev | Class | Status |
 | --- | --- | --- | --- | --- | --- |
 | GATE | Gate hygiene: nodash em-dash regression; docsclaims branch parsing and inherited-workflow false positive; contributor branch text | `walnut_cgb_impl.c`, `host-tests/docsclaims/run.sh`, `docs/contributing/*.md` | P0 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled after running the tests and build. Commit `23870fcb`. |
-| GB-TURBO | Turbo acknowledgement not persisted; Turbo restored from the wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | TODO |
+| GB-TURBO | Turbo acknowledgement not persisted; Turbo restored from the wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `ce2be9be`. |
 | GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
 | GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
 | TEST-UI | UI host suite cannot compile Game Boy screens | `host-tests/ui/run.sh` | P1 | STATIC | TODO |
@@ -83,3 +83,9 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   Auditor note: four fresh auditor subagents ran the tests and build but stalled
   in the harness before returning a verdict; main-thread re-runs are recorded
   above. This is logged as an environment limitation, not a code failure.
+- GB-TURBO: `refresh` 0/1/2 now distinguishes never-answered, disabled and
+  enabled; Cancel via the dialog and Back both persist 1; `startGame` re-reads
+  Turbo after a colour-profile reload; the side-key swap is settings V5 byte 18
+  with V1-V4 still readable. Gameboy suite 1,092 app checks + 185 store checks
+  pass; nodash 0 failed; x4pro SUCCESS 59.7%/91.9%. Commit `ce2be9be`.
+  Auditor harness stalled after running the tests; main-thread re-run recorded.
