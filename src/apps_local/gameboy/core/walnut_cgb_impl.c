@@ -20,8 +20,10 @@
 #include <esp_system.h>
 #include <string.h>
 
+#if defined(ARDUINO_ARCH_ESP32)
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#endif
 
 #include "walnut_cgb_color.h"
 #include "walnut_cgb_port.h"
@@ -163,7 +165,9 @@ static void walnut_core_error(struct gb_s* gb, const enum gb_error_e error, cons
    * rather than rebooting the device: a reader that reboots over a bad
    * cartridge loses whatever the rest of the device was doing. */
   for (;;) {
+#if defined(ARDUINO_ARCH_ESP32)
     vTaskDelay(portMAX_DELAY);
+#endif
   }
 }
 
