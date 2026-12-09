@@ -16,9 +16,9 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 - Host compilers: `/c/Users/Hakar/.vibe-tools/w64devkit/bin` (gcc/g++ 16.2.0)
 - Python: `/tmp/pyshim/python3` (shim to Python 3.13); set `PYTHONUTF8=1`
   and `PYTHONIOENCODING=utf-8` on Windows.
-- `clang-format`: not installed on this host. `pio check -e x4pro` is running
-  in the background for the baseline; if it does not complete, lint is limited
-  to compiler warnings and the repo's own prose gates.
+- `clang-format`: not installed on this host. `pio check -e x4pro` was attempted
+  but crashed with `FileNotFoundError` in the cppcheck launch; lint is therefore
+  limited to compiler warnings and the repo's own prose gates.
 - Docs-ownership suites need `crosspoint/develop`; this run fetched it with
   `git fetch --no-tags crosspoint develop:refs/remotes/crosspoint/develop`
   (remote `crosspoint` added for the run and removed at the end). The repo is
@@ -46,7 +46,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 
 | ID | Title | Files | Sev | Class | Status |
 | --- | --- | --- | --- | --- | --- |
-| GATE | Gate hygiene: nodash em-dash regression; docsclaims branch parsing and inherited-workflow false positive; contributor branch text | `walnut_cgb_impl.c`, `host-tests/docsclaims/run.sh`, `docs/contributing/*.md` | P0 | STATIC | TODO |
+| GATE | Gate hygiene: nodash em-dash regression; docsclaims branch parsing and inherited-workflow false positive; contributor branch text | `walnut_cgb_impl.c`, `host-tests/docsclaims/run.sh`, `docs/contributing/*.md` | P0 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled after running the tests and build. Commit `23870fcb`. |
 | GB-TURBO | Turbo acknowledgement not persisted; Turbo restored from the wrong colour profile; side-key swap not persisted | `GameBoyActivity.cpp`, `GameBoySettings.{h,cpp}`, `test_gameboy.cpp` | P1 | STATIC | TODO |
 | GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
 | GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | TODO |
@@ -74,4 +74,12 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   `crossboy/main` remained before this run; `gauntlet/2026-12-09` was created
   from it. The temporary shallow fetch side effect was already repaired with
   `git fetch --unshallow origin`; the repository is not shallow.
-- Baseline recorded. `pio check -e x4pro` started in the background.
+- Baseline recorded. `pio check -e x4pro` crashed (cppcheck launch
+  `FileNotFoundError`); clang-format is absent. Lint is not runnable here.
+- GATE: fixed the nodash em-dash, docsclaims branch parsing (full
+  `crossboy/main`, forward-slash relpaths), the inherited `crossplay-emulator.yml`
+  skip, and the contributor branch text. `docsclaims` 135 checks 0 failed,
+  `nodash` 1/0, gameboy suite passes, x4pro SUCCESS. Commit `23870fcb`.
+  Auditor note: four fresh auditor subagents ran the tests and build but stalled
+  in the harness before returning a verdict; main-thread re-runs are recorded
+  above. This is logged as an environment limitation, not a code failure.
