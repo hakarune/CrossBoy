@@ -253,7 +253,8 @@ void buildTurboConfirm(toybox::Screen& screen, const TurboConfirmModel& model) {
 }
 
 void buildControllers(toybox::Screen& screen, const ControllersModel& model) {
-  const char* title = model.view == ControllerView::Scan ? "SCAN" : (model.view == ControllerView::Map ? "MAP BUTTONS" : "CONTROLLERS");
+  const char* title =
+      model.view == ControllerView::Scan ? "SCAN" : (model.view == ControllerView::Map ? "MAP BUTTONS" : "CONTROLLERS");
   toyboxChrome(screen, title, model.status);
 
   fui::ListItem rows[12] = {};
@@ -334,7 +335,8 @@ void buildControllers(toybox::Screen& screen, const ControllersModel& model) {
   list.count = count;
   list.selectedIndex = static_cast<int16_t>(model.selected < 0 ? 0 : model.selected);
   list.action = ActionControllerRow;
-  const int16_t height = static_cast<int16_t>(count * toybox::kRowHeight + count * toybox::kGutter / 2 + toybox::kGutter);
+  const int16_t height =
+      static_cast<int16_t>(count * toybox::kRowHeight + count * toybox::kGutter / 2 + toybox::kGutter);
   screen.list(list, height, fui::LayoutAnchor::Top);
 
   fui::ButtonProps done;

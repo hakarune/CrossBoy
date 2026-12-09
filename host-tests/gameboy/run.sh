@@ -90,6 +90,17 @@ BLEHID="$ROOT/freeink-sdk/libs/network/BleKeyboardHost"
   -o "$BUILD_DIR/test_controllermap"
 "$BUILD_DIR/test_controllermap"
 
+# The mapping store's file format: the round trip, every refusal, and the
+# fallbacks a pad with no stored mapping walks through. Freestanding for the
+# same reason the settings file's test is -- a store that loads wrong on the
+# card looks on the device like a pad the player never taught.
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 \
+  -I"$APP" -I"$BLEHID/include" \
+  "$APP/ControllerStore.cpp" "$APP/ControllerMap.cpp" "$BLEHID/src/HidGamepad.cpp" \
+  test_controllerstore.cpp \
+  -o "$BUILD_DIR/test_controllerstore"
+"$BUILD_DIR/test_controllerstore"
+
 # Both cores in one relocatable link. PEANUT_GB_HEADER_ONLY is NOT set here on
 # purpose: this is the compile that emits the core's definitions, and the point
 # is that the two of them do not collide.

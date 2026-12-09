@@ -125,7 +125,7 @@ struct ControllersModel {
   const char* asking = nullptr;        // the input being asked for, while learning
   const char* learnedLabel = nullptr;  // the pad the mapping belongs to
   ControllerMapRow rows[gameboy::kGbInputs] = {};
-  bool withDirections = false;         // the learner will also ask Up/Down/Left/Right
+  bool withDirections = false;  // the learner will also ask Up/Down/Left/Right
 };
 
 void buildControllers(toybox::Screen& screen, const ControllersModel& model);

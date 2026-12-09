@@ -17,12 +17,11 @@
  * still INCLUDED rather than linked, because the checks below read the
  * bridge's statics. run.sh therefore does not compile the bridge separately
  * for this binary. */
-#include "../../src/apps_local/gameboy/core/walnut_cgb_impl.c"
-
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../../src/apps_local/gameboy/core/walnut_cgb_impl.c"
 #include "cgb_test_rom.h"
 
 static uint8_t frame_a[144][160];
@@ -30,17 +29,17 @@ static uint8_t frame_b[144][160];
 static int lines_b;
 static int drew_a;
 
-static void draw_a(void *user, const uint8_t *px, uint_fast8_t line) {
+static void draw_a(void* user, const uint8_t* px, uint_fast8_t line) {
   (void)user;
   memcpy(frame_a[line], px, 160);
   ++drew_a;
 }
-static void draw_b(void *user, const uint8_t *px, uint_fast8_t line) {
+static void draw_b(void* user, const uint8_t* px, uint_fast8_t line) {
   (void)user;
   memcpy(frame_b[line], px, 160);
   ++lines_b;
 }
-static void die(void *user, int code, uint16_t address) {
+static void die(void* user, int code, uint16_t address) {
   (void)user;
   fprintf(stderr, "fatal core error %d at 0x%04X\n", code, address);
   abort();
@@ -92,7 +91,7 @@ static void test_luminance_tables(void) {
  * the draw callback, the frame-skip switches, the window line counter (it only
  * feeds the scanline renderer and is cleared at line 0 of every frame) and the
  * pointer back to the context. */
-static void normalise(struct gb_s *dst, const struct gb_s *src) {
+static void normalise(struct gb_s* dst, const struct gb_s* src) {
   memcpy(dst, src, sizeof(*dst));
   memset(&dst->display, 0, sizeof(dst->display));
   dst->direct.frame_skip = 0;
@@ -107,7 +106,7 @@ static void test_skip_equivalence(void) {
   int r1 = -1, r2 = -1;
   struct gb_s na, nb;
 
-  memset(frame_a, 0, sizeof(frame_a));  /* line 0 is not composed on frame 0: start both from blank */
+  memset(frame_a, 0, sizeof(frame_a)); /* line 0 is not composed on frame 0: start both from blank */
   memset(frame_b, 0, sizeof(frame_b));
   a = walnut_cgb_create(kCgbTestRom, sizeof(kCgbTestRom), draw_a, die, NULL, &r1);
   b = walnut_cgb_create(kCgbTestRom, sizeof(kCgbTestRom), draw_b, die, NULL, &r2);
@@ -130,7 +129,7 @@ static void test_skip_equivalence(void) {
     normalise(&nb, &b->gb);
     if (memcmp(&na, &nb, sizeof(na)) != 0) {
       size_t i = 0;
-      while (i < sizeof(na) && ((uint8_t *)&na)[i] == ((uint8_t *)&nb)[i]) ++i;
+      while (i < sizeof(na) && ((uint8_t*)&na)[i] == ((uint8_t*)&nb)[i]) ++i;
       fprintf(stderr, "emulator state diverged at frame %d, byte offset %zu of %zu\n", f, i, sizeof(na));
       abort();
     }
@@ -150,7 +149,7 @@ static void test_skip_equivalence(void) {
   }
   /* The ROM must really be doing things: moving scroll, palettes, double speed. */
   assert(a->gb.cgb.doubleSpeed == 1);
-  assert(a->gb.hram_io[IO_IE] == 0x01 && a->gb.gb_ime);  /* still servicing VBlank interrupts */
+  assert(a->gb.hram_io[IO_IE] == 0x01 && a->gb.gb_ime); /* still servicing VBlank interrupts */
   printf("skip equivalence OK: %d frames, %d composed and identical, state identical every frame\n", frames, compared);
   walnut_cgb_destroy(a);
   walnut_cgb_destroy(b);
@@ -159,7 +158,7 @@ static void test_skip_equivalence(void) {
 static void test_screen_is_not_blank(void) {
   /* Guard against a test ROM that silently does nothing: the picture must
    * contain several different luminances and change between frames. */
-  WalnutCgbContext *a;
+  WalnutCgbContext* a;
   int r = -1, f, differ = 0;
   uint8_t seen[256] = {0};
   int distinct = 0, i;
@@ -172,7 +171,7 @@ static void test_screen_is_not_blank(void) {
     if (memcmp(prev, frame_a, sizeof(prev)) != 0) ++differ;
     memcpy(prev, frame_a, sizeof(prev));
   }
-  for (i = 0; i < 144 * 160; ++i) seen[((uint8_t *)frame_a)[i]] = 1;
+  for (i = 0; i < 144 * 160; ++i) seen[((uint8_t*)frame_a)[i]] = 1;
   for (i = 0; i < 256; ++i) distinct += seen[i];
   assert(differ > 150);
   assert(distinct > 8);
@@ -181,7 +180,7 @@ static void test_screen_is_not_blank(void) {
 }
 
 static void test_allocation(void) {
-  WalnutCgbContext *c;
+  WalnutCgbContext* c;
   int r = -1;
   const size_t need = sizeof(struct WalnutCgbContext);
   uint8_t bad_rom[0x8000];

@@ -1,4 +1,5 @@
 #include <stdlib.h>
+
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 
@@ -9,8 +10,8 @@ long stub_live_allocs = 0;
 long stub_internal_allocs = 0;
 long stub_psram_allocs = 0;
 
-void *heap_caps_calloc(size_t count, size_t size, unsigned capabilities) {
-  void *p;
+void* heap_caps_calloc(size_t count, size_t size, unsigned capabilities) {
+  void* p;
   if ((capabilities & MALLOC_CAP_INTERNAL) && stub_internal_alloc_fails) return NULL;
   p = calloc(count, size);
   if (p) {
@@ -21,7 +22,7 @@ void *heap_caps_calloc(size_t count, size_t size, unsigned capabilities) {
   return p;
 }
 
-void heap_caps_free(void *ptr) {
+void heap_caps_free(void* ptr) {
   if (ptr) --stub_live_allocs;
   free(ptr);
 }

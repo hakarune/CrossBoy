@@ -113,9 +113,8 @@ inline void writePortraitBand(const uint8_t (&rows)[8][kMaxRowBytes], const int 
     const unsigned r4 = rows[4][c], r5 = rows[5][c], r6 = rows[6][c], r7 = rows[7][c];
     for (int j = 0; j < 8; ++j) {
       const int shift = 7 - j;
-      const unsigned value = (((r0 >> shift) & 1U) << 7) | (((r1 >> shift) & 1U) << 6) |
-                             (((r2 >> shift) & 1U) << 5) | (((r3 >> shift) & 1U) << 4) |
-                             (((r4 >> shift) & 1U) << 3) | (((r5 >> shift) & 1U) << 2) |
+      const unsigned value = (((r0 >> shift) & 1U) << 7) | (((r1 >> shift) & 1U) << 6) | (((r2 >> shift) & 1U) << 5) |
+                             (((r3 >> shift) & 1U) << 4) | (((r4 >> shift) & 1U) << 3) | (((r5 >> shift) & 1U) << 2) |
                              (((r6 >> shift) & 1U) << 1) | ((r7 >> shift) & 1U);
       const int px = c * 8 + j;
       column[static_cast<size_t>(panelHeight - 1 - (gameX + px)) * static_cast<size_t>(panelBytes)] =
@@ -158,8 +157,8 @@ inline bool cgbDitherFrame(const uint8_t* source, uint8_t* framebuffer, const in
     std::swap(cur, next);
 
     if (!portrait) {
-      std::memcpy(framebuffer + static_cast<size_t>(gameY + py) * static_cast<size_t>(panelBytes) + (gameX >> 3),
-                  bits, static_cast<size_t>(rowBytes));
+      std::memcpy(framebuffer + static_cast<size_t>(gameY + py) * static_cast<size_t>(panelBytes) + (gameX >> 3), bits,
+                  static_cast<size_t>(rowBytes));
     } else if ((py & 7) == 7) {
       writePortraitBand(rows, rowBytes, py >> 3, framebuffer, gameX, gameY, panelBytes, panelHeight);
     }
