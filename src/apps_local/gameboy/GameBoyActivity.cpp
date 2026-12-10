@@ -1167,7 +1167,16 @@ void GameBoyActivity::handleGameInput() {
 
 void GameBoyActivity::handleGamepadReport() {
   freeink::GamepadState state;
-  if (!bleturner::popGamepadState(state)) return;
+  if (!bleturner::popGamepadState(state)) {
+    // popGamepadState answers false both for "nothing new" and "the pad is not
+    // connected". On a link drop nothing else clears the mask, so the last
+    // frame's levels would stick -- the emulator would see B held forever.
+    if (gamepadJoypadMask != 0 && !bleturner::status().connected) {
+      gamepadJoypadMask = 0;
+      applyJoypad();
+    }
+    return;
+  }
   // The pad's mapping: its stored one, or the built-in default for its name --
   // mapFor() is also what the Controllers screen displays, so play and screen
   // cannot disagree about what the pad is doing.
@@ -1212,8 +1221,10 @@ void GameBoyActivity::pumpControllers() {
   const auto st = bleturner::status();
 
   // Retry a pad that dropped mid-session, whichever screen is up -- but never
-  // over a scan in flight, which owns the radio's attention.
-  if (!st.connected && !st.scanning && lastPadAddr[0] != '\0' && bleturner::gamepadLeaseHeld() &&
+  // over a scan in flight, which owns the radio's attention, and never over a
+  // connect already dialling: re-dialling one stops it, and the stop busy-waits
+  // this (the main) loop for up to the connect timeout before it returns.
+  if (!st.connected && !st.scanning && !st.connecting && lastPadAddr[0] != '\0' && bleturner::gamepadLeaseHeld() &&
       settings.bluetoothEnabled && now >= nextPadRetryMs) {
     nextPadRetryMs = now + kPadReconnectMs;
     (void)bleturner::connectGamepad(lastPadAddr);
@@ -1382,7 +1393,14 @@ void GameBoyActivity::activateControllersRow(const int index) {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
       (void)controllerStore.save();
 #endif
-      if (strcmp(lastPadAddr, addr) == 0) lastPadAddr[0] = '\0';
+      if (strcmp(lastPadAddr, addr) == 0) {
+        lastPadAddr[0] = '\0';
+        // The pad may still be linked (forget drops the bond, not the link):
+        // its live reports must not keep driving through a mapping that is
+        // gone, and its held buttons must not stick.
+        gamepadJoypadMask = 0;
+        applyJoypad();
+      }
       controllersSignature = 0;
       requestUpdate();
     }
@@ -1528,8 +1546,9 @@ void GameBoyActivity::loop() {
     const uint32_t nowMs = millis();
     if (nowMs >= nextPadRetryMs) {
       nextPadRetryMs = nowMs + kPadReconnectMs;
-      if (settings.bluetoothEnabled && lastPadAddr[0] != '\0' && bleturner::gamepadLeaseHeld() &&
-          !bleturner::status().connected && !bleturner::status().scanning) {
+      const auto padSt = bleturner::status();
+      if (settings.bluetoothEnabled && lastPadAddr[0] != '\0' && bleturner::gamepadLeaseHeld() && !padSt.connected &&
+          !padSt.scanning && !padSt.connecting) {
         (void)bleturner::connectGamepad(lastPadAddr);
       }
     }

@@ -350,6 +350,10 @@ bool suspend(const uint32_t endTimeoutMs) {
     host->holdFullSpeed(true);
     if (!port::end(endTimeoutMs)) return false;
   }
+  // A suspend with a gamepad lease held must leave exactly one fresh start
+  // attempt: the pad's radio is wanted again once the suspend lifts, and the
+  // retry block bounds what happens if the heap refuses it.
+  if (gamepadLease.load(std::memory_order_relaxed)) visit.attempted = false;
   host->holdFullSpeed(false);
   return true;
 }
@@ -425,12 +429,19 @@ bool tick(const Scene& s) {
   if (!(reader || home) || !config->enabled || s.visit != visit.id) {
     // A build hold belongs to one book visit; the next visit may start the radio again.
     if (s.visit != visit.id) heldForBuild.store(false, std::memory_order_relaxed);
-    visit.attempted = false;
-    visit.reconnectArmed = false;
-    visit.manualConnect = false;
+    // Wipe the attempt bookkeeping only when the visit really changed or BLE
+    // was switched off. Any other screen (a game under a gamepad lease) used
+    // to reset `attempted` on every pass, so a lease-exempt start the heap
+    // refused re-spawned its start task at main-loop rate, with an error line
+    // each time. Keeping it sticky bounds re-arms to the retry block below.
+    if (s.visit != visit.id || !config->enabled) {
+      visit.attempted = false;
+      visit.reconnectArmed = false;
+      visit.manualConnect = false;
+      visit.retries = 0;
+    }
     router = Router();  // the settings screen may have changed the tables meanwhile
     visit.retryAtMs = 0;
-    visit.retries = 0;
     // The time to link counts from this visit, not from when a radio left up by the last one started.
     idleSinceMs = 0;
     idleClockRunning = false;
@@ -468,7 +479,8 @@ bool tick(const Scene& s) {
     idleClockRunning = false;
     detail::suspend(0);
   } else {
-    if (reader && visit.attempted && readerStartDeferred.load(std::memory_order_relaxed) && !port::running() &&
+    if ((reader || gamepadLease.load(std::memory_order_relaxed)) && visit.attempted &&
+        readerStartDeferred.load(std::memory_order_relaxed) && !port::running() &&
         !attemptInFlight.load(std::memory_order_acquire) && !radioIdleStopped.load(std::memory_order_relaxed) &&
         visit.retries < kRetryLimit) {
       if (visit.retryAtMs == 0) {
