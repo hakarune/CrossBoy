@@ -37,22 +37,8 @@ target_include_directories(ChapterHtmlSlimParserTest PRIVATE
 
 target_link_libraries(ChapterHtmlSlimParserTest PRIVATE
   crosspoint_test_common
+  expat_vendored
   GTest::gtest_main
-)
-
-# The vendored expat, built the way the device builds it. A system expat is
-# not guaranteed to exist on a host and would not carry the device's flags.
-target_sources(ChapterHtmlSlimParserTest PRIVATE
-  ${REPO_ROOT}/lib/expat/xmlparse.c
-  ${REPO_ROOT}/lib/expat/xmlrole.c
-  ${REPO_ROOT}/lib/expat/xmltok.c
-)
-target_include_directories(ChapterHtmlSlimParserTest PRIVATE
-  ${REPO_ROOT}/lib/expat
-)
-target_compile_definitions(ChapterHtmlSlimParserTest PRIVATE
-  XML_GE=0
-  XML_CONTEXT_BYTES=1024
 )
 
 gtest_discover_tests(ChapterHtmlSlimParserTest)
