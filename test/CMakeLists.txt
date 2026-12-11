@@ -38,6 +38,20 @@ target_compile_options(crosspoint_test_common INTERFACE
 enable_testing()
 include(GoogleTest)
 
+
+# The vendored expat, in the configuration the firmware builds it (XML_GE=0,
+# XML_CONTEXT_BYTES=1024). Its own target, not sources in the suites: the expat
+# translation units must not see the test targets' include directories, or
+# winconfig.h's <memory.h> resolves, on a case-insensitive filesystem, to the
+# repo's C++ lib/Memory/Memory.h and the C compile dies.
+add_library(expat_vendored STATIC
+  ${REPO_ROOT}/lib/expat/xmlparse.c
+  ${REPO_ROOT}/lib/expat/xmlrole.c
+  ${REPO_ROOT}/lib/expat/xmltok.c
+)
+target_include_directories(expat_vendored PUBLIC ${REPO_ROOT}/lib/expat)
+target_compile_definitions(expat_vendored PRIVATE XML_GE=0 XML_CONTEXT_BYTES=1024)
+
 add_subdirectory(streaming_json_parser)
 add_subdirectory(release_json_parser)
 add_subdirectory(differential_rounding)
