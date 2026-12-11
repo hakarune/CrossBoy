@@ -150,6 +150,48 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   screen.list(list, height, fui::LayoutAnchor::Bottom);
 }
 
+void buildSaveChoice(toybox::Screen& screen, const SaveChoiceModel& model) {
+  toyboxChrome(screen, model.title != nullptr && model.title[0] != '\0' ? model.title : "GAME BOY", "CONTINUE FROM");
+
+  // SAVE first, always: the rows do not swap places depending on which is
+  // newer, so the player's own slot is always in the same spot. NEWER says
+  // which one the timer wrote last.
+  const int saveRow = static_cast<int>(gameboy::SaveSlot::Save);
+  const int autoRow = static_cast<int>(gameboy::SaveSlot::Auto);
+  fui::ListItem rows[gameboy::kSaveSlotCount] = {};
+  rows[saveRow].label = "SAVE";
+  rows[saveRow].subtitle =
+      model.saveWhen != nullptr && model.saveWhen[0] != '\0' ? model.saveWhen : "YOUR SAVE: MENU, QUIT OR SLEEP";
+  rows[saveRow].value = model.autoIsNewer ? nullptr : "NEWER";
+  rows[saveRow].actionValue = static_cast<int16_t>(gameboy::SaveSlot::Save);
+  rows[autoRow].label = "AUTO-SAVE";
+  rows[autoRow].subtitle =
+      model.autoWhen != nullptr && model.autoWhen[0] != '\0' ? model.autoWhen : "WRITTEN EVERY MINUTE WHILE PLAYING";
+  rows[autoRow].value = model.autoIsNewer ? "NEWER" : nullptr;
+  rows[autoRow].actionValue = static_cast<int16_t>(gameboy::SaveSlot::Auto);
+
+  fui::ListProps list;
+  list.items = rows;
+  list.count = static_cast<uint16_t>(gameboy::kSaveSlotCount);
+  list.selectedIndex = static_cast<int16_t>(model.autoIsNewer ? autoRow : saveRow);
+  list.action = ActionSaveSlotRow;
+  const int n = static_cast<int>(gameboy::kSaveSlotCount);
+  const int16_t height = static_cast<int16_t>(n * toybox::kRowHeight + (n - 1) * toybox::kGutter / 2 + toybox::kGutter);
+  screen.list(list, height, fui::LayoutAnchor::Top);
+
+  // Why there are two, once, under the rows: a picker that appears out of
+  // nowhere needs to say what it is asking.
+  fui::TextStyle note;
+  note.font = toybox::kTileFont;
+  note.align = fui::TextAlign::Left;
+  note.maxLines = 4;
+  const fui::Rect area = screen.body();
+  screen.target().text(fui::makeRect(area.x, area.y, area.width, 90),
+                       "THIS GAME HAS TWO SAVES THAT DIFFER. THE ONE YOU DO NOT PICK IS REPLACED THE NEXT TIME IT "
+                       "IS WRITTEN: AUTO-SAVE WITHIN A MINUTE OF PLAY, SAVE WHEN YOU SAVE OR QUIT.",
+                       note);
+}
+
 void buildSettings(toybox::Screen& screen, const SettingsModel& model) {
   toyboxChrome(screen, "SETTINGS");
 

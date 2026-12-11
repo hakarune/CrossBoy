@@ -227,7 +227,8 @@ void GameBoyActivity::prepareForSleep() {
     turbo.onSleep();
     applyTurboToDisplay(/*lockHeld=*/true);
     stopEmuTask();
-    if (!saveCartRam()) LOG_ERR(TAG, "Save failed before sleep: %s", savePath);
+    // Sleep counts like quitting: the player's SAVE.
+    if (!saveCartRam(gb::SaveSlot::Save)) LOG_ERR(TAG, "Save failed before sleep: %s", savePath);
   }
   // Sleep drops the lease whatever the app did (Runtime.cpp does it too, in
   // beforeSleep); doing it here as well keeps the app's own state honest.
@@ -475,7 +476,7 @@ void GameBoyActivity::openRow(const int row) {
     goTo(Screen::Playing);
     return;
   }
-  goTo(Screen::Playing);
+  goTo(choosingSlot ? Screen::ChooseSave : Screen::Playing);
 }
 
 // --- starting and stopping a game ------------------------------------------
@@ -485,7 +486,10 @@ bool GameBoyActivity::startGame(const char* filename) {
   error[0] = '\0';
   fatal.store(false, std::memory_order_release);
   gameTitle[0] = '\0';
-  saveDirty = false;
+  for (bool& dirty : slotDirty) dirty = false;
+  for (const char*& source : slotSource) source = nullptr;
+  slotRecord = gb::SlotRecord{};
+  choosingSlot = false;
   savedRecently = false;
   menuRequested = false;
   physicalJoypadMask = 0;
@@ -503,7 +507,11 @@ bool GameBoyActivity::startGame(const char* filename) {
   }
   if (!gb::saveFilePathFor(romPath.c_str(), savePath, sizeof(savePath)) ||
       !gb::tempSavePathFor(savePath, tempSavePath, sizeof(tempSavePath)) ||
-      !gb::backupSavePathFor(savePath, backupSavePath, sizeof(backupSavePath))) {
+      !gb::backupSavePathFor(savePath, backupSavePath, sizeof(backupSavePath)) ||
+      !gb::autoSavePathFor(savePath, autoSavePath, sizeof(autoSavePath)) ||
+      !gb::tempSavePathFor(autoSavePath, autoTempSavePath, sizeof(autoTempSavePath)) ||
+      !gb::backupSavePathFor(autoSavePath, autoBackupSavePath, sizeof(autoBackupSavePath)) ||
+      !gb::slotRecordPathFor(savePath, slotRecordPath, sizeof(slotRecordPath))) {
     showError("Save path is too long");
     return false;
   }
@@ -529,19 +537,6 @@ bool GameBoyActivity::startGame(const char* filename) {
   applyLayoutFromSettings();
 
   if (!initEmulator()) return false;
-  if (!loadSave()) return false;
-
-  // Peanut-GB and Walnut-CGB both keep the RTC registers internally. Seed them
-  // from the wall clock on launch; the emulator advances them while it runs.
-  time_t rawTime = 0;
-  std::time(&rawTime);
-  struct tm timeInfo = {};
-  localtime_r(&rawTime, &timeInfo);
-  if (useWalnutCgb) {
-    walnut_cgb_set_rtc(cgb, &timeInfo);
-  } else {
-    gb_set_rtc(gb, &timeInfo);
-  }
 
   // The title from the header, which is what the band and the menu show. The
   // core's own getter is used where there is one; the header reader is the
@@ -557,6 +552,50 @@ bool GameBoyActivity::startGame(const char* filename) {
     std::snprintf(gameTitle, sizeof(gameTitle), "%s", name);
   } else {
     std::snprintf(gameTitle, sizeof(gameTitle), "%s", useWalnutCgb ? "GAME BOY COLOR" : "GAME BOY");
+  }
+
+  // Which slot to start from. A cartridge without battery RAM has none.
+  gb::SlotPlan plan = gb::SlotPlan::NewGame;
+  if (cartRamSize != 0 && cartRam != nullptr && batteryBacked) {
+    loadSlotRecord();
+    slotSource[gb::slotIndex(gb::SaveSlot::Save)] = resolveSlot(gb::SaveSlot::Save);
+    slotSource[gb::slotIndex(gb::SaveSlot::Auto)] = resolveSlot(gb::SaveSlot::Auto);
+    const char* fromSave = slotSource[gb::slotIndex(gb::SaveSlot::Save)];
+    const char* fromAuto = slotSource[gb::slotIndex(gb::SaveSlot::Auto)];
+    const bool same = fromSave != nullptr && fromAuto != nullptr && slotFilesMatch(fromSave, fromAuto);
+    plan = gb::slotPlanFor(fromSave != nullptr, fromAuto != nullptr, same);
+  }
+  if (plan == gb::SlotPlan::Ask) {
+    // The cores are loaded and idle; finishStartGame() runs on the pick.
+    choosingSlot = true;
+    return true;
+  }
+  return finishStartGame(plan);
+}
+
+bool GameBoyActivity::finishStartGame(const gb::SlotPlan plan) {
+  choosingSlot = false;
+  if (cartRam != nullptr && cartRamSize != 0 && batteryBacked) std::memset(cartRam, 0, cartRamSize);
+  if (plan == gb::SlotPlan::LoadSave || plan == gb::SlotPlan::LoadAuto) {
+    const gb::SaveSlot slot = plan == gb::SlotPlan::LoadAuto ? gb::SaveSlot::Auto : gb::SaveSlot::Save;
+    if (!readSlot(slotSource[gb::slotIndex(slot)])) return false;
+    // The slot not loaded now holds a different game state, so the next write
+    // to it is due even if the cartridge RAM never changes.
+    slotDirty[gb::slotIndex(gb::SaveSlot::Save)] = slot != gb::SaveSlot::Save;
+    slotDirty[gb::slotIndex(gb::SaveSlot::Auto)] = slot != gb::SaveSlot::Auto;
+    LOG_INF(TAG, "Continuing from %s", slot == gb::SaveSlot::Auto ? "AUTO-SAVE" : "SAVE");
+  }
+
+  // Peanut-GB and Walnut-CGB both keep the RTC registers internally. Seed them
+  // from the wall clock on launch; the emulator advances them while it runs.
+  time_t rawTime = 0;
+  std::time(&rawTime);
+  struct tm timeInfo = {};
+  localtime_r(&rawTime, &timeInfo);
+  if (useWalnutCgb) {
+    walnut_cgb_set_rtc(cgb, &timeInfo);
+  } else {
+    gb_set_rtc(gb, &timeInfo);
   }
 
   (void)rememberLastPlayed();
@@ -583,7 +622,7 @@ void GameBoyActivity::stopGame() {
   const bool wasRunning = running.exchange(false, std::memory_order_acq_rel);
   stopEmuTask();  // before the save and cleanup touch its state
   if (wasRunning) {
-    if (!saveCartRam()) LOG_ERR(TAG, "Save failed on the way out: %s", savePath);
+    if (!saveCartRam(gb::SaveSlot::Save)) LOG_ERR(TAG, "Save failed on the way out: %s", savePath);
     // The game is over: the radio goes back to page-turner ownership. A pad
     // still linked is dropped; re-entering a game takes the lease again.
     bleturner::releaseRadioForGamepad();
@@ -713,42 +752,90 @@ bool GameBoyActivity::initEmulator() {
   return true;
 }
 
-bool GameBoyActivity::loadSave() {
-  if (cartRamSize == 0 || cartRam == nullptr || !batteryBacked) return true;
-  std::memset(cartRam, 0, cartRamSize);
-#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
-  // A save interrupted between its renames leaves no save file but a temp or
-  // a backup that holds the game; gb::saveSourceFor says which. Only when none
-  // of the three is there is this a new game.
-  const bool saveExists = Storage.exists(savePath);
-  bool tempComplete = false;
-  if (!saveExists && Storage.exists(tempSavePath)) {
-    HalFile temp;
-    tempComplete = Storage.openFileForRead(TAG, tempSavePath, temp) && temp.size() >= cartRamSize;
-  }
-  const bool backupExists = !saveExists && Storage.exists(backupSavePath);
-  const char* from = savePath;
-  switch (gb::saveSourceFor(saveExists, tempComplete, backupExists)) {
-    case gb::SaveSource::None:
-      return true;  // a new save, the normal case
-    case gb::SaveSource::Main:
+const char* GameBoyActivity::slotFile(const gb::SaveSlot slot, const SlotFile which) const {
+  const bool autoSlot = slot == gb::SaveSlot::Auto;
+  switch (which) {
+    case SlotFile::Temp:
+      return autoSlot ? autoTempSavePath : tempSavePath;
+    case SlotFile::Backup:
+      return autoSlot ? autoBackupSavePath : backupSavePath;
+    case SlotFile::Main:
       break;
+  }
+  return autoSlot ? autoSavePath : savePath;
+}
+
+const char* GameBoyActivity::resolveSlot(const gb::SaveSlot slot) {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // A write interrupted between its renames leaves no slot file but a temp or
+  // a backup that holds the game; gb::saveSourceFor says which. Only when none
+  // of the three is there is the slot empty.
+  const char* mainPath = slotFile(slot, SlotFile::Main);
+  const char* temp = slotFile(slot, SlotFile::Temp);
+  const char* backup = slotFile(slot, SlotFile::Backup);
+  const bool mainExists = Storage.exists(mainPath);
+  bool tempComplete = false;
+  if (!mainExists && Storage.exists(temp)) {
+    HalFile file;
+    tempComplete = Storage.openFileForRead(TAG, temp, file) && file.size() >= cartRamSize;
+  }
+  const bool backupExists = !mainExists && Storage.exists(backup);
+  const char* from = nullptr;
+  switch (gb::saveSourceFor(mainExists, tempComplete, backupExists)) {
+    case gb::SaveSource::None:
+      return nullptr;
+    case gb::SaveSource::Main:
+      return mainPath;
     case gb::SaveSource::Temp:
-      from = tempSavePath;
+      from = temp;
       break;
     case gb::SaveSource::Backup:
-      from = backupSavePath;
+      from = backup;
       break;
   }
-  if (from != savePath) {
-    LOG_ERR(TAG, "Save file missing; recovering the interrupted save from %s", from);
-    // Put it back where the save belongs, so the next save stages it as the
-    // backup instead of leaving it beside a new file. If the rename fails, read
-    // it where it is: the game still starts from the player's data.
-    if (Storage.rename(from, savePath)) from = savePath;
+  LOG_ERR(TAG, "Slot file missing; recovering the interrupted save from %s", from);
+  // Put it back where the slot belongs, so the next write stages it as the
+  // backup instead of leaving it beside a new file. If the rename fails, read
+  // it where it is: the game still starts from the player's data.
+  return Storage.rename(from, mainPath) ? mainPath : from;
+#else
+  (void)slot;
+  return nullptr;
+#endif
+}
+
+bool GameBoyActivity::slotFilesMatch(const char* a, const char* b) {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // Only the bytes the cartridge uses are compared. Anything unreadable counts
+  // as different, so the player is asked rather than a slot picked silently.
+  HalFile fa;
+  HalFile fb;
+  if (!Storage.openFileForRead(TAG, a, fa) || !Storage.openFileForRead(TAG, b, fb)) return false;
+  uint8_t bufA[256];
+  uint8_t bufB[256];
+  size_t done = 0;
+  while (done < cartRamSize) {
+    const size_t want = std::min(sizeof(bufA), cartRamSize - done);
+    if (fa.read(bufA, want) != static_cast<int>(want) || fb.read(bufB, want) != static_cast<int>(want)) return false;
+    if (std::memcmp(bufA, bufB, want) != 0) return false;
+    done += want;
   }
+  return true;
+#else
+  (void)a;
+  (void)b;
+  return false;
+#endif
+}
+
+bool GameBoyActivity::readSlot(const char* path) {
+  if (path == nullptr || cartRam == nullptr) return true;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // An existing file that cannot be opened or read is not a new game:
+  // starting from zeros and later overwriting it would destroy the player's
+  // save on a transient SD error.
   HalFile file;
-  if (!Storage.openFileForRead(TAG, from, file)) {
+  if (!Storage.openFileForRead(TAG, path, file)) {
     showError("Unable to read the save file");
     return false;
   }
@@ -758,7 +845,8 @@ bool GameBoyActivity::loadSave() {
     if (got <= 0) break;
     offset += static_cast<size_t>(got);
   }
-  LOG_INF(TAG, "Loaded save: %u/%u bytes", static_cast<unsigned>(offset), static_cast<unsigned>(cartRamSize));
+  LOG_INF(TAG, "Loaded save %s: %u/%u bytes", path, static_cast<unsigned>(offset),
+          static_cast<unsigned>(cartRamSize));
   if (offset != cartRamSize) {
     showError("The save file is incomplete");
     return false;
@@ -767,14 +855,42 @@ bool GameBoyActivity::loadSave() {
   return true;
 }
 
-bool GameBoyActivity::saveCartRam() {
+void GameBoyActivity::loadSlotRecord() {
+  slotRecord = gb::SlotRecord{};
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // Missing or unreadable only costs the "newer" hint: both slots then count
+  // as unstamped and SAVE is offered first.
+  HalFile file;
+  if (!Storage.exists(slotRecordPath) || !Storage.openFileForRead(TAG, slotRecordPath, file)) return;
+  uint8_t bytes[gb::kSlotRecordBytes] = {};
+  const int got = file.read(bytes, sizeof(bytes));
+  if (got <= 0 || !gb::unpackSlotRecord(bytes, static_cast<size_t>(got), slotRecord)) {
+    LOG_ERR(TAG, "Ignoring an unreadable slot record: %s", slotRecordPath);
+  }
+#endif
+}
+
+void GameBoyActivity::formatSlotTime(const gb::SaveSlot slot, char* out, const size_t outSize) const {
+  if (out == nullptr || outSize == 0) return;
+  out[0] = '\0';
+  const uint32_t when = slotRecord.slot[gb::slotIndex(slot)].time;
+  if (!gb::saveTimeIsPlausible(when)) return;
+  static constexpr const char* kMonths[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                              "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+  const time_t t = static_cast<time_t>(when);
+  struct tm parts = {};
+  if (localtime_r(&t, &parts) == nullptr || parts.tm_mon < 0 || parts.tm_mon > 11) return;
+  std::snprintf(out, outSize, "%s %d, %02d:%02d", kMonths[parts.tm_mon], parts.tm_mday, parts.tm_hour, parts.tm_min);
+}
+
+bool GameBoyActivity::saveCartRam(const gb::SaveSlot slot) {
   // The menu Save runs on the main task while the emulator task autosaves:
   // without the mutex, two interleaved write-temp / stage-old / promote
   // sequences could promote a half-written temp file. Everything inside is
   // bounded (one save's SD I/O), so no path stalls waiting on it.
   if (saveMutex != nullptr) {
     xSemaphoreTake(saveMutex, portMAX_DELAY);
-    const bool ok = writeSaveCartRam();
+    const bool ok = writeSaveCartRam(slot);
     xSemaphoreGive(saveMutex);
     return ok;
   }
@@ -783,51 +899,71 @@ bool GameBoyActivity::saveCartRam() {
   return false;
 }
 
-bool GameBoyActivity::writeSaveCartRam() {
+bool GameBoyActivity::writeSaveCartRam(const gb::SaveSlot slot) {
   // A CGB game always writes: its cartridge RAM lives inside the core and
-  // nothing here sees the individual writes that would set saveDirty.
-  if (!saveDirty && !useWalnutCgb) return true;
+  // nothing here sees the individual writes that would mark a slot dirty.
+  if (!slotDirty[gb::slotIndex(slot)] && !useWalnutCgb) return true;
   if (cartRamSize == 0 || cartRam == nullptr || rom == nullptr || !batteryBacked) return true;
+  const char* path = slotFile(slot, SlotFile::Main);
 
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  const char* tempPath = slotFile(slot, SlotFile::Temp);
+  const char* backupPath = slotFile(slot, SlotFile::Backup);
   // Temp, then keep the old one as a backup, then promote. The backup is what
-  // makes a failed promote recoverable instead of losing the save.
+  // makes a failed promote recoverable instead of losing the save, and
+  // resolveSlot() is what reads it back after a power cut between the renames.
   bool written = false;
   {
     HalFile file;
-    if (!Storage.openFileForWrite(TAG, tempSavePath, file)) {
-      LOG_ERR(TAG, "Unable to open the save temp file: %s", tempSavePath);
+    if (!Storage.openFileForWrite(TAG, tempPath, file)) {
+      LOG_ERR(TAG, "Unable to open the save temp file: %s", tempPath);
       return false;
     }
     written = file.write(cartRam, cartRamSize) == cartRamSize;
     file.flush();
   }
   if (!written) {
-    Storage.remove(tempSavePath);
-    LOG_ERR(TAG, "Save write failed: %s", tempSavePath);
+    Storage.remove(tempPath);
+    LOG_ERR(TAG, "Save write failed: %s", tempPath);
     return false;
   }
 
-  const bool hadExisting = Storage.exists(savePath);
+  const bool hadExisting = Storage.exists(path);
   if (hadExisting) {
-    Storage.remove(backupSavePath);
-    if (!Storage.rename(savePath, backupSavePath)) {
-      Storage.remove(tempSavePath);
+    Storage.remove(backupPath);
+    if (!Storage.rename(path, backupPath)) {
+      Storage.remove(tempPath);
       LOG_ERR(TAG, "Could not stage the previous save");
       return false;
     }
   }
-  if (!Storage.rename(tempSavePath, savePath)) {
-    if (hadExisting) Storage.rename(backupSavePath, savePath);
-    Storage.remove(tempSavePath);
-    LOG_ERR(TAG, "Could not commit the save: %s", savePath);
+  if (!Storage.rename(tempPath, path)) {
+    if (hadExisting) Storage.rename(backupPath, path);
+    Storage.remove(tempPath);
+    LOG_ERR(TAG, "Could not commit the save: %s", path);
     return false;
   }
-  if (hadExisting) Storage.remove(backupSavePath);
+  if (hadExisting) Storage.remove(backupPath);
+
+  // The slot is written; now say it is the newer one. Failing here only loses
+  // the "newer" hint on the picker, never the save.
+  gb::stampSlot(slotRecord, slot, static_cast<uint32_t>(std::time(nullptr)));
+  uint8_t record[gb::kSlotRecordBytes];
+  gb::packSlotRecord(slotRecord, record);
+  bool recorded = false;
+  {
+    HalFile file;
+    if (Storage.openFileForWrite(TAG, slotRecordPath, file)) {
+      recorded = file.write(record, sizeof(record)) == sizeof(record);
+      file.flush();
+    }
+  }
+  if (!recorded) LOG_ERR(TAG, "Could not update the slot record: %s", slotRecordPath);
 #endif
-  saveDirty = false;
-  savedRecently = true;
-  LOG_INF(TAG, "Saved: %s", savePath);
+  slotDirty[gb::slotIndex(slot)] = false;
+  // The menu's SAVED badge is about the player's own slot.
+  if (slot == gb::SaveSlot::Save) savedRecently = true;
+  LOG_INF(TAG, "Saved %s: %s", slot == gb::SaveSlot::Auto ? "AUTO-SAVE" : "SAVE", path);
   return true;
 }
 
@@ -864,7 +1000,9 @@ void GameBoyActivity::cleanup() {
   physicalJoypadMask = 0;
   touchJoypadMask = 0;
   activeTouch = TouchControl::None;
-  saveDirty = false;
+  for (bool& dirty : slotDirty) dirty = false;
+  for (const char*& source : slotSource) source = nullptr;
+  choosingSlot = false;
 }
 
 void GameBoyActivity::showError(const char* message) {
@@ -955,7 +1093,9 @@ void GameBoyActivity::emuTaskLoop() {
 
     if (nowUs >= nextAutosaveUs) {
       nextAutosaveUs = nowUs + kAutosavePeriodUs;
-      if ((saveDirty || useWalnutCgb) && !saveCartRam()) LOG_ERR(TAG, "Autosave failed: %s", savePath);
+      if ((slotDirty[gb::slotIndex(gb::SaveSlot::Auto)] || useWalnutCgb) && !saveCartRam(gb::SaveSlot::Auto)) {
+        LOG_ERR(TAG, "Autosave failed: %s", autoSavePath);
+      }
     }
 
     // Let CPU 0's idle task and its watchdog run between frames.
@@ -1578,6 +1718,11 @@ void GameBoyActivity::loop() {
 #endif
         goTo(Screen::Settings);
         return;
+      case Screen::ChooseSave:
+        // Not a pick: nothing loaded, nothing written, back to the list.
+        stopGame();
+        goTo(Screen::Library);
+        return;
     }
     return;
   }
@@ -1673,6 +1818,16 @@ void GameBoyActivity::loop() {
       openRow(event.value);
       return;
 
+    case gbui::ActionSaveSlotRow: {
+      if (screen != Screen::ChooseSave || !choosingSlot) return;
+      const gb::SlotPlan plan =
+          event.value == static_cast<int>(gb::SaveSlot::Auto) ? gb::SlotPlan::LoadAuto : gb::SlotPlan::LoadSave;
+      // Failure shows its reason on the Playing screen, as openRow does.
+      (void)finishStartGame(plan);
+      goTo(Screen::Playing);
+      return;
+    }
+
     case gbui::ActionMenuRow:
       switch (static_cast<gbui::MenuRow>(event.value)) {
         case gbui::MenuRow::Resume:
@@ -1680,7 +1835,7 @@ void GameBoyActivity::loop() {
           return;
         case gbui::MenuRow::Save:
           if (!batteryBacked) return;
-          if (!saveCartRam()) LOG_ERR(TAG, "Save from the menu failed");
+          if (!saveCartRam(gb::SaveSlot::Save)) LOG_ERR(TAG, "Save from the menu failed");
           requestUpdate();
           return;
         case gbui::MenuRow::Settings:
@@ -1942,6 +2097,19 @@ void GameBoyActivity::renderChrome() {
       gbui::buildControllers(surface, model);
       break;
     }
+    case Screen::ChooseSave: {
+      char saveWhen[24];
+      char autoWhen[24];
+      formatSlotTime(gb::SaveSlot::Save, saveWhen, sizeof(saveWhen));
+      formatSlotTime(gb::SaveSlot::Auto, autoWhen, sizeof(autoWhen));
+      gbui::SaveChoiceModel model;
+      model.title = gameTitle;
+      model.saveWhen = saveWhen;
+      model.autoWhen = autoWhen;
+      model.autoIsNewer = gb::newerSlot(slotRecord) == gb::SaveSlot::Auto;
+      gbui::buildSaveChoice(surface, model);
+      break;
+    }
     case Screen::Playing:
       break;
   }
@@ -2027,7 +2195,9 @@ void GameBoyActivity::cartRamWrite(gb_s* state, const uint_fast32_t addr, const 
   if (self == nullptr || self->cartRam == nullptr || addr >= self->cartRamSize) return;
   // Only a CHANGE marks the save dirty, so a game that rewrites the same byte
   // every frame does not force a write every autosave period.
-  if (self->cartRam[addr] != value) self->saveDirty = true;
+  if (self->cartRam[addr] != value) {
+    for (bool& dirty : self->slotDirty) dirty = true;
+  }
   self->cartRam[addr] = value;
 }
 
@@ -2045,7 +2215,8 @@ void GameBoyActivity::walnutFatalError(void* user, const int errorCode, const ui
   auto* self = static_cast<GameBoyActivity*>(user);
   if (self == nullptr) return;
   LOG_ERR(TAG, "Game Boy Color fatal error=%d addr=0x%04X", errorCode, address);
-  if (!self->saveCartRam()) LOG_ERR(TAG, "Emergency save failed");
+  // AUTO-SAVE, never SAVE: the RAM of a crashed game may be wrong.
+  if (!self->saveCartRam(gb::SaveSlot::Auto)) LOG_ERR(TAG, "Emergency save failed");
   // NOT a restart. Ink-boy reboots the device here; this fork shows the error
   // screen and lets the player go back to the library, because a reader that
   // reboots itself over a bad cartridge loses whatever the rest of the device
@@ -2065,7 +2236,8 @@ void GameBoyActivity::fatalError(gb_s* state, const enum gb_error_e errorCode, c
   auto* self = state != nullptr ? static_cast<GameBoyActivity*>(state->direct.priv) : nullptr;
   if (self == nullptr) return;
   LOG_ERR(TAG, "Game Boy fatal error=%d addr=0x%04X", static_cast<int>(errorCode), addr);
-  if (!self->saveCartRam()) LOG_ERR(TAG, "Emergency save failed: %s", self->savePath);
+  // AUTO-SAVE, never SAVE: the RAM of a crashed game may be wrong.
+  if (!self->saveCartRam(gb::SaveSlot::Auto)) LOG_ERR(TAG, "Emergency save failed: %s", self->autoSavePath);
   // Never return: Peanut-GB ends every error site in __builtin_unreachable().
   self->fatal.store(true, std::memory_order_release);
   self->showError("The game stopped unexpectedly");

@@ -6725,6 +6725,51 @@ void testTheMenuAndTheLibraryDoNotShareAnAction() {
   }
 }
 
+// The "Continue from" picker: both slots shown, SAVE always on top, the newer
+// one marked, every row routing its slot under its own action.
+void testTheSavePickerOffersBothSlotsAndMarksTheNewer() {
+  gbui::SaveChoiceModel model;
+  model.title = "ZELDA";
+  model.saveWhen = "DEC 10, 21:04";
+  model.autoWhen = "DEC 11, 08:15";
+  model.autoIsNewer = true;
+  Rendered out;
+  buildGb<gbui::SaveChoiceModel, gbui::buildSaveChoice>(out, model);
+  CHECK(out.target.drew("ZELDA"));
+  CHECK(out.target.drew("CONTINUE FROM"));
+  CHECK(out.target.drew("SAVE"));
+  CHECK(out.target.drew("AUTO-SAVE"));
+  CHECK(out.target.drew("DEC 10, 21:04"));
+  CHECK(out.target.drew("DEC 11, 08:15"));
+  CHECK(out.target.drew("NEWER"));
+  CHECK(out.has(gbui::ActionSaveSlotRow));
+  CHECK(!out.has(gbui::ActionMenuRow));
+  CHECK(!out.has(gbui::ActionLibraryRow));
+  CHECK(!out.interactions.overflowed());
+
+  const FakeTarget::TextRun* save = out.target.find("SAVE");
+  const FakeTarget::TextRun* autoSave = out.target.find("AUTO-SAVE");
+  CHECK(save != nullptr && autoSave != nullptr);
+  if (save != nullptr && autoSave != nullptr) {
+    CHECK(save->rect.y < autoSave->rect.y);  // SAVE first, whichever is newer
+    const fui::ActionEvent pickSave = out.tap(save->rect.x + 2, save->rect.y + save->rect.height / 2);
+    CHECK(pickSave.action == gbui::ActionSaveSlotRow);
+    CHECK(pickSave.value == static_cast<int16_t>(gameboy::SaveSlot::Save));
+    const fui::ActionEvent pickAuto = out.tap(autoSave->rect.x + 2, autoSave->rect.y + autoSave->rect.height / 2);
+    CHECK(pickAuto.action == gbui::ActionSaveSlotRow);
+    CHECK(pickAuto.value == static_cast<int16_t>(gameboy::SaveSlot::Auto));
+  }
+
+  // With the clock unset the rows say what each slot is instead of a time.
+  gbui::SaveChoiceModel noClock;
+  noClock.title = "ZELDA";
+  Rendered bare;
+  buildGb<gbui::SaveChoiceModel, gbui::buildSaveChoice>(bare, noClock);
+  CHECK(bare.target.drew("YOUR SAVE: MENU, QUIT OR SLEEP"));
+  CHECK(bare.target.drew("WRITTEN EVERY MINUTE WHILE PLAYING"));
+  CHECK(bare.target.drew("NEWER"));
+}
+
 void testTheSettingsShowAndRouteEveryRow() {
   gbui::SettingsModel model;
   model.settings.layout = 0;
@@ -19288,6 +19333,7 @@ int main() {
   testALongCardPagesWithoutRepeatingItself();
   testTheMenuDisablesSaveWithoutABattery();
   testTheMenuAndTheLibraryDoNotShareAnAction();
+  testTheSavePickerOffersBothSlotsAndMarksTheNewer();
   testTheSettingsShowAndRouteEveryRow();
   testTheTurboRowSaysWhyItCannotBeUsed();
   testTheTurboDialogWarnsAndBothDoorsRoute();

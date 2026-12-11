@@ -14,6 +14,7 @@
 
 #include "GameBoyLibrary.h"
 #include "GameBoyRom.h"
+#include "GameBoySaveSlots.h"
 #include "GameBoySettings.h"
 #include "GameBoyTurbo.h"
 
@@ -154,6 +155,81 @@ void testAnInterruptedSaveIsLoadedFromWhatItLeft() {
   // The temp is unusable but the staged backup survived: the previous save,
   // never zeros.
   CHECK(saveSourceFor(false, false, true) == SaveSource::Backup);
+}
+
+void testTheTwoSlotsHaveTheirOwnFiles() {
+  char autoPath[kMaxPathLength] = {};
+  char record[kMaxPathLength] = {};
+  // SAVE stays `.sav`, the file other emulators read; AUTO-SAVE sits beside it.
+  CHECK(autoSavePathFor("/Games/GB/ZELDA.sav", autoPath, sizeof(autoPath)));
+  CHECK(std::string(autoPath) == "/Games/GB/ZELDA.auto.sav");
+  CHECK(slotRecordPathFor("/Games/GB/ZELDA.sav", record, sizeof(record)));
+  CHECK(std::string(record) == "/Games/GB/ZELDA.sav.slots");
+  // Each slot gets its own temp and backup, so the two never share a file.
+  char autoTemp[kMaxPathLength] = {};
+  char autoBackup[kMaxPathLength] = {};
+  CHECK(tempSavePathFor(autoPath, autoTemp, sizeof(autoTemp)));
+  CHECK(backupSavePathFor(autoPath, autoBackup, sizeof(autoBackup)));
+  CHECK(std::string(autoTemp) == "/Games/GB/ZELDA.auto.sav.tmp");
+  CHECK(std::string(autoBackup) == "/Games/GB/ZELDA.auto.sav.bak");
+  // A path that is not a .sav still gets a distinct slot rather than a clash.
+  CHECK(autoSavePathFor("/Games/GB/ZELDA", autoPath, sizeof(autoPath)));
+  CHECK(std::string(autoPath) == "/Games/GB/ZELDA.auto");
+  CHECK(!autoSavePathFor("", autoPath, sizeof(autoPath)));
+  CHECK(autoPath[0] == '\0');
+  CHECK(!autoSavePathFor(nullptr, autoPath, sizeof(autoPath)));
+  char small[12] = {};
+  CHECK(!autoSavePathFor("/Games/GB/ZELDA.sav", small, sizeof(small)));
+}
+
+void testTheSlotRecordSaysWhichIsNewer() {
+  SlotRecord record;
+  // No record (saves from before slots): SAVE, the deliberate one.
+  CHECK(newerSlot(record) == SaveSlot::Save);
+  stampSlot(record, SaveSlot::Auto, 1765400000U);
+  CHECK(newerSlot(record) == SaveSlot::Auto);
+  stampSlot(record, SaveSlot::Save, 1765400100U);
+  CHECK(newerSlot(record) == SaveSlot::Save);
+  // The clock is not what decides: an autosave stamped with an unset clock is
+  // still newer than a save made earlier with a real one.
+  stampSlot(record, SaveSlot::Auto, 0);
+  CHECK(newerSlot(record) == SaveSlot::Auto);
+  CHECK(record.slot[slotIndex(SaveSlot::Auto)].seq > record.slot[slotIndex(SaveSlot::Save)].seq);
+
+  uint8_t bytes[kSlotRecordBytes] = {};
+  packSlotRecord(record, bytes);
+  SlotRecord back;
+  CHECK(unpackSlotRecord(bytes, sizeof(bytes), back));
+  for (size_t i = 0; i < kSaveSlotCount; ++i) {
+    CHECK(back.slot[i].seq == record.slot[i].seq);
+    CHECK(back.slot[i].time == record.slot[i].time);
+  }
+  // Short, mislabelled or from a newer build: refused whole, output untouched.
+  SlotRecord untouched;
+  untouched.slot[0].seq = 77;
+  CHECK(!unpackSlotRecord(bytes, sizeof(bytes) - 1, untouched));
+  uint8_t wrong[kSlotRecordBytes];
+  std::memcpy(wrong, bytes, sizeof(wrong));
+  wrong[0] = 'X';
+  CHECK(!unpackSlotRecord(wrong, sizeof(wrong), untouched));
+  std::memcpy(wrong, bytes, sizeof(wrong));
+  wrong[4] = kSlotRecordVersion + 1;
+  CHECK(!unpackSlotRecord(wrong, sizeof(wrong), untouched));
+  CHECK(!unpackSlotRecord(nullptr, sizeof(bytes), untouched));
+  CHECK(untouched.slot[0].seq == 77);
+
+  CHECK(!saveTimeIsPlausible(0));
+  CHECK(!saveTimeIsPlausible(946684800U));  // 2000-01-01, an unset clock
+  CHECK(saveTimeIsPlausible(1765400000U));
+}
+
+void testTheGameAsksOnlyWhenBothSlotsDiffer() {
+  CHECK(slotPlanFor(false, false, false) == SlotPlan::NewGame);
+  CHECK(slotPlanFor(true, false, false) == SlotPlan::LoadSave);
+  CHECK(slotPlanFor(false, true, false) == SlotPlan::LoadAuto);
+  // Identical bytes: nothing to choose between, so no question.
+  CHECK(slotPlanFor(true, true, true) == SlotPlan::LoadSave);
+  CHECK(slotPlanFor(true, true, false) == SlotPlan::Ask);
 }
 
 void testOnlyGbAndGbcFilesAreOffered() {
@@ -686,6 +762,9 @@ int main() {
   testSavePathsSitBesideTheRom();
   testTheTempAndBackupPathsHangOffTheSave();
   testAnInterruptedSaveIsLoadedFromWhatItLeft();
+  testTheTwoSlotsHaveTheirOwnFiles();
+  testTheSlotRecordSaysWhichIsNewer();
+  testTheGameAsksOnlyWhenBothSlotsDiffer();
   testOnlyGbAndGbcFilesAreOffered();
   testTheTitleComesOffTheHeaderAndIsPrintable();
 

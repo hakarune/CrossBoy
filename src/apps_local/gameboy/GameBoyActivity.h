@@ -59,6 +59,7 @@
 #include "ControllerStore.h"
 #include "GameBoyLibrary.h"
 #include "GameBoyRom.h"
+#include "GameBoySaveSlots.h"
 #include "GameBoyScreens.h"
 #include "GameBoySettings.h"
 #include "GameBoyTurbo.h"
@@ -109,6 +110,9 @@ class GameBoyActivity final : public Activity {
     Controllers,
     // The confirm dialog turbo raises the first time it is turned on.
     TurboConfirm,
+    // "Continue from": SAVE or AUTO-SAVE, when a game has both and they
+    // differ. The cores are loaded but not running until one is picked.
+    ChooseSave,
   };
 
   enum class TouchControl : uint8_t {
@@ -157,14 +161,26 @@ class GameBoyActivity final : public Activity {
   bool loadLastPlayed(char* out, size_t outSize);
 
   // --- the game ------------------------------------------------------------
+  // Loads the ROM and cores and decides which save slot to start from. False
+  // is an error already shown; true with `choosingSlot` set means the player
+  // has to pick a slot first (Screen::ChooseSave), and finishStartGame() runs
+  // once they do.
   bool startGame(const char* filename);
+  // Reads the chosen slot (or none: a new game) and starts the emulator.
+  bool finishStartGame(gameboy::SlotPlan plan);
   bool loadRom();
   bool initEmulator();
-  bool loadSave();
-  bool saveCartRam();
+  // The file that holds `slot`, after recovering an interrupted write into
+  // place, or nullptr when the slot is empty. GameBoySaveSlots.h has the slots.
+  const char* resolveSlot(gameboy::SaveSlot slot);
+  bool slotFilesMatch(const char* a, const char* b);
+  bool readSlot(const char* path);
+  void loadSlotRecord();
+  void formatSlotTime(gameboy::SaveSlot slot, char* out, size_t outSize) const;
+  bool saveCartRam(gameboy::SaveSlot slot);
   // saveCartRam() with the save mutex held: the temp-write-and-rename sequence
   // is only safe when one task runs it at a time.
-  bool writeSaveCartRam();
+  bool writeSaveCartRam(gameboy::SaveSlot slot);
   void stopGame();
   void cleanup();
   void showError(const char* message);
@@ -267,9 +283,23 @@ class GameBoyActivity final : public Activity {
   void applyTurboToDisplay(bool lockHeld = false);
 
   std::string romPath;
+  // SAVE's three files. AUTO-SAVE's are below; slotFile() picks by slot.
   char savePath[gameboy::kMaxPathLength] = {};
   char tempSavePath[gameboy::kMaxPathLength] = {};
   char backupSavePath[gameboy::kMaxPathLength] = {};
+  char autoSavePath[gameboy::kMaxPathLength] = {};
+  char autoTempSavePath[gameboy::kMaxPathLength] = {};
+  char autoBackupSavePath[gameboy::kMaxPathLength] = {};
+  char slotRecordPath[gameboy::kMaxPathLength] = {};
+  enum class SlotFile : uint8_t { Main, Temp, Backup };
+  const char* slotFile(gameboy::SaveSlot slot, SlotFile which) const;
+  // Which slot is newer, read at start and stamped after every slot write.
+  gameboy::SlotRecord slotRecord;
+  // Set while Screen::ChooseSave waits for a pick.
+  bool choosingSlot = false;
+  // Where each slot's bytes are, as resolveSlot() found them; nullptr = empty.
+  // They point into the path members above.
+  const char* slotSource[gameboy::kSaveSlotCount] = {};
   char playingName[gameboy::kMaxRomName + 1] = {};
 
   gb_s* gb = nullptr;
@@ -347,7 +377,10 @@ class GameBoyActivity final : public Activity {
   std::atomic<bool> fatal{false};
   std::atomic<bool> displayDue{true};
   std::atomic<bool> fullRefreshDue{false};
-  bool saveDirty = false;
+  // Per slot: cartridge RAM changed since that slot was last written. The core
+  // callback sets both; each slot's write clears its own. Indexed by
+  // gameboy::slotIndex.
+  bool slotDirty[gameboy::kSaveSlotCount] = {};
   bool menuRequested = false;
 
   uint64_t nextFrameUs = 0;
