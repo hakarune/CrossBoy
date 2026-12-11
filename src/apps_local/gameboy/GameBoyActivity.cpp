@@ -263,6 +263,22 @@ void GameBoyActivity::goTo(const Screen next) {
     renderer.setOrientation(portrait ? GfxRenderer::Portrait : GfxRenderer::LandscapeCounterClockwise);
   }
 
+  // Pause the game behind the chrome. The emulator task keeps running for its
+  // autosave and cleaning timer, but runEmulation() stops advancing frames.
+  // Held inputs are cleared here because the game screen is the only place
+  // that samples them; without this a side key or pad button held when the
+  // menu opens stays pressed in the core for the whole menu visit.
+  if (screen == Screen::Playing && next != Screen::Playing) {
+    emuPaused.store(true, std::memory_order_release);
+    physicalJoypadMask = 0;
+    touchJoypadMask = 0;
+    gamepadJoypadMask = 0;
+    activeTouch = TouchControl::None;
+    applyJoypad();
+  } else if (next == Screen::Playing) {
+    emuPaused.store(false, std::memory_order_release);
+  }
+
   screen = next;
   displayDue.store(true, std::memory_order_release);
   fullRefreshDue.store(true, std::memory_order_release);
@@ -701,12 +717,38 @@ bool GameBoyActivity::loadSave() {
   if (cartRamSize == 0 || cartRam == nullptr || !batteryBacked) return true;
   std::memset(cartRam, 0, cartRamSize);
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
-  // A missing file is the normal new-save case. An existing file that cannot
-  // be opened or read is not: starting from zeros and later overwriting it
-  // would destroy the player's save on a transient SD error.
-  if (!Storage.exists(savePath)) return true;
+  // A save interrupted between its renames leaves no save file but a temp or
+  // a backup that holds the game; gb::saveSourceFor says which. Only when none
+  // of the three is there is this a new game.
+  const bool saveExists = Storage.exists(savePath);
+  bool tempComplete = false;
+  if (!saveExists && Storage.exists(tempSavePath)) {
+    HalFile temp;
+    tempComplete = Storage.openFileForRead(TAG, tempSavePath, temp) && temp.size() >= cartRamSize;
+  }
+  const bool backupExists = !saveExists && Storage.exists(backupSavePath);
+  const char* from = savePath;
+  switch (gb::saveSourceFor(saveExists, tempComplete, backupExists)) {
+    case gb::SaveSource::None:
+      return true;  // a new save, the normal case
+    case gb::SaveSource::Main:
+      break;
+    case gb::SaveSource::Temp:
+      from = tempSavePath;
+      break;
+    case gb::SaveSource::Backup:
+      from = backupSavePath;
+      break;
+  }
+  if (from != savePath) {
+    LOG_ERR(TAG, "Save file missing; recovering the interrupted save from %s", from);
+    // Put it back where the save belongs, so the next save stages it as the
+    // backup instead of leaving it beside a new file. If the rename fails, read
+    // it where it is: the game still starts from the player's data.
+    if (Storage.rename(from, savePath)) from = savePath;
+  }
   HalFile file;
-  if (!Storage.openFileForRead(TAG, savePath, file)) {
+  if (!Storage.openFileForRead(TAG, from, file)) {
     showError("Unable to read the save file");
     return false;
   }
@@ -842,15 +884,11 @@ void GameBoyActivity::showError(const char* message) {
 
 // After a core fatal the emulator task must not return into the core: both
 // end their error paths in __builtin_unreachable(), and returning is UB.
-// Park here, inert, until stopEmuTask() (from stopGame, sleep or onExit) ends
-// the task; cleanup() then frees the cores of a task that can no longer
-// touch them.
+// This runs on the emulator task itself, inside the fatal path, so the run
+// loop is already exited for good; park here, inert, until stopEmuTask()
+// (from stopGame, sleep or onExit) ends the task; cleanup() then frees the
+// cores of a task that can no longer touch them.
 void GameBoyActivity::parkAfterFatal() {
-  emuRun.store(false, std::memory_order_release);
-  for (;;) {
-    if (!emuRun.load(std::memory_order_acquire)) break;
-    vTaskDelay(1);
-  }
   emuStopped.store(true, std::memory_order_release);
 #ifdef SIMULATOR
   // The shim's vTaskDelete(nullptr) is a no-op and the thread cannot delete
@@ -858,7 +896,10 @@ void GameBoyActivity::parkAfterFatal() {
   // returns into the core.
   for (;;) vTaskDelay(1000);
 #else
-  vTaskDelete(nullptr);  // never returns; the stack is reclaimed here
+  vTaskDelete(nullptr);  // deletes this task; the stack is reclaimed here
+  // vTaskDelete is not declared [[noreturn]], so park past it: the task can
+  // never run this, but neither the compiler nor the caller may see a return.
+  for (;;) vTaskDelay(portMAX_DELAY);
 #endif
 }
 
@@ -926,6 +967,12 @@ void GameBoyActivity::runEmulation(const uint64_t nowUs) {
   // A fatal or a stopGame set running=false: the cores must not run again
   // against state the main task may already be tearing down.
   if (!running.load(std::memory_order_acquire)) return;
+  // The chrome is up: keep the clock from accumulating a backlog while the
+  // reader is in the menu.
+  if (emuPaused.load(std::memory_order_acquire)) {
+    nextFrameUs = nowUs;
+    return;
+  }
   if (gb == nullptr && cgb == nullptr) return;
   if (nextFrameUs == 0) nextFrameUs = nowUs;
 
@@ -1171,7 +1218,7 @@ void GameBoyActivity::handleGamepadReport() {
     // popGamepadState answers false both for "nothing new" and "the pad is not
     // connected". On a link drop nothing else clears the mask, so the last
     // frame's levels would stick -- the emulator would see B held forever.
-    if (gamepadJoypadMask != 0 && !bleturner::status().connected) {
+    if (gamepadJoypadMask != 0 && !bleturner::gamepadLinked()) {
       gamepadJoypadMask = 0;
       applyJoypad();
     }
@@ -1386,20 +1433,25 @@ void GameBoyActivity::activateControllersRow(const int index) {
     if (which < controllerStore.count()) {
       char addr[gameboy::kAddrBytes];
       std::snprintf(addr, sizeof(addr), "%s", controllerStore.at(which).addr);
+      const auto st = bleturner::status();
+      const bool forgetsLinked = st.connected && strcmp(bleturner::linked().addr, addr) == 0;
       // The radio's bond AND the mapping go together: one without the other
       // is either a row that cannot reconnect or a connection with no mapping.
+      // Forget drops the bond, not the live link; close that too, or the pad
+      // keeps playing through mapFor()'s default fallback.
       (void)bleturner::forget(addr);
       (void)controllerStore.forget(addr);
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
       (void)controllerStore.save();
 #endif
-      if (strcmp(lastPadAddr, addr) == 0) {
-        lastPadAddr[0] = '\0';
-        // The pad may still be linked (forget drops the bond, not the link):
-        // its live reports must not keep driving through a mapping that is
-        // gone, and its held buttons must not stick.
+      if (forgetsLinked) {
+        bleturner::disconnect();
         gamepadJoypadMask = 0;
         applyJoypad();
+      }
+      if (forgetsLinked || strcmp(lastPadAddr, addr) == 0) {
+        lastPadAddr[0] = '\0';
+        lastPadName[0] = '\0';
       }
       controllersSignature = 0;
       requestUpdate();

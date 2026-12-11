@@ -337,6 +337,10 @@ class GameBoyActivity final : public Activity {
   int titleY = 0;
 
   std::atomic<bool> running{false};
+  // The emulator task keeps running while chrome screens are up, but it must
+  // not advance the game behind them: a menu that keeps playing is a menu whose
+  // held buttons and elapsed time belong to a screen nobody is watching.
+  std::atomic<bool> emuPaused{false};
   // A core raised its fatal error. Set before showError on the emulator task,
   // so the error screen skips the RenderLock-taking turbo restore (the exit
   // paths own that on the main task) and the callbacks know to park.
