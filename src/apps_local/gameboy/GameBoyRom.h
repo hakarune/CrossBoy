@@ -89,6 +89,11 @@ bool saveFilePathFor(const char* romPath, char* out, size_t outSize);
 // contract as above.
 bool tempSavePathFor(const char* savePath, char* out, size_t outSize);
 bool backupSavePathFor(const char* savePath, char* out, size_t outSize);
+// The AUTO-SAVE slot beside the SAVE (`ZELDA.sav` -> `ZELDA.auto.sav`), and the
+// record of which slot is newer (`ZELDA.sav.slots`). GameBoySaveSlots.h says
+// why there are two. Same contract as above.
+bool autoSavePathFor(const char* savePath, char* out, size_t outSize);
+bool slotRecordPathFor(const char* savePath, char* out, size_t outSize);
 
 // Which file holds the player's save at load time.
 //

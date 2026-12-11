@@ -80,6 +80,32 @@ bool backupSavePathFor(const char* savePath, char* out, const size_t outSize) {
   return appendSuffix(savePath, ".bak", out, outSize);
 }
 
+bool autoSavePathFor(const char* savePath, char* out, const size_t outSize) {
+  if (out == nullptr || outSize == 0) return false;
+  out[0] = '\0';
+  if (savePath == nullptr) return false;
+  // saveFilePathFor always ends in ".sav"; the slot keeps that extension so the
+  // file is still recognisably a save, and gains ".auto" before it.
+  constexpr char kSav[] = ".sav";
+  const size_t n = length(savePath);
+  const size_t e = sizeof(kSav) - 1;
+  bool endsInSav = n > e;
+  for (size_t i = 0; endsInSav && i < e; ++i) endsInSav = savePath[n - e + i] == kSav[i];
+  if (!endsInSav) return appendSuffix(savePath, ".auto", out, outSize);
+  constexpr char kAuto[] = ".auto.sav";
+  const size_t stem = n - e;
+  const size_t a = sizeof(kAuto) - 1;
+  if (stem + a + 1 > outSize || stem + a + 1 > kMaxPathLength) return false;
+  for (size_t i = 0; i < stem; ++i) out[i] = savePath[i];
+  for (size_t i = 0; i < a; ++i) out[stem + i] = kAuto[i];
+  out[stem + a] = '\0';
+  return true;
+}
+
+bool slotRecordPathFor(const char* savePath, char* out, const size_t outSize) {
+  return appendSuffix(savePath, ".slots", out, outSize);
+}
+
 bool isRomFilename(const char* name) {
   if (name == nullptr) return false;
   return endsWithIgnoringCase(name, ".gb") || endsWithIgnoringCase(name, ".gbc");

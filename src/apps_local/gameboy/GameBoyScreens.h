@@ -13,6 +13,7 @@
 #include "ControllerMap.h"
 #include "ControllerStore.h"
 #include "GameBoyLibrary.h"
+#include "GameBoySaveSlots.h"
 #include "GameBoySettings.h"
 #include "GameBoyTurbo.h"
 
@@ -35,6 +36,8 @@ enum : fui::ActionId {
   // The Controllers screen's rows.
   ActionControllerRow = 7,
   ActionControllersDone = 8,
+  // "Continue from": the value is a gameboy::SaveSlot.
+  ActionSaveSlotRow = 9,
 };
 
 struct LibraryModel {
@@ -129,6 +132,17 @@ struct ControllersModel {
 };
 
 void buildControllers(toybox::Screen& screen, const ControllersModel& model);
+
+// The picker shown when a game has both a SAVE and an AUTO-SAVE and they hold
+// different games. Each row says when it was written, when the reader's clock
+// can be believed, and the newer one is marked and selected.
+struct SaveChoiceModel {
+  const char* title = nullptr;
+  const char* saveWhen = nullptr;  // "DEC 11, 14:05", or null/empty if unknown
+  const char* autoWhen = nullptr;
+  bool autoIsNewer = false;
+};
+void buildSaveChoice(toybox::Screen& screen, const SaveChoiceModel& model);
 
 void buildLibrary(toybox::Screen& screen, const LibraryModel& model);
 void buildMenu(toybox::Screen& screen, const MenuModel& model);
