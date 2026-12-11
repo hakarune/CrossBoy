@@ -90,6 +90,29 @@ bool saveFilePathFor(const char* romPath, char* out, size_t outSize);
 bool tempSavePathFor(const char* savePath, char* out, size_t outSize);
 bool backupSavePathFor(const char* savePath, char* out, size_t outSize);
 
+// Which file holds the player's save at load time.
+//
+// The save sequence is: write the temp in full, rename the save to the backup,
+// rename the temp to the save, remove the backup. Power can fail between any
+// two steps, and the file to load follows from what is left:
+//  - the save exists: it is the newest complete copy (a leftover backup or temp
+//    is older, or a temp write that never finished).
+//  - no save but a complete temp: the temp was written in full before anything
+//    was renamed, so it is newer than any backup. This is also a first save
+//    interrupted before its one rename.
+//  - no save, no complete temp, a backup: the previous save, staged and never
+//    replaced.
+//  - none of them: a game never saved, the only case that starts from zeros.
+// Treating a missing save as a new game in the second and third cases loads
+// zeros, and the next two saves then delete the backup that held the game.
+enum class SaveSource : uint8_t { None, Main, Temp, Backup };
+constexpr SaveSource saveSourceFor(const bool saveExists, const bool tempComplete, const bool backupExists) {
+  if (saveExists) return SaveSource::Main;
+  if (tempComplete) return SaveSource::Temp;
+  if (backupExists) return SaveSource::Backup;
+  return SaveSource::None;
+}
+
 // Whether a filename is a ROM this app will offer, case-insensitively: `.gb` or
 // `.gbc` and nothing else. A card holds box art, readmes and save files beside
 // the games.

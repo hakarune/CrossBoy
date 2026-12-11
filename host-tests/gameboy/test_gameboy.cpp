@@ -135,6 +135,27 @@ void testTheTempAndBackupPathsHangOffTheSave() {
   CHECK(!tempSavePathFor("/Games/GB/ZELDA.sav", small, sizeof(small)));
 }
 
+void testAnInterruptedSaveIsLoadedFromWhatItLeft() {
+  // Every state the write / stage / promote / remove sequence can stop in.
+  // Nothing written yet, or a first save that died mid-write: a new game.
+  CHECK(saveSourceFor(false, false, false) == SaveSource::None);
+  // Finished, or stopped after the promote with the backup still there.
+  CHECK(saveSourceFor(true, false, false) == SaveSource::Main);
+  CHECK(saveSourceFor(true, false, true) == SaveSource::Main);
+  // A later temp that never finished, or finished but was never staged: the
+  // save is still the newest complete copy.
+  CHECK(saveSourceFor(true, true, false) == SaveSource::Main);
+  CHECK(saveSourceFor(true, true, true) == SaveSource::Main);
+  // Power lost between the two renames: the save is gone, the temp is the
+  // newest copy and the backup the one before it.
+  CHECK(saveSourceFor(false, true, true) == SaveSource::Temp);
+  // A first save that died before its only rename.
+  CHECK(saveSourceFor(false, true, false) == SaveSource::Temp);
+  // The temp is unusable but the staged backup survived: the previous save,
+  // never zeros.
+  CHECK(saveSourceFor(false, false, true) == SaveSource::Backup);
+}
+
 void testOnlyGbAndGbcFilesAreOffered() {
   CHECK(isRomFilename("ZELDA.gb"));
   CHECK(isRomFilename("ZELDA.gbc"));
@@ -664,6 +685,7 @@ int main() {
   testTheHeaderDecidesWhetherAGameWantsColour();
   testSavePathsSitBesideTheRom();
   testTheTempAndBackupPathsHangOffTheSave();
+  testAnInterruptedSaveIsLoadedFromWhatItLeft();
   testOnlyGbAndGbcFilesAreOffered();
   testTheTitleComesOffTheHeaderAndIsPrintable();
 
