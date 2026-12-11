@@ -72,8 +72,13 @@ The picture is 160x144 drawn at 3x in portrait, centred, with a touch D-pad and
 A/B below it. Colour games run through a dither. The two side keys are A and B,
 and settings can swap them.
 
-Saves are written beside the ROM as `.sav` -- on a timer while you play, when
-you quit, and before the device sleeps. The game you played last gets a
+Each game keeps two saves beside the ROM. **SAVE** (`.sav`, the file other
+emulators read) is written when you pick SAVE in the menu, when you quit, and
+before the device sleeps. **AUTO-SAVE** (`.auto.sav`) is written every minute
+while you play, and is where a crashed game's last state goes, so neither the
+timer nor a crash can overwrite the save you made. If both exist and differ,
+opening the game asks which to continue from. A save interrupted by a power
+cut is recovered from its `.tmp` or `.bak` file. The game you played last gets a
 CONTINUE row at the top of the list. A cartridge with no battery says
 `NO BATTERY` rather than offering a save that would do nothing.
 
