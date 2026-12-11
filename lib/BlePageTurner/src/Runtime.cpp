@@ -434,14 +434,17 @@ bool tick(const Scene& s) {
     // to reset `attempted` on every pass, so a lease-exempt start the heap
     // refused re-spawned its start task at main-loop rate, with an error line
     // each time. Keeping it sticky bounds re-arms to the retry block below.
+    // The retry clock is part of that bookkeeping: cleared on every pass, the
+    // block re-armed it each pass and its retry never came due, so a refused
+    // start under a lease was never tried again.
     if (s.visit != visit.id || !config->enabled) {
       visit.attempted = false;
       visit.reconnectArmed = false;
       visit.manualConnect = false;
       visit.retries = 0;
+      visit.retryAtMs = 0;
     }
     router = Router();  // the settings screen may have changed the tables meanwhile
-    visit.retryAtMs = 0;
     // The time to link counts from this visit, not from when a radio left up by the last one started.
     idleSinceMs = 0;
     idleClockRunning = false;

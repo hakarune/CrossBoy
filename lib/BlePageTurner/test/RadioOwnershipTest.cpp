@@ -179,6 +179,45 @@ TEST_F(RadioOwnershipTest, ACardHandedToUsbStillWinsOverALease) {
   EXPECT_TRUE(bleturner::gamepadLeaseHeld());
 }
 
+TEST_F(RadioOwnershipTest, AStartTheHeapRefusedUnderALeaseIsRetriedAndRecovers) {
+  // The card took the radio down mid-game, and when it came back the heap was
+  // too small to start the stack again. Two ways to get this wrong: re-spawning
+  // the start on every main-loop pass (an error line per pass), or never trying
+  // again, which leaves a gamepad that cannot reconnect until the player leaves
+  // the game. The answer is the retry block: a few spaced attempts.
+  ASSERT_TRUE(enterGame());
+  Scene busy = game();
+  busy.storageBusy = true;
+  pass(busy);
+  ASSERT_FALSE(radio().running);
+  ASSERT_TRUE(bleturner::gamepadLeaseHeld());
+
+  const bleturner::Heap roomy = host().heap;
+  host().heap = {1000, 1000};
+  const auto startsLogged = [] {
+    size_t n = 0;
+    for (const auto& line : host().logs) n += line.find("Reader BLE start requested") != std::string::npos;
+    return n;
+  };
+  const size_t startsBefore = startsLogged();
+  for (int i = 0; i < 200; ++i) {  // 20 s of main loop at 10 Hz
+    pass(game());
+    radio().now += 100;
+  }
+  EXPECT_FALSE(radio().running);
+  const size_t attempts = startsLogged() - startsBefore;
+  EXPECT_GE(attempts, 2u);  // retried, not given up after one refusal
+  EXPECT_LE(attempts, 8u);  // spaced, not once per pass
+
+  host().heap = roomy;
+  for (int i = 0; i < 100 && !radio().running; ++i) {  // up to 10 s
+    pass(game());
+    radio().now += 100;
+  }
+  EXPECT_TRUE(radio().running);
+  EXPECT_TRUE(bleturner::gamepadLeaseHeld());
+}
+
 TEST_F(RadioOwnershipTest, AFailedTakeLeavesNothingToRelease) {
   // The stack itself fails to come up -- the radio is gone, busy or broken,
   // which is a different failure from the heap one below. Either way a lease
