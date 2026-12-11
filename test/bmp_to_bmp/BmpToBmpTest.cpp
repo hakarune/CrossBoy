@@ -60,9 +60,9 @@ std::vector<uint8_t> splitBmp(int width, int height, bool topDown, bool oneBit, 
 
 class BmpToBmpTest : public ::testing::Test {
  protected:
-  std::filesystem::path path =
-      std::filesystem::temp_directory_path() /
-      (std::string("crosspoint-bmp-to-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+  std::string path = (std::filesystem::temp_directory_path() /
+      (std::string("crosspoint-bmp-to-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()))
+          .string();
   HalFile file;
   void TearDown() override {
     file.close();

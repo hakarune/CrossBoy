@@ -38,11 +38,12 @@ uint32_t le32(const std::vector<uint8_t>& bytes, size_t at) {
 
 class GifBmpTest : public ::testing::Test {
  protected:
-  std::filesystem::path path;
+  std::string path;
   HalFile file;
   void SetUp() override {
-    path = std::filesystem::temp_directory_path() /
-           (std::string("crosspoint-gif-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+    path = (std::filesystem::temp_directory_path() /
+           (std::string("crosspoint-gif-bmp-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()))
+              .string();
     open(image());
   }
   void TearDown() override {
