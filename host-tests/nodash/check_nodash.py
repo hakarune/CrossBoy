@@ -13,6 +13,9 @@ ALLOWED = {
     # Upstream's own README, vendored as a record of what upstream says.
     # Rewriting its punctuation would make it stop being that record.
     "docs/crosspoint-readme.md",
+    # inkle's original ink script for The Intercept (MIT), vendored verbatim as
+    # the provenance record for the story the firmware plays. Same reason.
+    "assets_local/intercept/TheIntercept.original.ink",
     # A transliteration table. The key IS the em-dash: this is the code that
     # removes them from comic titles, so deleting it breaks the thing the rule
     # is asking for.
