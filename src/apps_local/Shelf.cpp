@@ -6,11 +6,13 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 #include "../activities/ActivityManager.h"
 #include "ShelfFolderActivity.h"
 #include "ShelfHidden.h"
+#include "ShelfView.h"
 #include "ShelfState.h"
 #include "battleship/BattleshipActivity.h"
 #include "calculator/CalculatorActivity.h"
@@ -157,6 +159,9 @@ constexpr char kStatePath[] = "/.crosspoint/shelf.cfg";
 // device's life, and the two have no reason to share a write, a buffer or a
 // parser -- shelf.cfg's is a fixed 96 bytes precisely because it is small.
 constexpr char kHiddenPath[] = "/.crosspoint/shelf-hidden.cfg";
+// Which folders were switched between grid and list. Tiny and rarely
+// written: a tap on the chip is the only writer.
+constexpr char kViewPath[] = "/.crosspoint/shelf-view.cfg";
 #endif
 
 // Where leave() sends an app. Set when an item is opened, read when it leaves.
@@ -398,6 +403,44 @@ bool openItem(const int folder, const int item, GfxRenderer& renderer, MappedInp
 // A folder's titles, by row, for the conversions in ShelfHidden.h.
 auto titlesOf(const int folder) {
   return [folder](const int i) { return kFolders[folder].items[i].title; };
+}
+
+namespace {
+// -1 until read: then 0 or 1 per folder.
+int viewChoice[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+bool viewLoaded = false;
+
+void ensureViewLoaded() {
+  if (viewLoaded) return;
+  viewLoaded = true;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!Storage.exists(kViewPath)) return;
+  const String text = Storage.readFile(kViewPath);
+  for (int f = 0; f < kFolderCount && f < 8; ++f) viewChoice[f] = parseView(text.c_str(), kFolders[f].title);
+#endif
+}
+}  // namespace
+
+bool showsGrid(const int folder) {
+  if (folder < 0 || folder >= kFolderCount || !kFolders[folder].grid) return false;
+  ensureViewLoaded();
+  return folder < 8 && viewChoice[folder] >= 0 ? viewChoice[folder] == 1 : true;
+}
+
+void setShowsGrid(const int folder, const bool grid) {
+  if (folder < 0 || folder >= kFolderCount || folder >= 8 || !kFolders[folder].grid) return;
+  ensureViewLoaded();
+  if (showsGrid(folder) == grid) return;
+  viewChoice[folder] = grid ? 1 : 0;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  String text;
+  for (int f = 0; f < kFolderCount && f < 8; ++f) {
+    if (viewChoice[f] < 0) continue;
+    text += kFolders[f].title;
+    text += viewChoice[f] == 1 ? " grid\n" : " list\n";
+  }
+  if (!Storage.writeFile(kViewPath, text)) LOG_ERR("SHELF", "Could not write %s", kViewPath);
+#endif
 }
 
 bool isHidden(const int folder, const int item) {

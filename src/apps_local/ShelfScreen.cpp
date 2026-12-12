@@ -11,6 +11,8 @@
 namespace shelfui {
 
 const char* const kDoneChip = "DONE";
+const char* const kListChip = "LIST";
+const char* const kGridChip = "GRID";
 
 // The chooser's caption, in the band the player bar leaves. The mode is
 // legible from the boxes alone once you are looking at them; this is for the
@@ -189,6 +191,17 @@ void drawGrid(toybox::Screen& screen, const MenuModel& model, const fui::Rect& b
 void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   const bool choosing = model.checks != nullptr;
 
+  // The GRID/LIST chip's word and width, worked out first: the title has to
+  // stop short of it, so the header needs the width before it lays out.
+  const bool showChip = model.canSwitchView && !choosing;
+  const char* chipWord = model.grid ? kListChip : kGridChip;
+  fui::TextStyle chipText = screen.theme().smallText;
+  chipText.font = toybox::kSmallFont;
+  chipText.color = fui::Color::White;
+  chipText.align = fui::TextAlign::Center;
+  const int16_t chipW =
+      showChip ? static_cast<int16_t>(screen.target().measureText(chipText.font, chipWord, chipText).width + 24) : 0;
+
   fui::HeaderProps header;
   header.title = model.title;
   header.borderEdges = fui::EdgesNone;
@@ -210,7 +223,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     // counter used to be placed by hand against the same arithmetic, in a
     // second copy, and a second copy is what goes wrong when the corner
     // changes.
-    header.rightReserve = static_cast<int16_t>(toybox::kIconSize + toybox::kGutter);
+    header.rightReserve = static_cast<int16_t>(toybox::kIconSize + toybox::kGutter +
+                                               (showChip ? chipW + toybox::kGutter : 0));
   }
   // The chip's label takes its COLOUR from the style's foreground -- button()
   // resolves it that way and ignores the colour on this style -- so what this
@@ -279,6 +293,23 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   // Paper, because the band is a filled black slab, and only while browsing:
   // the corner is DONE's while choosing.
   const int16_t markX = static_cast<int16_t>(panel.width - toybox::kIconSize - toybox::kMargin);
+
+  // The GRID/LIST chip, left of the mark: an outlined pill in paper, like the
+  // Wikipedia band's buttons. Registered after the band so it wins its square.
+  int16_t chipX = markX;
+  if (showChip) {
+    const char* word = chipWord;
+    constexpr int16_t kChipH = 40;
+    chipX = static_cast<int16_t>(markX - toybox::kGutter - chipW);
+    fui::ButtonProps chip;
+    chip.label = word;
+    chip.text = chipText;
+    chip.action = ActionToggleView;
+    chip.styles = toybox::bandOutlineStyles();
+    chip.radius = toybox::kPillRadius / 2;
+    chip.minTouchSize = 0;
+    screen.button(chip, fui::makeRect(chipX, toybox::bandCenterY(screen, kChipH), chipW, kChipH));
+  }
   if (!choosing && model.mark != nullptr) {
     const fui::Rect markRect =
         fui::makeRect(markX, toybox::bandCenterY(screen, toybox::kIconSize), toybox::kIconSize, toybox::kIconSize);
@@ -308,7 +339,7 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   // here in the same order, the way toybox::headerTitleWidth mirrors the rest
   // of that layout rather than guessing at it.
   if (model.pageCount > 1) {
-    int16_t cornerX = markX;
+    int16_t cornerX = chipX;
     if (choosing) {
       const int16_t chipW = static_cast<int16_t>(
           screen.target().measureText(header.trailingText.font, kDoneChip, header.trailingText).width + 20);

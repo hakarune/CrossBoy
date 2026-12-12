@@ -20,6 +20,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 PROBE="$ROOT/scripts_local/tree_freshness.sh"
 WORK="$(mktemp -d)"
+# Git Bash's mktemp can return a C:\... path; the probe's `[ -f ]`/`[ -x ]`
+# tests and bash redirections need the POSIX spelling. cygpath is MSYS-only.
+if command -v cygpath >/dev/null 2>&1; then WORK="$(cygpath -u "$WORK")"; fi
 trap 'rm -rf "$WORK"' EXIT
 
 checks=0

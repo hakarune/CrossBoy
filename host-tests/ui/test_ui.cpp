@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../../src/apps_local/ShelfScreen.h"
+#include "../../src/apps_local/ShelfView.h"
 #include "../../src/apps_local/battleship/BattleshipScreens.h"
 #include "../../src/apps_local/checkers/CheckersScreens.h"
 #include "../../src/apps_local/chess/ChessScreens.h"
@@ -4322,6 +4323,38 @@ void testTheGamesGridIsTwelveTilesThatOpenTheirGame() {
     CHECK(event.action == shelfui::ActionOpen);
     CHECK(event.value == 12 + i);
   }
+
+  // The GRID/LIST chip: on the grid it offers LIST, and a tap on it is the
+  // toggle, not the band's chooser.
+  model.canSwitchView = true;
+  Rendered chip;
+  buildShelf(chip, model);
+  CHECK(chip.target.drew(shelfui::kListChip));
+  CHECK(!chip.target.drew(shelfui::kGridChip));
+  bool chipAnswers = false;
+  for (int x = 280; x < 440 && !chipAnswers; x += 4) {
+    if (chip.tap(x, 38).action == shelfui::ActionToggleView) chipAnswers = true;
+  }
+  CHECK(chipAnswers);
+  CHECK(chip.tap(40, 38).action == shelfui::ActionBack);
+  CHECK(!chip.interactions.overflowed());
+
+  // On the list it offers GRID instead.
+  model.grid = false;
+  Rendered listed;
+  buildShelf(listed, model);
+  CHECK(listed.target.drew(shelfui::kGridChip));
+  CHECK(!listed.target.drew(shelfui::kListChip));
+  model.grid = true;
+
+  // shelf-view.cfg: the folder's line wins, junk and other folders do not.
+  CHECK(shelf::parseView("", "Games") == -1);
+  CHECK(shelf::parseView(nullptr, "Games") == -1);
+  CHECK(shelf::parseView("Games list\n", "Games") == 0);
+  CHECK(shelf::parseView("Games grid\r\n", "Games") == 1);
+  CHECK(shelf::parseView("Apps list\nGames grid\n", "Apps") == 0);
+  CHECK(shelf::parseView("Games gridX\nGamesgrid\n#Games list\n", "Games") == -1);
+  CHECK(shelf::parseView("Games list\nGames grid", "Games") == 1);
 
   // And the grid pages twelve at a time.
   const shelfui::Paging paging = shelfui::pagingFor(device(), toybox::themeTokens(), true, 29, true);

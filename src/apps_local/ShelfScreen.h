@@ -30,7 +30,15 @@ enum : fui::ActionId {
   // the chooser, so the chevron is registered after it and wins the taps on
   // its own square; it does what the Back key and the edge swipe do.
   ActionBack = 6,
+  // The GRID/LIST chip: switches the folder between the icon grid and the
+  // list. Registered after the band, like the chevron, so it wins its square.
+  ActionToggleView = 7,
 };
+
+// The chip's two words. Each names what a tap SWITCHES TO, the way a button
+// says what it does: the grid shows LIST, the list shows GRID.
+extern const char* const kListChip;
+extern const char* const kGridChip;
 
 // The icon grid: GAMES draws its items as big tiles, three across and four
 // down, so the folder can be used by someone who cannot read the names yet. A
@@ -147,6 +155,9 @@ struct MenuModel {
   // choosing: the chooser stays a list, because its boxes and labels are the
   // point of it. The caller pages with pagingFor(..., grid) to match.
   bool grid = false;
+  // Draw the GRID/LIST chip in the band. Only for a folder that has a grid, and
+  // not while choosing, where the chooser is always a list.
+  bool canSwitchView = false;
 };
 
 // How the folder's items divide into pages. See Paging above for why both

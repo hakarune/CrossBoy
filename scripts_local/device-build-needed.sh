@@ -371,7 +371,9 @@ if [ -n "$RANGE" ]; then
   if [ -z "$RANGE_BASE" ]; then
     cannot_answer "no merge base between the ends of $RANGE"
   fi
-  RANGE_CHANGED="$(git diff --name-only --no-renames "$RANGE_BASE" "$RANGE_B" 2>/dev/null | sed 's/ -> /\n/' | sed '/^$/d' | sort -u)" || RANGE_CHANGED=""
+  # awk rather than `sed 's/ -> /\n/'`: GNU sed on the Windows host rejects
+  # the newline replacement in some CRLF checkouts. The split is the same.
+  RANGE_CHANGED="$(git diff --name-only --no-renames "$RANGE_BASE" "$RANGE_B" 2>/dev/null | awk '{ n=split($0,a," -> "); for (i=1;i<=n;i++) if (a[i] != "") print a[i] }' | sort -u)" || RANGE_CHANGED=""
   if [ -z "$RANGE_CHANGED" ]; then
     if [ -n "$SHIPS" ]; then
       say "reaches a user: no (nothing changed in $RANGE)"
@@ -456,7 +458,7 @@ CHANGED="$(
   { git diff --name-only --no-renames "$BASE" HEAD 2>/dev/null
     git status --porcelain --ignore-submodules=untracked 2>/dev/null | sed 's/^...//'
     git status --porcelain 2>/dev/null | grep '^??' | sed 's/^?? //'
-  } | sed 's/ -> /\n/' | sed '/^$/d' | sort -u
+  } | awk '{ n=split($0,a," -> "); for (i=1;i<=n;i++) if (a[i] != "") print a[i] }' | sort -u
 )"
 
 if [ -z "$CHANGED" ]; then

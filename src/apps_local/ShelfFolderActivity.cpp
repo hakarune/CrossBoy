@@ -259,6 +259,11 @@ void ShelfFolderActivity::loop() {
     shelf::leave(renderer, mappedInput);
     return;
   }
+  if (event.action == shelfui::ActionToggleView) {
+    shelf::setShowsGrid(folder, !shelf::showsGrid(folder));
+    requestUpdate();
+    return;
+  }
   if (event.action == shelfui::ActionChoose) {
     setChoosing(!choosing);
     return;
@@ -316,7 +321,7 @@ void ShelfFolderActivity::render(RenderLock&&) {
   // boxes to the list rather than reshuffling it.
   // The grid pages twelve at a time and the chooser's list pages by rows, so
   // which one is showing decides the page size.
-  const bool grid = self.grid && !choosing;
+  const bool grid = shelf::showsGrid(folder) && !choosing;
   const shelfui::Paging paging = shelfui::pagingFor(device, tokens, self.showsDeviceName, itemCount, grid);
   rowsPerPage = paging.rowsPerPage;
   const int page = shelfui::pageFor(selected, rowsPerPage);
@@ -348,6 +353,7 @@ void ShelfFolderActivity::render(RenderLock&&) {
   model.page = page;
   model.pageCount = paging.pageCount;
   model.grid = grid;
+  model.canSwitchView = self.grid && !choosing;
   shelfui::buildMenu(screen, model);
 
   interactionsReady = true;

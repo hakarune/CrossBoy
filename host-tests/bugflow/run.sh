@@ -18,6 +18,10 @@ BOARD="$HERE/../../tools_local/board/board.py"
 # the same literal in a file that never sees it.
 ROOT_REAL="$(cd "$HERE/../.." && pwd)"
 WORK="$(mktemp -d)"
+# Git Bash's mktemp can return C:\..., and these paths are embedded in JSON
+# strings, where a backslash is an escape. The mixed form (C:/...) is valid
+# JSON and still a path Windows Python resolves.
+if command -v cygpath >/dev/null 2>&1; then WORK="$(cygpath -m "$WORK")"; fi
 trap 'rm -rf "$WORK"' EXIT
 
 [ -f "$GUARD" ] || { echo "FAIL cannot find $GUARD"; exit 1; }

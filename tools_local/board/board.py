@@ -60,7 +60,14 @@ server/board/supabase/migrations/20260907000100_reports_from_people.sql.
 
 import argparse
 import datetime as dt
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows: fcntl is Unix-only
+    fcntl = None
+    try:
+        import msvcrt
+    except ImportError:
+        msvcrt = None
 import hashlib
 import json
 import time
@@ -193,7 +200,11 @@ class FileStore:
     def lock(self):
         self.init()
         f = open(self.dir / ".lock", "w")
-        fcntl.flock(f, fcntl.LOCK_EX)
+        if fcntl is not None:
+            fcntl.flock(f, fcntl.LOCK_EX)
+        elif msvcrt is not None:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
         return f
 
     def _read(self, path):

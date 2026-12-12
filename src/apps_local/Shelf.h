@@ -126,6 +126,15 @@ bool isHidden(int folder, int item);
 // nothing should cost nothing.
 void setHidden(int folder, int item, bool hide);
 
+// Whether `folder` is showing its icon grid right now. Only a folder whose
+// registry entry allows a grid can show one; the header's GRID/LIST chip
+// flips it, and the choice is kept in /.crosspoint/shelf-view.cfg so it
+// survives a restart. False for anything out of range.
+bool showsGrid(int folder);
+void setShowsGrid(int folder, bool grid);
+
+// The file format is parsed by shelf::parseView, in ShelfView.h.
+
 // How many items `folder` is showing. Zero is allowed and is not a bug: the
 // folder draws its own empty state, which still carries the way back.
 int shownCount(int folder);
