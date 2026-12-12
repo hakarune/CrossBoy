@@ -17,6 +17,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "HalStorage.h"
 #include "StudyBridgeFile.h"
@@ -36,8 +37,23 @@ static int failures = 0;
 namespace {
 
 std::string freshCard() {
-  char pattern[] = "/tmp/study-bridge-XXXXXX";
-  const char* made = mkdtemp(pattern);
+  // /tmp is a POSIX path that a native Windows mkdtemp does not resolve.
+  // TEMP is the Windows equivalent; TMPDIR and /tmp remain the POSIX paths.
+#if defined(_WIN32)
+  const char* tmp = std::getenv("TEMP");
+  if (tmp == nullptr || tmp[0] == '\0') tmp = std::getenv("TMP");
+#else
+  const char* tmp = std::getenv("TMPDIR");
+  if (tmp == nullptr || tmp[0] == '\0') tmp = "/tmp";
+#endif
+  if (tmp == nullptr || tmp[0] == '\0') {
+    std::perror("no temporary directory");
+    std::exit(2);
+  }
+  std::string pattern = std::string(tmp) + "/study-bridge-XXXXXX";
+  std::vector<char> buffer(pattern.begin(), pattern.end());
+  buffer.push_back('\0');
+  const char* made = mkdtemp(buffer.data());
   if (made == nullptr) {
     std::perror("mkdtemp");
     std::exit(2);
@@ -73,7 +89,7 @@ void testAnExistingFolderAndStateAreReplacedNotRefused() {
   // there; the folder a deck made must not turn every later save into a
   // failure.
   Storage.root = freshCard();
-  CHECK(::mkdir((Storage.root + "/study").c_str(), 0777) == 0);
+  CHECK(makeDirectory((Storage.root + "/study").c_str()) == 0);
   CHECK(study::writeBridgeStateFile("{\"token\":\"old\"}"));
   CHECK(study::writeBridgeStateFile("{\"token\":\"new\"}"));
   CHECK(slurp(Storage.root + "/study/.bridge") == "{\"token\":\"new\"}");

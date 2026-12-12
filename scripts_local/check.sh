@@ -48,7 +48,15 @@ cd "$REPO"
 # can test against.
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-xteink}"
 
-TAG="$(printf '%s' "$REPO" | shasum | cut -c1-8)"
+# shasum is Perl and is absent from Git Bash on Windows; sha1sum or cksum
+# keeps the per-tree log key non-empty instead of producing xteink-check-.
+if command -v shasum >/dev/null 2>&1; then
+  TAG="$(printf '%s' "$REPO" | shasum | cut -c1-8)"
+elif command -v sha1sum >/dev/null 2>&1; then
+  TAG="$(printf '%s' "$REPO" | sha1sum | cut -c1-8)"
+else
+  TAG="$(printf '%s' "$REPO" | cksum | cut -d' ' -f1 | cut -c1-8)"
+fi
 # CHECK_OUTER_LOGS is set by a --committed run for the trial run it spawns, and
 # is the whole reason --committed stopped leaking a directory per invocation.
 #

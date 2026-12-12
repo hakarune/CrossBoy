@@ -120,11 +120,13 @@ newest="$(git -C "$repo" log --format='%h %s' -1 "$REF" 2>/dev/null || true)"
 rc=3
 detail="none of them reach a device image, but they can still change what the suites check"
 helper="$repo/scripts_local/device-build-needed.sh"
-if [ -n "$base" ] && [ -x "$helper" ]; then
+if [ -n "$base" ] && [ -f "$helper" ]; then
   # In a subshell cd'd to the repo: the helper uses plain `git`, so run from
   # anywhere else it classifies whatever tree the caller happens to be sitting
-  # in and answers confidently about the wrong repository.
-  if ( cd "$repo" && "$helper" --range "$base..$REF" --quiet >/dev/null 2>&1 ); then
+  # in and answers confidently about the wrong repository. Run it through bash:
+  # a checkout on a filesystem without an exec bit (Windows shared storage) is
+  # still a helper, and `[ -x ]` would silently fall through to "inert".
+  if ( cd "$repo" && bash "$helper" --range "$base..$REF" --quiet >/dev/null 2>&1 ); then
     rc=4
     detail="and they touch firmware, so the binaries this gate builds are not the ones being shipped"
   fi

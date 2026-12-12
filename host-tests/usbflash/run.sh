@@ -20,6 +20,14 @@
 #   USBFLASH_UNDER_TEST=/path/to/usb-flash.sh host-tests/usbflash/run.sh
 set -uo pipefail
 
+# usb-flash.sh enumerates the cable with macOS ioreg. On any other host this
+# suite cannot run, and its build-lock wait can stall the whole gate; skip it
+# explicitly rather than hanging or reporting a false failure.
+case "$(uname -s)" in
+  Darwin) ;;
+  *) echo "SKIP usbflash: usb-flash.sh uses macOS ioreg; run this suite on macOS."; exit 0 ;;
+esac
+
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SCRIPT="${USBFLASH_UNDER_TEST:-$ROOT/scripts_local/usb-flash.sh}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/usbflash-test.XXXXXX")"

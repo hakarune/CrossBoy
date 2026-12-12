@@ -62,7 +62,7 @@ def walk(subdir, exts):
         dirnames[:] = [d for d in dirnames if d not in skip]
         for name in filenames:
             if name.endswith(exts) and not name.endswith(".generated.h") and name not in GENERATED:
-                yield os.path.relpath(os.path.join(dirpath, name), root)
+                yield os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
 
 
 GENERATED = ("I18nStrings.cpp", "I18nStrings.h", "I18nKeys.h")
