@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "../ui/ToyboxFormat.h"
+#include "../ui/ToyboxIcons.h"
 
 namespace gbui {
 
@@ -24,6 +25,22 @@ void toyboxChrome(toybox::Screen& screen, const char* title, const char* rightLa
   header.subtitleText.color = fui::Color::White;
   header.subtitleText.align = fui::TextAlign::Right;
   header.borderEdges = fui::EdgesNone;
+  // A back chevron on every screen, as Wikipedia's band wears it: white on the
+  // black band with a hairline outline. Swipe and the Back key still work; this
+  // is for when a tap is easier, and in the emulator it is the only way out.
+  fui::StyleSet back;
+  back.explicitlySet = true;
+  back.normal.background = fui::Paint::solid(fui::Color::Black);
+  back.normal.foreground = fui::Paint::solid(fui::Color::White);
+  back.normal.border = fui::Paint::solid(fui::Color::White);
+  back.normal.borderWidth = toybox::kHairline;
+  back.selected = back.normal;
+  back.focused = back.normal;
+  back.active = back.normal;
+  header.leadingIcon = fui::bitmapFromIcon(icon_wiki_back_32);
+  header.leadingAction = ActionBack;
+  header.leadingStyles = back;
+  header.leadingRadius = toybox::kPillRadius / 2;
   toybox::absoluteChrome(screen);
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{toybox::kGutter * 3, toybox::kMargin, toybox::kMargin, toybox::kMargin});
@@ -137,7 +154,7 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   rows[static_cast<int>(MenuRow::Settings)].label = "SETTINGS";
   rows[static_cast<int>(MenuRow::Settings)].actionValue = static_cast<int16_t>(MenuRow::Settings);
   rows[static_cast<int>(MenuRow::Quit)].label = "QUIT";
-  rows[static_cast<int>(MenuRow::Quit)].subtitle = "SAVES FIRST";
+  rows[static_cast<int>(MenuRow::Quit)].subtitle = "SAVES, THEN BACK TO YOUR GAMES";
   rows[static_cast<int>(MenuRow::Quit)].actionValue = static_cast<int16_t>(MenuRow::Quit);
 
   fui::ListProps list;

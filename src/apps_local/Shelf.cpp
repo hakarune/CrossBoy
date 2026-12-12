@@ -60,6 +60,10 @@ namespace {
 // rather than literalness: a crown, a hull, a grid and a card suit share no
 // shape, so a row is scannable before the label is read.
 constexpr shelf::Item kGames[] = {
+    // First, by request: the emulator is the headline game. The appended-row
+    // rule below is about not moving rows; this one move was asked for. The
+    // open game and hidden games are keyed by title, so neither shifts.
+    {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
     {"CHESS", &icon_chess_32, &ChessActivity::create},
     {"BATTLESHIP", &icon_battleship_32, &BattleshipActivity::create},
     {"CONNECTIONS", &icon_connections_32, &ConnectionsActivity::create},
@@ -89,7 +93,6 @@ constexpr shelf::Item kGames[] = {
     // moves every one of them under a thumb that knows where they were.
     {"TIC TAC TOE", &icon_tictactoe_32, &TicTacToeActivity::create},
     {"HANGMAN", &icon_hangman_32, &HangmanActivity::create},
-    {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

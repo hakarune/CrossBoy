@@ -38,6 +38,10 @@ enum : fui::ActionId {
   ActionControllersDone = 8,
   // "Continue from": the value is a gameboy::SaveSlot.
   ActionSaveSlotRow = 9,
+  // The chevron at the left of every header band. It does exactly what the
+  // Back key and the left-edge swipe do on that screen, so a tap is never a
+  // different route out than the key.
+  ActionBack = 10,
 };
 
 struct LibraryModel {

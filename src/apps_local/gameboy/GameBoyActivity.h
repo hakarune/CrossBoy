@@ -194,6 +194,9 @@ class GameBoyActivity final : public Activity {
   void pumpControllers();
   void activateControllersRow(int index);
   void closeControllers();
+  // What Back does on the current screen; the key, the swipe and the header
+  // chevron all call it.
+  void goBack();
   // The current screen state, for buildControllers().
   void fillControllersModel(gbui::ControllersModel& model);
   // One gamepad report merged into the joypad. LEVEL state: the newest frame
