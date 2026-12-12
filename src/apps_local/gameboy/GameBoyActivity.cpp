@@ -2016,7 +2016,17 @@ bool GameBoyActivity::drawGameFramePortrait(const uint8_t* source, uint8_t* fram
 void GameBoyActivity::drawControls() {
   const uint8_t currentMask = static_cast<uint8_t>(physicalJoypadMask | touchJoypadMask | gamepadJoypadMask);
 
-  renderer.drawRect(gameX - 1, gameY - 1, gameW + 2, gameH + 2, true);
+  // The frame sits one pixel outside the game. In portrait at 3x the game is
+  // 480 wide and fills the screen, so there is no room for the side edges:
+  // drawing them put a column at x=480, past the panel, and logged one GFX
+  // range error per row on every redraw. Draw only the edges that fit.
+  const int screenW = renderer.getScreenWidth();
+  if (gameX >= 1 && gameX + gameW < screenW) {
+    renderer.drawRect(gameX - 1, gameY - 1, gameW + 2, gameH + 2, true);
+  } else {
+    renderer.drawLine(gameX, gameY - 1, gameX + gameW - 1, gameY - 1, true);
+    renderer.drawLine(gameX, gameY + gameH, gameX + gameW - 1, gameY + gameH, true);
+  }
   // 16, not 8. host-tests/fmtwidth reasons about the TYPE rather than the
   // range: "%u" of an unsigned can print ten digits, plus the escaped percent
   // and the terminator, so an 8-byte buffer is provably too small even though a
