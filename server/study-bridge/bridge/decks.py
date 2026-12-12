@@ -87,7 +87,9 @@ def face_files() -> set[str]:
     if _FACE_FILES is None:
         import ast
 
-        tree = ast.parse((TOOLS / "make_fonts.py").read_text())
+        # The source file is UTF-8. Python only defaults to it on POSIX; on
+        # Windows read_text() would use cp1252 and die on any non-ASCII byte.
+        tree = ast.parse((TOOLS / "make_fonts.py").read_text(encoding="utf-8"))
         for node in tree.body:
             if (
                 isinstance(node, ast.Assign)

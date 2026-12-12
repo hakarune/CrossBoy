@@ -23,6 +23,16 @@ trap 'rm -rf "$WORK"' EXIT
 
 [ -f "$CHECK" ] || { echo "FAIL cannot find $CHECK"; exit 1; }
 
+# Git Bash on Windows has no pgrep, no lsof and a ps without -o, and chmod -x
+# does not remove execute permission from a file. The blocks those tools drive
+# are POSIX-only instruments; on this host they cannot measure anything, and a
+# FAIL here would describe the port, not check.sh. They skip loudly and keep
+# the rest of the suite running.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) WINHOST=1 ;;
+  *) WINHOST=0 ;;
+esac
+
 # Lift the gate out of check.sh. Anchored on the message it prints and then
 # walked back to the top-level `if` above it, rather than matched against the
 # condition's text: the condition is the part under test, and an extractor that
@@ -648,6 +658,9 @@ probe() {  # the production form, lifted from check.sh so it cannot drift
   grep -o 'pgrep -fl "\[b\]in/pio run"[^;]*grep -q \.' "$CHECK" | head -1
 }
 
+if [ "$WINHOST" -eq 1 ]; then
+  echo "  SKIP  no pgrep on this host; check.sh's liveness probe cannot be exercised"
+else
 checks=$((checks + 1))
 probe_expr="$(probe)"
 if [ -z "$probe_expr" ]; then
@@ -664,6 +677,7 @@ else
     echo "FAIL checksh  the liveness probe did not see a running device build -- it is reporting a constant, not measuring"
   fi
   kill "$probe_target" 2>/dev/null; wait "$probe_target" 2>/dev/null
+fi
 fi
 
 # The counting form that started all this must never come back: on macOS it
@@ -963,11 +977,15 @@ else
     echo "FAIL checksh  scope/missing tool: an inert diff skipped the builds with no rule present (ran [$devs])"; }
 
   scope_fixture site/index.html
-  chmod -x "$WORK/scoperepo/scripts_local/device-build-needed.sh"
-  devs="$(scope_loop "1" "")"
-  checks=$((checks + 1))
-  [ "$devs" = "$(scope_expected 1)" ] || { failed=$((failed + 1))
-    echo "FAIL checksh  scope/non-executable tool: an inert diff skipped the builds (ran [$devs])"; }
+  if [ "$WINHOST" -eq 1 ]; then
+    echo "  SKIP  chmod -x has no meaning in Git Bash on Windows; a file without an exec bit still runs"
+  else
+    chmod -x "$WORK/scoperepo/scripts_local/device-build-needed.sh"
+    devs="$(scope_loop "1" "")"
+    checks=$((checks + 1))
+    [ "$devs" = "$(scope_expected 1)" ] || { failed=$((failed + 1))
+      echo "FAIL checksh  scope/non-executable tool: an inert diff skipped the builds (ran [$devs])"; }
+  fi
 
   # The escape hatch, so a skip is never something a human cannot overrule.
   scope_fixture site/index.html
@@ -1922,11 +1940,14 @@ fi
 # relative path -- and nearly killed two siblings' builds. Only each pid's
 # WORKING DIRECTORY distinguished them, so that is what whose-gate.sh resolves.
 WG="$HERE/../../scripts_local/whose-gate.sh"
-checks=$((checks + 1))
-if [ ! -x "$WG" ]; then
+if [ "$WINHOST" -eq 1 ]; then
+  echo "  SKIP  no pgrep/lsof on this host; whose-gate.sh's process resolution cannot be exercised"
+elif [ ! -x "$WG" ]; then
+  checks=$((checks + 1))
   failed=$((failed + 1))
   echo "FAIL checksh  scripts_local/whose-gate.sh is missing or not executable"
 else
+  checks=$((checks + 1))
   mkdir -p "$WORK/faketree/scripts_local" "$WORK/othertree/scripts_local"
   ( cd "$WORK/faketree" && exec sleep 25 ) &
   WGPID=$!
@@ -2171,6 +2192,9 @@ onegate_run() {  # echoes refused|proceeded and leaves $WORK/onegate.out
 }
 rm -f "$WORK/xteink-check-onegate.running"
 checks=$((checks + 1)); [ "$(onegate_run)" = proceeded ] || { failed=$((failed + 1)); echo "FAIL checksh  one gate: a free tree was refused: $(cat "$WORK/onegate.refused" 2>/dev/null)"; }
+if [ "$WINHOST" -eq 1 ]; then
+  echo "  SKIP  ps without -o on this host; the living-check.sh refusal cannot be exercised"
+else
 # the holder is a living check.sh: a sleeper wearing the name
 bash -c 'exec -a check.sh sleep 30' & SLEEPER=$!
 sleep 0.2
@@ -2181,6 +2205,7 @@ kill "$SLEEPER" 2>/dev/null; wait "$SLEEPER" 2>/dev/null
 # a dead holder: the sleeper's pid, now gone
 echo "$SLEEPER" >"$WORK/xteink-check-onegate.running"
 checks=$((checks + 1)); [ "$(onegate_run)" = proceeded ] || { failed=$((failed + 1)); echo "FAIL checksh  one gate: a dead holder's lock was not taken over"; }
+fi
 # a living pid that is not a check.sh (reused pid) is taken over too
 sleep 30 & OTHER=$!
 echo "$OTHER" >"$WORK/xteink-check-onegate.running"

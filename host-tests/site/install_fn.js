@@ -8,7 +8,10 @@
 const fs = require("fs");
 const path = require("path");
 const root = process.argv[2];
-const src = fs.readFileSync(path.join(root, "site/assets/install.js"), "utf8");
+// CRLF is a checkout artefact on Windows, not a property of the page: every
+// pattern below is written against LF, and a clean checkout there has CRLF.
+const src = fs.readFileSync(path.join(root, "site/assets/install.js"), "utf8")
+  .replace(/\r\n/g, "\n");
 
 // The table, installError() and friendly() are one block; userSide() reads
 // the same table. Both are lifted out together, with the page's `state`

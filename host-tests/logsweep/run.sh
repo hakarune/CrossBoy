@@ -259,9 +259,14 @@ python3 - "$CHECK" > "$WORK/logspath.sh" 2>/dev/null <<'PY'
 import sys
 lines = open(sys.argv[1]).read().splitlines()
 keep = [l for l in lines
-        if l.startswith('TAG=') or (l.startswith('LOGS=') and 'xteink-check-' in l)]
-if len(keep) != 2:
-    raise SystemExit('expected one TAG= and one LOGS= assignment, got %d' % len(keep))
+        if l.strip().startswith('TAG=') or (l.strip().startswith('LOGS=') and 'xteink-check-' in l)]
+# check.sh picks its hash tool with an if/elif chain, so a host without shasum
+# (Git Bash on Windows) has several TAG= lines; sourcing them in order leaves
+# the last, platform-appropriate one in force. What must be unique is LOGS.
+tags = [l for l in keep if l.strip().startswith('TAG=')]
+logs = [l for l in keep if l.strip().startswith('LOGS=')]
+if not tags or len(logs) != 1:
+    raise SystemExit('expected at least one TAG= and exactly one LOGS= assignment, got %d' % len(keep))
 print("\n".join(keep))
 PY
 

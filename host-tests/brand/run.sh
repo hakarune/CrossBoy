@@ -339,13 +339,22 @@ check(not missing, "every language defines the wordmark", ", ".join(missing))
 # that comes back saying CrossPoint still fails.
 # ---------------------------------------------------------------------------
 def literal_of(pattern, label, required=True):
-    out = subprocess.run(
-        ["grep", "-rhoE", pattern, os.path.join(root, "src"), os.path.join(root, "lib")],
-        capture_output=True, text=True,
-    ).stdout.strip().splitlines()
+    # Python, not a grep subprocess: Git's grep receives MSYS paths and ERE
+    # escapes differently depending on which grep Windows Python finds first.
+    rx = re.compile(pattern)
+    out = []
+    for top in ("src", "lib"):
+        for dirpath, _, names in os.walk(os.path.join(root, top)):
+            for name in names:
+                try:
+                    text = open(os.path.join(dirpath, name), encoding="utf-8",
+                                errors="replace").read()
+                except OSError:
+                    continue
+                out.extend(m.group(0) for m in rx.finditer(text))
     if required:
         check(bool(out), f"{label} is still defined somewhere",
-              "grep found nothing -- has it been renamed away?")
+              "no source matched -- has it been renamed away?")
     for line in out:
         check("crosspoint" not in line.lower(), f"{label} does not say CrossPoint", line.strip())
 

@@ -68,10 +68,35 @@ def build():
     return buf.getvalue()
 
 
+def same_content(path):
+    """What "current" means, without depending on the zlib build.
+
+    The zip's raw bytes include deflate output, and zlib versions (and so
+    Python versions) do not promise identical compressed bytes for identical
+    input. A byte compare therefore calls a content-identical zip stale on a
+    host whose Python differs from the one that last wrote it. Compare what the
+    page actually reads: names, timestamps, modes and each member's bytes.
+    """
+    try:
+        with zipfile.ZipFile(path) as have:
+            if sorted(have.namelist()) != sorted(MEMBERS):
+                return False
+            for member in MEMBERS:
+                info = have.getinfo(member)
+                if info.date_time != (2020, 1, 1, 0, 0, 0):
+                    return False
+                if info.external_attr != 0o644 << 16:
+                    return False
+                if have.read(member) != (REPO / member).read_bytes():
+                    return False
+            return True
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False
+
+
 def main():
-    data = build()
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_bytes() != data:
+        if not same_content(OUT):
             print(
                 f"{OUT.relative_to(REPO)} is stale --"
                 " run tools_local/study/sync_site.py"
@@ -79,6 +104,7 @@ def main():
             return 1
         print("tools.zip is current")
         return 0
+    data = build()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_bytes(data)
     print(f"wrote {OUT.relative_to(REPO)} ({len(data) / 1024:.0f} KB)")

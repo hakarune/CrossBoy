@@ -21,6 +21,14 @@ import zim  # noqa: E402
 import zim_article  # noqa: E402
 import zim_source  # noqa: E402
 
+# compression.zstd is standard library from Python 3.14. CI runs 3.14, but a
+# laptop may have an older interpreter; the stored-cluster cases still run, and
+# only the zstd round trip is skipped rather than failing the whole discovery.
+try:
+    from compression import zstd as _zstd
+except ImportError:  # pragma: no cover - depends on the host interpreter
+    _zstd = None
+
 FIX = os.path.join(HERE, "fixtures", "zim_de")
 DE = languages.profile("de")
 ALLOWED = {
@@ -81,9 +89,9 @@ def write_zim(path, entries, clusters, mimes, compress=0):
             offs.append(offs[-1] + len(b))
         raw = struct.pack(f"<{n + 1}I", *offs) + b"".join(blobs)
         if compress == 5:
-            from compression import zstd
-
-            raw = zstd.compress(raw)
+            if _zstd is None:
+                raise unittest.SkipTest("compression.zstd needs Python 3.14")
+            raw = _zstd.compress(raw)
         blobs_out.append(bytes([compress or 1]) + raw)
     header_len = 80
     mime_pos = header_len

@@ -45,6 +45,21 @@
 //
 //   host-tests/fontguard/run.sh
 
+#if defined(_WIN32)
+// Windows has no mmap/mprotect, but it does have the same instrument one call
+// down: VirtualAlloc commits the array and VirtualProtect turns the pages after
+// it into PAGE_NOACCESS. A stray read then faults at the same byte it does on
+// POSIX; only the handler below is POSIX-specific.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <io.h>
+#include <process.h>
+#else
 #include <sys/mman.h>
 #include <unistd.h>
 
@@ -53,6 +68,7 @@
 // ubuntu-latest, so take whichever the platform actually has.
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
+#endif
 #endif
 
 #include <csignal>
@@ -82,10 +98,29 @@ class GuardedArray {
   static constexpr size_t kGuardPages = 8;
 
   explicit GuardedArray(size_t count) : count_(count) {
+#if defined(_WIN32)
+    SYSTEM_INFO info;
+    GetSystemInfo(&info);
+    const size_t pageSize = static_cast<size_t>(info.dwPageSize);
+#else
     const size_t pageSize = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+#endif
     const size_t bytes = count * sizeof(T);
     const size_t dataPages = (bytes + pageSize - 1) / pageSize;
     mapLen_ = (dataPages + kGuardPages) * pageSize;
+#if defined(_WIN32)
+    base_ = static_cast<char*>(VirtualAlloc(nullptr, mapLen_, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    if (base_ == nullptr) {
+      fprintf(stderr, "VirtualAlloc failed (%lu)\n", static_cast<unsigned long>(GetLastError()));
+      abort();
+    }
+    char* const guard = base_ + dataPages * pageSize;
+    DWORD previous = 0;
+    if (VirtualProtect(guard, kGuardPages * pageSize, PAGE_NOACCESS, &previous) == 0) {
+      fprintf(stderr, "VirtualProtect failed (%lu)\n", static_cast<unsigned long>(GetLastError()));
+      abort();
+    }
+#else
     base_ = static_cast<char*>(mmap(nullptr, mapLen_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
     if (base_ == MAP_FAILED) {
       perror("mmap");
@@ -96,6 +131,7 @@ class GuardedArray {
       perror("mprotect");
       abort();
     }
+#endif
     // Flush against the guard. sizeof(T) is a multiple of alignof(T) and the
     // page size is a multiple of both, so this stays correctly aligned.
     //
@@ -107,7 +143,11 @@ class GuardedArray {
     for (size_t i = 0; i < count; i++) new (&ptr_[i]) T();
   }
   ~GuardedArray() {
+#if defined(_WIN32)
+    if (base_ != nullptr) VirtualFree(base_, 0, MEM_RELEASE);
+#else
     if (base_ != MAP_FAILED) munmap(base_, mapLen_);
+#endif
   }
   GuardedArray(const GuardedArray&) = delete;
   GuardedArray& operator=(const GuardedArray&) = delete;
@@ -117,7 +157,11 @@ class GuardedArray {
   size_t count() const { return count_; }
 
  private:
+#if defined(_WIN32)
+  char* base_ = nullptr;
+#else
   char* base_ = static_cast<char*>(MAP_FAILED);
+#endif
   size_t mapLen_ = 0;
   T* ptr_ = nullptr;
   size_t count_ = 0;
@@ -125,6 +169,22 @@ class GuardedArray {
 
 // A trap here is the finding, not a crash to debug: say so in the log, because
 // check.sh surfaces lines matching FAIL and nothing else.
+#if defined(_WIN32)
+static LONG WINAPI onFault(EXCEPTION_POINTERS* info) {
+  // A vectored handler sees every exception; only the access violation that a
+  // guard page raises is this suite's answer, and everything else must keep
+  // unwinding normally.
+  if (info->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+  static const char msg[] =
+      "FAIL fontguard  access violation on a guard page: the decoder read past the end of a font array "
+      "(groups[] or glyphToGroup[]). That is the out-of-bounds read this suite exists to catch.\n";
+  _write(2, msg, sizeof(msg) - 1);
+  _exit(1);
+  return EXCEPTION_EXECUTE_HANDLER;
+}
+#else
 static void onFault(int) {
   static const char msg[] =
       "FAIL fontguard  SIGSEGV on a guard page: the decoder read past the end of a font array "
@@ -133,6 +193,7 @@ static void onFault(int) {
   (void)n;
   _exit(1);
 }
+#endif
 
 static int checks = 0;
 static int failed = 0;
@@ -431,8 +492,14 @@ static const NamedTest kTests[] = {
 // every later case goes unobserved -- which would leave half the fix resting on
 // an assumption rather than on a result.
 int main() {
+#if defined(_WIN32)
+  AddVectoredExceptionHandler(1, onFault);
+#else
   signal(SIGSEGV, onFault);
+#ifdef SIGBUS
   signal(SIGBUS, onFault);
+#endif
+#endif
 
   const char* only = getenv("FONTGUARD_ONLY");
   bool ran = false;

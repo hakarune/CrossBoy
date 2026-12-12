@@ -78,11 +78,16 @@ def run(project, environ):
 def _workspace_above(start):
     """Mirror of the guard's marker walk, for asserting the fixture is honest."""
     d = os.path.abspath(start)
-    while d != "/":
+    while True:
         if os.path.exists(os.path.join(d, ".xteink-workspace")):
             return d
-        d = os.path.dirname(d)
-    return None
+        # A root is its own parent: "/" on POSIX, "C:\\" on Windows. Testing
+        # for "/" alone never reaches the second and spins here, which is the
+        # same bug this helper exists to catch in the guard.
+        parent = os.path.dirname(d)
+        if parent == d:
+            return None
+        d = parent
 
 
 def case(label, expect_allowed, project, environ):

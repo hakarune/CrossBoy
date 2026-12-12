@@ -94,9 +94,10 @@ import importlib.util, os, sys, time
 spec = importlib.util.spec_from_file_location("pg", sys.argv[1])
 pg = importlib.util.module_from_spec(spec); spec.loader.exec_module(pg)
 proc = pg.popen_group([sys.executable, "-c", "import time; time.sleep(30)"])
-child_pgid = os.getpgid(proc.pid)
-if child_pgid == os.getpgrp() or child_pgid != proc.pid:
-    sys.exit(2)                        # start_new_session did not take
+if os.name != "nt":
+    child_pgid = os.getpgid(proc.pid)
+    if child_pgid == os.getpgrp() or child_pgid != proc.pid:
+        sys.exit(2)                    # start_new_session did not take
 pg.reap(proc); time.sleep(0.2)
 sys.exit(0 if proc.poll() is not None else 1)   # child must be gone
 PY
@@ -105,13 +106,16 @@ done
 
 # --- the shell guard, lifted out of each sim_stack.sh ----------------------
 echo "sim_stack.sh require_free_port (lifted, vs a real foreign listener)"
-if ! command -v nc >/dev/null 2>&1; then
+if ! command -v nc >/dev/null 2>&1 || { nc -h 2>&1 || true; } | grep -qi busybox; then
   # A skip on a laptop, a failure in CI, same rule as host-tests/qastack: the
-  # guard is written with nc and cannot be exercised without it.
+  # guard is written with `nc -z` and cannot be exercised without it. BusyBox's
+  # nc (the one w64devkit puts on PATH on Windows) has no -z at all and exits 0
+  # after printing usage, so a guard lifted over it would report a held port as
+  # free -- the worst possible instrument for this check.
   if [ -n "${CI:-}" ]; then
-    bad "no nc on PATH; the shell guard cannot be exercised (a skip is a failure in CI)"
+    bad "no netcat with -z on PATH; the shell guard cannot be exercised (a skip is a failure in CI)"
   else
-    echo "  SKIP  no nc on PATH; sim_stack.sh's nc-based guard cannot be exercised"
+    echo "  SKIP  no netcat with -z on PATH; sim_stack.sh's nc-based guard cannot be exercised"
   fi
 else
   for SS in "$ROOT/server/read-bridge/tests/sim_stack.sh" "$ROOT/server/study-bridge/tests/sim_stack.sh"; do

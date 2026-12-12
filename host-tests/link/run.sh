@@ -7,6 +7,22 @@
 #   host-tests/link/run.sh
 set -e
 cd "$(dirname "$0")"
+# The transport half binds real UDP sockets through <sys/socket.h> and
+# <arpa/inet.h>. Those headers do not exist in Git Bash, and the desktop
+# simulator that shares this transport cannot build on Windows either, so there
+# is no host here that could exercise it. The protocol half would still build,
+# but a suite that runs half its assertions and reports green is worse than a
+# skip that says why.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if [ -n "${CI:-}" ]; then
+      echo "FAIL link: the host radio uses POSIX UDP sockets, and CI must run this suite on macOS or Linux."
+      exit 1
+    fi
+    echo "SKIP link: the host radio uses POSIX UDP sockets; run this suite on macOS or Linux."
+    exit 0
+    ;;
+esac
 # Keyed to this checkout, not just the suite name. Two worktrees sharing
 # one build dir means one tree can run -- and pass -- a binary the other
 # built, which is a green suite whose source is not even present.

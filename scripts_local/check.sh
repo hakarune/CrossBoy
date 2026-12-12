@@ -832,8 +832,14 @@ for gcc_dir in host-tests/*/; do
 done
 # --- gcc suites end ---
 GCC=""
-for candidate in g++-16 g++-15 g++-14 g++-13; do
-  command -v "$candidate" >/dev/null 2>&1 && GCC="$candidate" && break
+for candidate in g++-16 g++-15 g++-14 g++-13 g++; do
+  command -v "$candidate" >/dev/null 2>&1 || continue
+  # A plain `g++` on macOS is Apple clang wearing the name. The versioned
+  # Homebrew names are tried first; accept the unversioned one only when it
+  # really says GCC, which is the case on a Windows w64devkit host.
+  case "$("$candidate" --version 2>/dev/null | head -1)" in
+    *GCC*) GCC="$candidate"; break ;;
+  esac
 done
 if [ -z "$GCC" ]; then
   printf "  %-12s SKIPPED -- no real GCC on PATH (/usr/bin/g++ is Apple clang).\n" "gcc"
@@ -1027,9 +1033,15 @@ do
   [ -d "$BRIDGE_DIR" ] || continue
 
   BRIDGE_PY="$BRIDGE_DIR/.venv/bin/python"
+  # uv lays a venv out per platform: bin/python on POSIX, Scripts/python.exe on
+  # Windows. Without this, every bridge suite on a Windows host fails as "no
+  # venv" even after uv built one.
+  [ -x "$BRIDGE_PY" ] || BRIDGE_PY="$BRIDGE_DIR/.venv/Scripts/python.exe"
   if [ ! -x "$BRIDGE_PY" ] && command -v uv > /dev/null 2>&1; then
-    (cd "$BRIDGE_DIR" && uv venv .venv --quiet \
-      && uv pip install --python .venv/bin/python --quiet -r requirements.txt) \
+    # --allow-existing: a venv left by an interrupted run is usable; re-creating
+    # it would fail and skip the dependency install underneath.
+    (cd "$BRIDGE_DIR" && uv venv .venv --quiet --allow-existing \
+      && uv pip install --python "$BRIDGE_PY" --quiet -r requirements.txt) \
       > "$LOGS/$BRIDGE_LABEL-venv.log" 2>&1 || true
   fi
   if [ -x "$BRIDGE_PY" ]; then

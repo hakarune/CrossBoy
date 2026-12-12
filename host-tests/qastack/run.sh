@@ -49,6 +49,12 @@ skip() {
 # and this suite would pass while proving nothing, which is the failure mode this
 # whole file exists to refuse.
 command -v nc >/dev/null 2>&1 || skip "no nc on PATH; qa_stack.sh's port wait cannot be exercised"
+# BusyBox's nc (w64devkit on Windows) has no -z and exits 0 after printing
+# usage, so the holder readiness probe below would never be true -- or worse,
+# always true. A netcat that cannot report "a listener answers here" cannot
+# exercise down()'s wait.
+{ nc -h 2>&1 || true; } | grep -qi busybox \
+  && skip "BusyBox nc has no -z; qa_stack.sh's port wait cannot be exercised"
 
 WORK="$(mktemp -d)"
 trap 'for p in "$WORK"/*.pid; do [ -f "$p" ] && kill -9 "$(cat "$p")" 2>/dev/null; done; rm -rf "$WORK"' EXIT

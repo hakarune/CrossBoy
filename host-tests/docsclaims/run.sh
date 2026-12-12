@@ -189,7 +189,12 @@ EXEMPT = {
 # default and linked from nowhere in this fork's AGENTS.md; a raw build is
 # refused by the guard hook here whatever it says.
 SKIP_DIRS = {".git", ".pio", "freeink-sdk", "node_modules", "fs_agent",
-             "fs_mario", "qa-artifacts", "emulator", ".cache", "archive", ".agents"}
+             "fs_mario", "qa-artifacts", "emulator", ".cache", "archive", ".agents",
+             # A git worktree under .claude/ is another session's checkout, not
+             # this tree. Its files carry a different relative path, so the
+             # upstream-README exemption above stops matching them and the scan
+             # fails on a copy of a file this tree already exempts.
+             ".claude"}
 # Deliberately NOT fence-aware. Fence tracking was a toggle that a nested or
 # `~~~` block desynced silently, and it made a four-space indented code block
 # invisible. The whole tree has exactly one env-less invocation outside a fence

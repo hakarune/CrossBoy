@@ -21,5 +21,9 @@
 # the key is there, and it has to be the SAME SENTENCE on both surfaces.
 set -e
 cd "$(dirname "$0")"
+# tzdata: zoneinfo reads the operating system's IANA database. macOS and Linux
+# have one; Windows does not, so the schedule test's named timezone fails there
+# before it reaches any live-service code. Pulling it in here is test-only and
+# changes nothing the bridge ships with.
 FRIDGE_DATA="${TMPDIR:-/tmp}/fridge-host-test-$$" \
-  uv run --quiet --with fastapi --with httpx python test_fridge.py
+  uv run --quiet --with fastapi --with httpx --with tzdata python test_fridge.py

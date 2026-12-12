@@ -10,6 +10,22 @@
 #   host-tests/bugflow/run.sh
 set -uo pipefail
 
+# The workspace hooks are POSIX instruments: they resolve a pid's working
+# directory through pgrep/lsof, and the claimant note is keyed with a '|' in the
+# filename, which NTFS cannot create. Porting all of that is a change to the
+# tool being tested, not to this suite; Git Bash on Windows is not a host the
+# workspace runs on. Skip it loudly there and keep CI (Linux) running it.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if [ -n "${CI:-}" ]; then
+      echo "FAIL bugflow: this suite needs POSIX process inspection and '|' in a filename; CI must run it on Linux or macOS."
+      exit 1
+    fi
+    echo "SKIP bugflow: the workspace hooks need POSIX process inspection and '|' in a filename; run this suite on macOS or Linux."
+    exit 0
+    ;;
+esac
+
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GUARD="$HERE/../../scripts_local/hooks/guard.py"
 BOARD="$HERE/../../tools_local/board/board.py"

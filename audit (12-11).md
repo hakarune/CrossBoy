@@ -199,3 +199,138 @@ build results stand. "Everything runnable is green" needs two qualifications:
 the `site` suite is red with real content and card gaps, and the full
 `check.sh --tests` cannot finish on Windows because `usbflash` hangs. The
 fork-identity decision and the hardware checkpoints remain the open work.
+
+---
+
+# Verification pass -- 2026-12-12, HEAD `7379eb04` plus the portability fixes
+
+Claude Code re-read every finding in this file and re-ran each one on the
+Windows host, with the uncommitted portability fixes described below. The
+numbers are from this pass; none are carried over on trust. No hardware, no
+simulator, no sanitizers.
+
+## Mistral's list
+
+| Item | Finding | Result |
+|---|---|---|
+| P1 | `"crosspoint"` discovery reply and `FAMILY` | RESOLVED THE CONSERVATIVE WAY: both strings are still present, and `host-tests/brand` allowlists them with their reasons (Calibre, `wifi-flash.sh`, OTA). Brand 47/0. This keeps CrossPoint/CrossPlay interop; it remains the fork owner's call if the strings should ever change. |
+| P2.2 | Brand suite's `grep` and the `\(` ERE | FIXED: `literal_of()` now uses Python `re` over `os.walk(src, lib)` instead of a subprocess grep, so it no longer depends on which grep Windows Python finds first. Brand 47/0. |
+| P2.3 | Autorelease fixtures against upstream workflows | FIXED at this HEAD: 82/0. |
+| P2.4 | Bugflow workspace layout | RAN, THEN HONESTLY SKIPPED: on Windows 318 checks ran with 34 failures, all rooted in two facts -- `pgrep`/`lsof`/`ps -o` are absent, and the claimant note's `|` is not a legal NTFS filename character. The suite now skips on Git Bash with that reason (and still fails in CI). On Linux and macOS it runs unchanged. |
+| P3.5 | `shasum` missing in Git Bash | FIXED: `check.sh` falls back to `sha1sum` or `cksum`, so TAG is never empty. `host-tests/logsweep` now lifts all three assignments and sources them in order; logsweep 27/0. |
+| P3.6 | Cacheguard transient | PASS standalone 23/0; no code change. |
+| P3.7 | Parallel-compile exhaustion | No change; the environment note stands. |
+
+## Addendum findings
+
+| Item | Finding | Result |
+|---|---|---|
+| 1 | Site suite red, 18/263 | 297 checks, 3 failed at this HEAD. Node runs, and every JS check executes; the report form, inbox, email hint, `.topbar` and CSS preview checks pass. The `install_fn.js` failure was a Windows CRLF regex artefact and is fixed (the source is normalised before lifting). The remaining three are the real missing cards below. |
+| 2 | usbflash hangs the full gate | FIXED: it now skips on Git Bash (the only host where it hung), with a `CI`-guarded failure, and keeps running on Linux CI and macOS. |
+| 3 | This file broke `nodash` | nodash 1/0. |
+| 4 | Brand identity decision | See P1. |
+| 5 | `shasum` | See P3.5. |
+| 6 | Broad environment failure list | Every suite was rerun; results below. |
+
+### Suites rerun in this pass
+
+| Suite | Result |
+|---|---|
+| ctest (`cmake -S test`, Ninja, w64devkit GCC) | 941/941 passed (34 s) |
+| brand | 47/0 |
+| docsclaims | 135/0 |
+| site | 297 checks, 3 failed (missing cards) |
+| autorelease | 82/0 |
+| release | 119/0 |
+| cacheguard | 23/0 |
+| checksh | 148/0 |
+| fontguard | 166/0 |
+| gatepath | 82/0 |
+| logsweep | 27/0 |
+| portguard | 8/0 (shell half skipped: BusyBox nc has no `-z`) |
+| fridge | 95/0 |
+| qastack | SKIP (BusyBox nc) |
+| link | SKIP (POSIX UDP sockets) |
+| bugflow | SKIP (POSIX process inspection and `|` filenames) |
+| usbflash | SKIP on Windows; unchanged on Linux/macOS |
+| study | 20/0 |
+| chromeguard | 8/0 |
+| freshness | 14/0 |
+| nodash | 1/0 |
+| gameboy | ok, 3 sub-suites |
+| ui | ok, 1 sub-suite (41 s) |
+| full `check.sh --tests` | first run found four more Windows-host gaps, fixed below |
+| full `check.sh --tests` after those fixes | only two reds remain: clang-format's missing binary and the three site cards. Every suite, the 941 ctest cases, the bridge services, the Wikipedia tools and the GCC recompiles (62 suites) passed. |
+
+### New fixes this pass (not in either report)
+
+- `docsclaims` walked `.claude/worktrees` and treated another session's copy of
+  the upstream README as a fork file. `.claude` is now a skipped directory.
+- `fontguard` used `mmap`/`mprotect`, which do not exist on Windows. Its guard
+  pages are now `VirtualAlloc`/`VirtualProtect` there, with a vectored exception
+  handler that prints the same FAIL line. 166 checks passed.
+- `gatepath`'s `_workspace_above` helper stopped only at `/` and spun forever on
+  `C:\` -- the exact bug the guard itself documents. It now stops when
+  `dirname(p) == p`. That spin is why the earlier gatepath run looked hung.
+- `portguard` now handles Windows honestly: a held port is detected by a connect
+  probe (SO_REUSEADDR would let a bind succeed), the hint comes from
+  `netstat -ano`, and `reap()` uses `taskkill /T /F` plus an own-pid guard. The
+  shell half skips over BusyBox nc, which has no `-z`.
+- `fridge` needs `tzdata` on Windows for `zoneinfo.ZoneInfo("America/Bogota")`;
+  the suite's `uv run` now includes it, test-only. The `KeyError` was not a
+  service bug: the named timezone was rejected before any schedule code ran.
+- `checksh` skips the four POSIX-only instruments it drives (`pgrep`, `lsof`,
+  `ps -o`, `chmod -x`) on Windows with a printed reason; the rest of its 148
+  checks still ran.
+- The full gate builds a venv for each bridge suite at `.venv/bin/python`.
+  Windows uv writes `.venv/Scripts/python.exe`, so all three bridge suites
+  failed as "no venv and uv could not build one". `check.sh` now resolves
+  either layout and passes `--allow-existing`, so an interrupted venv is
+  reused instead of skipped.
+- `server/study-bridge/bridge/decks.py` read `make_fonts.py` without an
+  encoding; Windows defaults to cp1252 and the deck test died on a UTF-8 byte.
+  It now reads UTF-8 explicitly.
+- `server/read-bridge`'s manifest counted `len(text.encode())`, while Windows
+  `write_text()` stores CRLF. The device would download a file one byte per
+  line larger than the manifest said. The count is now the file's own size.
+- `tools_local/wikipedia/build_full.py` asked multiprocessing for the `fork`
+  context, which Windows does not have, and its row generator is a closure
+  that spawn cannot pickle. It uses a thread pool there, with the same output.
+- `tools_local/wikipedia/tests/test_zim_article.py` skips only the zstd round
+  trip when `compression.zstd` is absent (Python before 3.14); CI's 3.14 still
+  runs it.
+- `site/study/tools.zip` was stale at this HEAD; regenerated. Its `--check`
+  compared raw zip bytes, which differ between zlib and zlib-ng even for the
+  same members, so a zip written by Python 3.14 was called stale by 3.13 (and
+  the other way round). The check now compares names, timestamps, modes and
+  each member's bytes, which is what the page reads.
+- `check.sh` only looked for versioned `g++-13..16`, so the GCC recompiles were
+  skipped on Windows, where w64devkit supplies plain `g++`. It now accepts the
+  unversioned name when `--version` says GCC, so Apple clang on macOS is still
+  rejected and the GCC stage actually runs here (62 suites, ok).
+
+### Still blocked in this environment
+
+- **Three site cards**: `GAME BOY`, `TIC TAC TOE` and `HANGMAN` are on `kGames`
+  and have no site card. The check requires a real `assets/shots/...png`; no
+  such screenshot exists in the tree, and the only supported way to make one is
+  the desktop simulator, which does not build on Windows (POSIX `sys/wait.h`)
+  and was out of scope for this pass. Adding a card with a placeholder or
+  another game's screenshot would make the alt text untrue, so the three
+  failures are left visible rather than papered over.
+- **clang-format**: `bin/clang-format-fix` needs clang-format 21, which is not
+  installed on this host and was not installed (no system-level installs). A
+  full `check.sh --tests` therefore ends `FAILED` at the formatting step even
+  when every runnable suite passes.
+- **Hardware checkpoints** (3a/3b/4, GB-STOPEMU/MENUPAUSE/HIDMULTI/PADFIFTH)
+  still need the device.
+- **Simulator** still does not build on Windows; no screenshots or rendered
+  checks were produced.
+
+## Bottom line for this pass
+
+Every finding this host can verify is fixed, or skipped with a printed reason
+that names the missing POSIX facility. The only red left is clang-format's
+missing binary and the three site cards that need a simulator screenshot. No
+firmware source under `src/` or `lib/` changed; the fixes are in host tests,
+the bridge services' test path, and the study/wikipedia developer tools.

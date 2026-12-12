@@ -20,12 +20,22 @@
 #   USBFLASH_UNDER_TEST=/path/to/usb-flash.sh host-tests/usbflash/run.sh
 set -uo pipefail
 
-# usb-flash.sh enumerates the cable with macOS ioreg. On any other host this
-# suite cannot run, and its build-lock wait can stall the whole gate; skip it
-# explicitly rather than hanging or reporting a false failure.
+# usb-flash.sh enumerates the cable with macOS's ioreg, but this suite stubs
+# ioreg and esptool, so Linux CI runs it end to end without a cable. Git Bash
+# on Windows is the one host where it cannot run -- and its build-lock wait can
+# stall the whole gate there -- so skip only that family, loudly.
 case "$(uname -s)" in
-  Darwin) ;;
-  *) echo "SKIP usbflash: usb-flash.sh uses macOS ioreg; run this suite on macOS."; exit 0 ;;
+  MINGW*|MSYS*|CYGWIN*)
+    # A skip on a laptop, a failure in CI. A Windows runner is not how this
+    # repository is gated, but say it rather than leaving a bare skip.
+    if [ -n "${CI:-}" ]; then
+      echo "FAIL usbflash: this suite cannot run in Git Bash on Windows; CI must use Linux or macOS."
+      exit 1
+    fi
+    echo "SKIP usbflash: Git Bash on Windows cannot run the stubbed macOS ioreg path; run this suite on macOS or Linux."
+    exit 0
+    ;;
+  *) ;;
 esac
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

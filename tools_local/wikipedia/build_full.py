@@ -138,8 +138,16 @@ def pass_convert(paths, stamps, place, work, bucket_size, workers, sample_n, see
             done[i] = 1
             yield row
 
-    ctx = mp.get_context("fork")
-    with ctx.Pool(processes=workers) as pool:
+    if os.name == "nt":
+        # fork is unavailable on Windows, and the rows_to_convert closure cannot
+        # be pickled by spawn. Threads keep the same imap contract; the tool is
+        # run for its output, not its wall clock.
+        from multiprocessing.pool import ThreadPool
+
+        pool = ThreadPool(processes=workers)
+    else:
+        pool = mp.get_context("fork").Pool(processes=workers)
+    with pool:
         for converted, why in pool.imap(convert, rows_to_convert(), chunksize=16):
             if converted is None:
                 refused += 1

@@ -34,7 +34,18 @@ import subprocess
 
 def port_is_free(port, host="127.0.0.1"):
     """True if we can bind the port right now. SO_REUSEADDR so this probe does
-    not itself leave the port in TIME_WAIT for the server we are about to run."""
+    not itself leave the port in TIME_WAIT for the server we are about to run.
+
+    Windows reads SO_REUSEADDR differently: a second bind can succeed while
+    another socket is still listening, so the bind alone would report a busy
+    port as free. Ask whether something answers there first."""
+    if os.name == "nt":
+        probe = socket.socket()
+        try:
+            if probe.connect_ex((host, port)) == 0:
+                return False
+        finally:
+            probe.close()
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -47,10 +58,22 @@ def port_is_free(port, host="127.0.0.1"):
 
 
 def _listener_hint(port):
-    """Best-effort: the lsof line for whatever holds the port, so the refusal
-    names the culprit instead of only the port. Never fatal -- lsof may be
+    """Best-effort: the line naming whatever holds the port, so the refusal
+    names the culprit instead of only the port. Never fatal -- the tool may be
     absent, and a missing hint must not turn a clean refusal into a crash."""
     try:
+        if os.name == "nt":
+            # netstat's last column is the owning pid, which is what a person
+            # needs to kill. lsof does not exist on Windows.
+            out = subprocess.run(
+                ["netstat", "-ano"], capture_output=True, text=True, timeout=5
+            )
+            lines = [
+                line.strip()
+                for line in out.stdout.splitlines()
+                if f":{port}" in line and "LISTENING" in line.upper()
+            ]
+            return "\n".join(lines)
         out = subprocess.run(
             ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"],
             capture_output=True,
@@ -72,6 +95,8 @@ def require_free_port(port, what):
     print("suite would test whatever IS listening -- which proves nothing about")
     print("this tree. Find it and clear it:")
     print(f"  lsof -nP -iTCP:{port} -sTCP:LISTEN")
+    if os.name == "nt":
+        print(f"  netstat -ano | findstr :{port}")
     hint = _listener_hint(port)
     for line in hint.splitlines():
         print("  " + line)
@@ -83,7 +108,10 @@ def popen_group(cmd, **kwargs):
     """Popen with the child in its own session/process group, so reap() can take
     the child (uvicorn, anki.syncserver) and not just the launcher -- and so
     killpg can never reach the process running this suite."""
-    kwargs.setdefault("start_new_session", True)
+    if os.name == "nt":
+        kwargs.setdefault("creationflags", subprocess.CREATE_NEW_PROCESS_GROUP)
+    else:
+        kwargs.setdefault("start_new_session", True)
     return subprocess.Popen(cmd, **kwargs)
 
 
@@ -101,6 +129,27 @@ def reap(proc):
     """SIGTERM then SIGKILL the child's whole process GROUP. Killing only the
     launcher is what leaked the orphans this module exists for."""
     if proc is None:
+        return
+    if proc.pid == os.getpid():
+        # The Windows branch has no process groups to compare, so keep the
+        # suicide guard at the one thing it can still check: our own pid.
+        raise RuntimeError(
+            "refusing to kill the process running this suite: reap() was "
+            "handed our own pid"
+        )
+    if os.name == "nt":
+        # No process groups to signal; taskkill /T walks the child tree, which
+        # is the same guarantee -- launcher and the socket-holding child both
+        # go.
+        subprocess.run(
+            ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+            capture_output=True,
+            timeout=10,
+        )
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            pass
         return
     try:
         pgid = os.getpgid(proc.pid)

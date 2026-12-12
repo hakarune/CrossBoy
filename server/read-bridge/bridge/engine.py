@@ -275,7 +275,11 @@ def sync_cycle(st, token: str, secret: str, have: list[dict], archive_ids: list[
                 "savedAt": int(bm.get("time") or 0),
                 "progress": float(bm.get("progress") or 0.0),
                 "progressAt": int(bm.get("progress_timestamp") or 0),
-                "bytes": len(text.encode("utf-8")),
+                # The file's own raw size, not len(text.encode()): on Windows
+                # write_text() turns LF into CRLF, so the re-encoded count is
+                # short by one byte per line and the manifest would disagree
+                # with the bytes the device actually downloads.
+                "bytes": st.article_path(bid, bhash).stat().st_size,
                 "words": words,
                 "minutes": art.reading_minutes(words),
                 "renderable": renderable,
