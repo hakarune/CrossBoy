@@ -3457,9 +3457,12 @@ void testTheHeaderBandOpensAndClosesTheChooser() {
 
   // The band answers a tap on the mark, on the title, and in the empty middle:
   // a 32px glyph is under half a thumb, so the target is the strip.
+  // Except the back chevron at its left end, which goes Home: it is registered
+  // after the band so it wins on its own square.
   CHECK(browsing.tap(456, 40).action == shelfui::ActionChoose);
-  CHECK(browsing.tap(60, 40).action == shelfui::ActionChoose);
+  CHECK(browsing.tap(120, 40).action == shelfui::ActionChoose);
   CHECK(browsing.tap(240, 40).action == shelfui::ActionChoose);
+  CHECK(browsing.tap(40, 40).action == shelfui::ActionBack);
 
   // Choosing: the corner becomes the way OUT, because a mode whose exit is
   // invisible is a trap. Same action, so the band still closes it too.
@@ -4260,7 +4263,8 @@ void testAFolderWithoutADeviceNameHasNoFooter() {
   const int footerY = 800 - toybox::kMargin - toybox::kRowHeight / 2;
   CHECK(menu.tap(240, footerY).action != shelfui::ActionOpenPlayer);
   // And nothing painted a face there either. The bar is gone, not blanked.
-  CHECK(menu.target.blits.empty());
+  // (The band's back chevron is a blit too, so only the footer is looked at.)
+  for (const auto& blit : menu.target.blits) CHECK(blit.rect.y < toybox::kHeaderHeight);
 
   // The footer is not just hidden, its space is returned to the list. A folder
   // that reserved room for a control it never draws is dead space, and the list
@@ -4269,6 +4273,60 @@ void testAFolderWithoutADeviceNameHasNoFooter() {
   const fui::Rect without = shelfui::listBand(device(), false, false);
   CHECK(without.height > withName.height);
   CHECK(without.height - withName.height == toybox::kRowHeight + toybox::kGutter);
+}
+
+// The GAMES grid: three across, four down, each tile one target reporting its
+// item's row in the whole list (as a list row would), the icon at exactly twice
+// its size, and the name under it. A long name drops to the dense cut rather
+// than running off its tile.
+void testTheGamesGridIsTwelveTilesThatOpenTheirGame() {
+  static const char* const kNames[] = {"CHESS", "BATTLESHIP", "CONNECTIONS", "SOLITAIRE", "HEARTS", "KNUCKLEBONES",
+                                       "INSIDER", "JAIPUR",     "SEA SALT",    "MURDLE",    "CHECKERS", "CONNECT FOUR"};
+  fui::ListItem items[shelfui::kGridPerPage] = {};
+  const freeink::Icon* icons[shelfui::kGridPerPage] = {};
+  for (int i = 0; i < shelfui::kGridPerPage; ++i) {
+    items[i].label = kNames[i];
+    items[i].actionValue = static_cast<int16_t>(12 + i);  // page two of the folder
+    icons[i] = &icon_chess_32;
+  }
+  shelfui::MenuModel model;
+  model.title = "GAMES";
+  model.items = items;
+  model.icons = icons;
+  model.count = shelfui::kGridPerPage;
+  model.grid = true;
+  model.playerName = "SPIKY GRIM BEARD";
+  model.page = 1;
+  model.pageCount = 2;
+  Rendered out;
+  buildShelf(out, model);
+  CHECK(!out.interactions.overflowed());
+
+  int tiles = 0;
+  for (const auto& blit : out.target.blits) {
+    if (blit.data != icon_chess_32.bits) continue;
+    ++tiles;
+    CHECK(blit.rect.width == 64 && blit.rect.height == 64);
+  }
+  CHECK(tiles == shelfui::kGridPerPage);
+  for (const char* name : kNames) CHECK(out.target.drew(name));
+
+  // Tap the middle of each tile; each opens its own item.
+  const fui::Rect band = shelfui::listBand(device(), true, true);
+  const int tileW = (band.width - 8 * 2) / 3;
+  const int tileH = (band.height - 8 * 3) / 4;
+  for (int i = 0; i < shelfui::kGridPerPage; ++i) {
+    const int x = band.x + (i % 3) * (tileW + 8) + tileW / 2;
+    const int y = band.y + (i / 3) * (tileH + 8) + tileH / 2;
+    const fui::ActionEvent event = out.tap(x, y);
+    CHECK(event.action == shelfui::ActionOpen);
+    CHECK(event.value == 12 + i);
+  }
+
+  // And the grid pages twelve at a time.
+  const shelfui::Paging paging = shelfui::pagingFor(device(), toybox::themeTokens(), true, 29, true);
+  CHECK(paging.rowsPerPage == 12);
+  CHECK(paging.pageCount == 3);
 }
 
 void testTheShelfFooterIsADoorWithAFaceOnIt() {
@@ -19436,6 +19494,7 @@ int main() {
   testARowOnARestoredPageOpensItsOwnGame();
   testAFolderWithoutADeviceNameHasNoFooter();
   testTheShelfFooterIsADoorWithAFaceOnIt();
+  testTheGamesGridIsTwelveTilesThatOpenTheirGame();
   testPlayerOffersThreeSeparateWords();
   testPlayerWordsTileTheRowWithoutGapsOrOverlap();
   testPlayerDrawsTheFaceItsNameDescribes();

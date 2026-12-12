@@ -70,7 +70,9 @@ fui::Rect listBand(const fui::DeviceContext& device, const bool hasDeviceName, c
 }
 
 Paging pagingFor(const fui::DeviceContext& device, const fui::ThemeTokens& tokens, const bool hasDeviceName,
-                 const int count) {
+                 const int count, const bool grid) {
+  // The grid is a fixed size; see kGridPerPage.
+  if (grid) return Paging{kGridPerPage, count <= kGridPerPage ? 1 : (count + kGridPerPage - 1) / kGridPerPage};
   // Asked without the bar first. A folder that fits keeps every row it has, and
   // never draws a control that would say "1/1".
   const int whole = fui::listVisibleRows(listBand(device, hasDeviceName, false), tokens.rowHeight, tokens.listRowGap);
@@ -120,6 +122,70 @@ int pageStepClamped(const int page, const int pageCount, const int delta) {
   return to >= pageCount ? pageCount - 1 : to;
 }
 
+// One page of the icon grid: a tile per item, the icon at twice its drawn size
+// (exact pixel doubling, so it stays crisp) and the name under it. The whole
+// tile is the target. Each tile reports the item's row in the whole list, the
+// same value a list row carries, so the activity opens items the same way.
+//
+// The name is at UI size when it fits on one line and in the dense cut, over
+// two lines, when it does not: "KNUCKLEBONES" and "CONNECT FOUR" are wider
+// than a third of the panel at UI size.
+void drawGrid(toybox::Screen& screen, const MenuModel& model, const fui::Rect& band) {
+  constexpr int16_t kTileGap = 8;
+  constexpr int16_t kTileIcon = toybox::kIconSize * 2;
+  constexpr uint8_t kTileRadius = 10;
+  const int16_t tileW = static_cast<int16_t>((band.width - kTileGap * (kGridColumns - 1)) / kGridColumns);
+  const int16_t tileH = static_cast<int16_t>((band.height - kTileGap * (kGridRows - 1)) / kGridRows);
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+
+  fui::StyleSet invisible;
+  invisible.explicitlySet = true;
+
+  fui::TextStyle big;
+  big.font = toybox::kUiFont;
+  big.align = fui::TextAlign::Center;
+  big.color = fui::Color::Black;
+  big.maxLines = 1;
+  fui::TextStyle small;
+  small.font = toybox::kSmallFont;
+  small.align = fui::TextAlign::Center;
+  small.color = fui::Color::Black;
+  small.maxLines = 2;
+
+  const int count = model.count < kGridPerPage ? model.count : kGridPerPage;
+  for (int i = 0; i < count; ++i) {
+    const int col = i % kGridColumns;
+    const int row = i / kGridColumns;
+    const fui::Rect tile = fui::makeRect(static_cast<int16_t>(band.x + col * (tileW + kTileGap)),
+                                         static_cast<int16_t>(band.y + row * (tileH + kTileGap)), tileW, tileH);
+    const fui::ListItem& item = model.items[i];
+
+    fui::ButtonProps open;
+    open.action = ActionOpen;
+    open.value = item.actionValue;
+    open.styles = invisible;
+    open.minTouchSize = 0;
+    screen.button(open, tile);
+    screen.target().stroke(tile, ink, toybox::kHairline, kTileRadius);
+
+    // Icon in the upper part, name in the lower: the two share the tile's
+    // height so a two-line name still clears the icon.
+    const int16_t textTop = static_cast<int16_t>(tile.y + 12 + kTileIcon + 6);
+    const int16_t textH = static_cast<int16_t>(tile.bottom() - 6 - textTop);
+    if (model.icons != nullptr && model.icons[i] != nullptr) {
+      const fui::Rect icon =
+          fui::makeRect(static_cast<int16_t>(tile.x + (tileW - kTileIcon) / 2), static_cast<int16_t>(tile.y + 12),
+                        kTileIcon, kTileIcon);
+      screen.target().bitmap(icon, fui::bitmapFromIcon(*model.icons[i]), fui::BitmapMode::Contain, ink);
+    }
+    if (item.label == nullptr || item.label[0] == '\0') continue;
+    const fui::Rect text = fui::makeRect(static_cast<int16_t>(tile.x + 4), textTop,
+                                         static_cast<int16_t>(tileW - 8), textH > 0 ? textH : 0);
+    const bool fits = screen.target().measureText(big.font, item.label, big).width <= text.width;
+    screen.target().text(text, item.label, fits ? big : small);
+  }
+}
+
 void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   const bool choosing = model.checks != nullptr;
 
@@ -154,6 +220,27 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   header.trailingText = screen.theme().smallText;
   header.trailingRadius = toybox::kPillRadius / 2;
 
+  // The way back to Home, as a chevron like the Wikipedia band's: paper on the
+  // black band with a hairline outline. Not while choosing, where Back closes
+  // the mode and DONE already says so.
+  fui::HeaderLayout headerLayout;
+  if (!choosing) {
+    fui::StyleSet back;
+    back.explicitlySet = true;
+    back.normal.background = fui::Paint::solid(fui::Color::Black);
+    back.normal.foreground = fui::Paint::solid(fui::Color::White);
+    back.normal.border = fui::Paint::solid(fui::Color::White);
+    back.normal.borderWidth = toybox::kHairline;
+    back.selected = back.normal;
+    back.focused = back.normal;
+    back.active = back.normal;
+    header.leadingIcon = fui::bitmapFromIcon(icon_wiki_back_32);
+    header.leadingAction = ActionBack;
+    header.leadingStyles = back;
+    header.leadingRadius = toybox::kPillRadius / 2;
+    header.layoutOut = &headerLayout;
+  }
+
   toybox::absoluteChrome(screen);
   toybox::headerBand(screen, header);
 
@@ -173,6 +260,18 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     band.styles = invisible;
     band.minTouchSize = 0;
     screen.button(band, toybox::headerBandRect(screen));
+  }
+  // The chevron again, over the band. A tap goes to the LAST control registered
+  // under it, so the band above would otherwise take the chevron's taps too
+  // and open the chooser instead of going back.
+  if (!choosing && headerLayout.leading.width > 0) {
+    fui::StyleSet invisible;
+    invisible.explicitlySet = true;
+    fui::ButtonProps back;
+    back.action = ActionBack;
+    back.styles = invisible;
+    back.minTouchSize = 0;
+    screen.button(back, headerLayout.leading);
   }
 
   const fui::Rect panel = screen.device().screen();
@@ -222,8 +321,13 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     style.align = fui::TextAlign::Right;
     // Paper, or it is painted black on a black band and simply is not there.
     style.color = fui::Color::White;
-    const fui::Rect box = fui::makeRect(0, toybox::bandCenterY(screen, toybox::kUiCut.inkHeight),
-                                        static_cast<int16_t>(cornerX - toybox::kGutter), toybox::kUiCut.inkHeight);
+    // And it starts after the back chevron, so the box never lies across it.
+    const int16_t leftX = headerLayout.leading.width > 0
+                              ? static_cast<int16_t>(headerLayout.leading.right() + toybox::kGutter)
+                              : static_cast<int16_t>(0);
+    const fui::Rect box = fui::makeRect(leftX, toybox::bandCenterY(screen, toybox::kUiCut.inkHeight),
+                                        static_cast<int16_t>(cornerX - toybox::kGutter - leftX),
+                                        toybox::kUiCut.inkHeight);
     screen.target().text(toybox::inkCentred(box, toybox::kUiCut), counter, style);
   }
 
@@ -432,6 +536,11 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     screen.target().text(
         fui::makeRect(rows.x, static_cast<int16_t>(top + headlineH + toybox::kGutter), rows.width, hintH), kEmptyHint,
         hint);
+    return;
+  }
+
+  if (model.grid && !choosing) {
+    drawGrid(screen, model, rows);
     return;
   }
 

@@ -26,7 +26,19 @@ enum : fui::ActionId {
   // pixels and a mode read from a second place is how a tap opens a game the
   // user was trying to hide.
   ActionToggleShown = 5,
+  // The back chevron at the left of the band. The band itself is the way into
+  // the chooser, so the chevron is registered after it and wins the taps on
+  // its own square; it does what the Back key and the edge swipe do.
+  ActionBack = 6,
 };
+
+// The icon grid: GAMES draws its items as big tiles, three across and four
+// down, so the folder can be used by someone who cannot read the names yet. A
+// page always holds exactly this many, whatever the panel, so the same game is
+// in the same square on every visit.
+constexpr int kGridColumns = 3;
+constexpr int kGridRows = 4;
+constexpr int kGridPerPage = kGridColumns * kGridRows;
 
 // The one word this screen spends on the mode, and it is spent on the way OUT.
 //
@@ -131,11 +143,16 @@ struct MenuModel {
   // to answer before any tap is safe.
   int page = 0;
   int pageCount = 1;
+  // Draw the page as a grid of icon tiles rather than a list. Ignored while
+  // choosing: the chooser stays a list, because its boxes and labels are the
+  // point of it. The caller pages with pagingFor(..., grid) to match.
+  bool grid = false;
 };
 
 // How the folder's items divide into pages. See Paging above for why both
 // numbers come back at once.
-Paging pagingFor(const fui::DeviceContext& device, const fui::ThemeTokens& tokens, bool hasDeviceName, int count);
+Paging pagingFor(const fui::DeviceContext& device, const fui::ThemeTokens& tokens, bool hasDeviceName, int count,
+                 bool grid = false);
 
 // Which page a selection is on. The list pages rather than scrolling, so the
 // top row of a page is always a multiple of rowsPerPage and never lands
