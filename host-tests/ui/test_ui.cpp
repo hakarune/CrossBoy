@@ -68,6 +68,9 @@
 #include "../../src/apps_local/wordle/WordleScreens.h"
 #include "../../src/apps_local/xkcd/XkcdScreens.h"
 #include "../../src/apps_local/yahtzee/YahtzeeScreens.h"
+#include "../../src/apps_local/game2048/Game2048Screens.h"
+#include "../../src/apps_local/intercept/InterceptScreens.h"
+#include "../../src/apps_local/othello/OthelloScreens.h"
 
 namespace fui = freeink::ui;
 
@@ -19187,6 +19190,259 @@ void testReadingStatsTitlesFitTheirBox() {
   }
 }
 
+// --- the CrossNext ports: 2048, Othello, The Intercept -----------------------
+//
+// Three games ported from CrossNext onto toybox chrome. What these pin is the
+// same for all three: every screen wears the back chevron and it routes the
+// app's back action, the play surface's taps land where the eye sees them, and
+// nothing overflows the twenty-four slot table, in portrait and landscape.
+
+namespace crossnexttest {
+
+template <typename Model, void (*Build)(toybox::Screen&, const Model&)>
+void buildOn(Rendered& out, const fui::DeviceContext& ctx, const Model& model) {
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  Build(screen, model);
+}
+
+// The chevron sits at the band's leading edge. Tapping it must route `back`.
+bool chevronRoutes(Rendered& out, const fui::ActionId back) {
+  if (!out.has(back)) return false;
+  for (size_t i = 0; i < out.interactions.count(); ++i) {
+    const auto& hit = out.interactions.data()[i];
+    if (hit.action != back) continue;
+    const fui::Rect r = hit.rect;
+    if (r.y > toybox::kHeaderHeight) return false;
+    return out.tap(r.x + r.width / 2, r.y + r.height / 2).action == back;
+  }
+  return false;
+}
+
+bool insidePanel(const fui::Rect& r, const fui::DeviceContext& ctx) {
+  return r.x >= 0 && r.y >= 0 && r.right() <= ctx.width && r.bottom() <= ctx.height;
+}
+
+void g2048EveryScreenHasItsChevron() {
+  game2048::State state;
+  game2048::start(state, 42);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const g2048ui::View views[] = {g2048ui::View::Menu, g2048ui::View::Board, g2048ui::View::HowTo,
+                                 g2048ui::View::Confirm, g2048ui::View::Result};
+  for (const auto& ctx : devices) {
+    for (const auto view : views) {
+      Rendered out;
+      g2048ui::Model model;
+      model.state = &state;
+      model.view = view;
+      model.result = game2048::Result::Won;
+      buildOn<g2048ui::Model, g2048ui::build>(out, ctx, model);
+      CHECK(chevronRoutes(out, g2048ui::ActionBack));
+      CHECK(!out.interactions.overflowed());
+    }
+  }
+}
+
+// Each arrow routes its own direction, and the four never overlap the board or
+// each other, in either orientation.
+void g2048ArrowsRouteTheirDirection() {
+  game2048::State state;
+  game2048::start(state, 7);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    Rendered out;
+    g2048ui::Model model;
+    model.state = &state;
+    model.view = g2048ui::View::Board;
+    buildOn<g2048ui::Model, g2048ui::build>(out, ctx, model);
+    const fui::Rect board = g2048ui::boardRect(ctx);
+    CHECK(insidePanel(board, ctx));
+    CHECK(board.width == board.height && board.width % 4 == 0 && board.width >= 300);
+    for (int d = 0; d < 4; ++d) {
+      const fui::Rect r = g2048ui::moveRect(ctx, static_cast<game2048::Direction>(d));
+      CHECK(insidePanel(r, ctx));
+      CHECK(r.y >= board.bottom() || r.x >= board.right());
+      const fui::ActionEvent event = out.tap(r.x + r.width / 2, r.y + r.height / 2);
+      CHECK(event.action == g2048ui::ActionMove);
+      CHECK(event.value == d);
+      for (int e = d + 1; e < 4; ++e) {
+        const fui::Rect s = g2048ui::moveRect(ctx, static_cast<game2048::Direction>(e));
+        CHECK(r.right() <= s.x || s.right() <= r.x || r.bottom() <= s.y || s.bottom() <= r.y);
+      }
+    }
+    // The board itself takes no tap: it is played by swipe or by the arrows.
+    CHECK(out.tap(board.x + board.width / 2, board.y + board.height / 2).action == fui::NO_ACTION);
+  }
+}
+
+void g2048TilesDrawTheirValue() {
+  game2048::State state;
+  state.cells[0] = 1;
+  state.cells[5] = 11;
+  state.cells[15] = 17;
+  Rendered out;
+  g2048ui::Model model;
+  model.state = &state;
+  model.view = g2048ui::View::Board;
+  buildOn<g2048ui::Model, g2048ui::build>(out, device(), model);
+  CHECK(drewLabelWhole(out, "2"));
+  CHECK(drewLabelWhole(out, "2048"));
+  CHECK(drewLabelWhole(out, "131072"));
+}
+
+void g2048MenuRowsGoWhereTheySay() {
+  game2048::State state;
+  game2048::start(state, 3);
+  Rendered out;
+  g2048ui::Model model;
+  model.state = &state;
+  buildOn<g2048ui::Model, g2048ui::build>(out, device(), model);
+  int rows = 0;
+  for (size_t i = 0; i < out.interactions.count(); ++i) {
+    const auto& hit = out.interactions.data()[i];
+    if (hit.action != g2048ui::ActionMenuRow) continue;
+    CHECK(out.tap(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2).value == hit.value);
+    ++rows;
+  }
+  CHECK(rows == static_cast<int>(g2048ui::MenuRow::Count));
+}
+
+void othelloEveryScreenHasItsChevron() {
+  othello::State state;
+  othello::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const othelloui::View views[] = {othelloui::View::Menu, othelloui::View::Board, othelloui::View::HowTo,
+                                   othelloui::View::Result};
+  for (const auto& ctx : devices) {
+    for (const auto view : views) {
+      Rendered out;
+      othelloui::Model model;
+      model.state = &state;
+      model.view = view;
+      model.awaitingTap = view == othelloui::View::Board;
+      buildOn<othelloui::Model, othelloui::build>(out, ctx, model);
+      CHECK(chevronRoutes(out, othelloui::ActionBack));
+      CHECK(!out.interactions.overflowed());
+    }
+  }
+}
+
+// Sixty-four squares ride on one registered rect, so the square a tap means is
+// squareAt()'s arithmetic. It must agree with squareRect(), which draws them,
+// at every corner of every square, in both orientations.
+void othelloTheSquareYouTapIsTheSquareDrawn() {
+  othello::State state;
+  othello::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    Rendered out;
+    othelloui::Model model;
+    model.state = &state;
+    model.view = othelloui::View::Board;
+    model.awaitingTap = true;
+    buildOn<othelloui::Model, othelloui::build>(out, ctx, model);
+    const fui::Rect board = othelloui::boardRect(ctx);
+    CHECK(insidePanel(board, ctx));
+    CHECK(board.width == board.height && board.width % othello::kSide == 0);
+    CHECK(board.width / othello::kSide >= 40);
+    for (int square = 0; square < othello::kSquares; ++square) {
+      const fui::Rect r = othelloui::squareRect(ctx, square);
+      const int probes[5][2] = {{r.x, r.y},
+                                {r.x + r.width - 1, r.y},
+                                {r.x, r.y + r.height - 1},
+                                {r.x + r.width - 1, r.y + r.height - 1},
+                                {r.x + r.width / 2, r.y + r.height / 2}};
+      for (const auto& p : probes) {
+        CHECK(othelloui::squareAt(ctx, p[0], p[1]) == square);
+        CHECK(out.tap(p[0], p[1]).action == othelloui::ActionBoard);
+      }
+    }
+    CHECK(othelloui::squareAt(ctx, board.x - 1, board.y) == othello::kNoSquare);
+    CHECK(othelloui::squareAt(ctx, board.right(), board.bottom()) == othello::kNoSquare);
+  }
+}
+
+// On the device's turn the board takes no tap at all.
+void othelloTheBoardIsDeadOnTheDevicesTurn() {
+  othello::State state;
+  othello::start(state.game);
+  Rendered out;
+  othelloui::Model model;
+  model.state = &state;
+  model.view = othelloui::View::Board;
+  model.awaitingTap = false;
+  buildOn<othelloui::Model, othelloui::build>(out, device(), model);
+  CHECK(!out.has(othelloui::ActionBoard));
+  CHECK(drewText(out, "THINKING"));
+}
+
+void othelloHeadlineIsFromThePlayersSide() {
+  othello::State state;
+  std::memset(state.game.board, othello::kWhite, sizeof(state.game.board));
+  state.game.board[0] = othello::kBlack;
+  state.human = othello::kWhite;
+  CHECK(std::strcmp(othelloui::headline(state), "YOU WIN") == 0);
+  state.human = othello::kBlack;
+  CHECK(std::strcmp(othelloui::headline(state), "THE DEVICE WINS") == 0);
+}
+
+void interceptEveryScreenHasItsChevron() {
+  intercept::State state;
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const interceptui::View views[] = {interceptui::View::Menu, interceptui::View::Story, interceptui::View::Restart,
+                                     interceptui::View::About};
+  for (const auto& ctx : devices) {
+    for (const auto view : views) {
+      Rendered out;
+      interceptui::Model model;
+      model.state = &state;
+      model.view = view;
+      buildOn<interceptui::Model, interceptui::build>(out, ctx, model);
+      CHECK(chevronRoutes(out, interceptui::ActionBack));
+      CHECK(!out.interactions.overflowed());
+    }
+  }
+}
+
+// Every node's visible choices are buttons carrying the choice's index in its
+// node, and an ending offers the way back instead. Walked over every node with
+// no flags and all flags, so required and forbidden choices both get drawn.
+void interceptChoicesCarryTheirIndex() {
+  for (int n = 0; n < intercept::kNodeCount; ++n) {
+    for (const uint8_t flags : {uint8_t{0}, intercept::kAllFlags}) {
+      intercept::State state;
+      state.node = static_cast<uint8_t>(n);
+      state.flags = flags;
+      Rendered out;
+      interceptui::Model model;
+      model.state = &state;
+      model.view = interceptui::View::Story;
+      buildOn<interceptui::Model, interceptui::build>(out, device(), model);
+      uint8_t visible[intercept::kMaxChoices];
+      const int count = intercept::visibleChoices(state, visible);
+      int buttons = 0;
+      for (size_t i = 0; i < out.interactions.count(); ++i) {
+        const auto& hit = out.interactions.data()[i];
+        if (hit.action != interceptui::ActionChoice) continue;
+        bool listed = false;
+        for (int v = 0; v < count; ++v) listed = listed || visible[v] == hit.value;
+        CHECK(listed);
+        CHECK(hit.rect.y > toybox::kChromeHeight);
+        ++buttons;
+      }
+      CHECK(buttons == count);
+      if (intercept::ended(state)) {
+        CHECK(out.has(interceptui::ActionMenu));
+        CHECK(out.has(interceptui::ActionConfirmRestart));
+      }
+      CHECK(drewText(out, intercept::kNodes[n].text));
+    }
+  }
+}
+
+}  // namespace crossnexttest
+
 int main() {
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
   weathertest::mainSaysWhatTheRadioDidAndWhenInFull();
@@ -19600,6 +19856,17 @@ int main() {
   testReadingStatsWithoutAClockShowsOnlyHowToSetIt();
   testReadingStatsBooksPageThroughTheYear();
   testReadingStatsTitlesFitTheirBox();
+
+  crossnexttest::g2048EveryScreenHasItsChevron();
+  crossnexttest::g2048ArrowsRouteTheirDirection();
+  crossnexttest::g2048TilesDrawTheirValue();
+  crossnexttest::g2048MenuRowsGoWhereTheySay();
+  crossnexttest::othelloEveryScreenHasItsChevron();
+  crossnexttest::othelloTheSquareYouTapIsTheSquareDrawn();
+  crossnexttest::othelloTheBoardIsDeadOnTheDevicesTurn();
+  crossnexttest::othelloHeadlineIsFromThePlayersSide();
+  crossnexttest::interceptEveryScreenHasItsChevron();
+  crossnexttest::interceptChoicesCarryTheirIndex();
 
   std::printf("chrome probe: %d header renders measured, %d renders had no band\n", chromeScreensMeasured,
               chromeScreensSkipped);

@@ -502,3 +502,16 @@ hangman = baseline
 # stick was taken; `gamepad-2` is a modern controller whose grips read as noise
 # at 32px. Spliced into ToyboxIcons.h by hand per the warning at the top.
 gameboy = gamepad
+
+# 2048: stacked blocks, the sliding tiles. `grid-2x2` is CONNECTIONS and the
+# 3x3 grid is the Go board, so a grid was taken twice over. Spliced into
+# ToyboxIcons.h by hand per the warning at the top of this file.
+g2048 = blocks
+# OTHELLO: a disc half black and half white, the piece the game turns over.
+# Lucide's `contrast` draws the half as an outline; the spliced icon was
+# rendered with that half path filled (fill="currentColor"), so it reads as a
+# disc at 32px. Spliced by hand per the warning at the top of this file.
+othello = contrast
+# THE INTERCEPT: a scroll of text, because the game is a story you read.
+# `mail-open` read as an email client. Spliced by hand per the warning above.
+intercept = scroll-text
