@@ -206,7 +206,8 @@ Geometry geometry(const fui::DeviceContext& device) {
   g.pitch = static_cast<int16_t>((device.width - kSide * 2 + kGap) / fc::kCascades);
   g.cardW = static_cast<int16_t>(g.pitch - kGap);
   g.cardH = static_cast<int16_t>(g.cardW * 3 / 2);
-  g.topY = static_cast<int16_t>(toybox::kBodyTop);
+  // Right under the header rule, as Solitaire does: the columns need the room.
+  g.topY = static_cast<int16_t>(toybox::kChromeHeight + toybox::kGutter);
   g.cascadeY = static_cast<int16_t>(g.topY + g.cardH + toybox::kGutter);
   const int16_t bottom = static_cast<int16_t>(device.height - toybox::kMargin);
   g.undo = fui::makeRect(static_cast<int16_t>(device.width - toybox::kMargin - kUndoW),
