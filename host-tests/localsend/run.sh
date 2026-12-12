@@ -20,7 +20,11 @@ if [ -z "$AJ" ]; then
   done
 fi
 if [ -z "$AJ" ] || [ ! -f "$AJ/ArduinoJson.h" ]; then
-  echo "SKIP localsend: ArduinoJson not found (build once with pio, or set ARDUINOJSON_SRC)"
+  if [ -n "${CI:-}" ]; then
+    echo "FAIL localsend: ArduinoJson not found and this is CI: the suite must run here"
+    exit 1
+  fi
+  echo "SKIP localsend: ArduinoJson not found (build once with pio, or set ARDUINOJSON_SRC; in CI it is a failure)"
   exit 0
 fi
 

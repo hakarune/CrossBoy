@@ -26,8 +26,11 @@ FLAGS="-std=c++17 -O1 -Wall -Wextra -Werror -Wno-comment -I$QUEST -Istubs -I../.
 "$BUILD_DIR/card"
 
 CORE="$QUEST/QuestCore.cpp $QUEST/QuestCampaign.cpp $QUEST/QuestStore.cpp $QUEST/QuestReadingCore.cpp"
-for t in campaign balance progression milestones victory_economy repeat_hunts order continuity bestiary polish; do
-  "${CXX:-c++}" $FLAGS "test_$t.cpp" $CORE -o "$BUILD_DIR/$t"
+# Named in full, not as a stem: check.sh fails a test_*.cpp this file never
+# names, so a test added to the directory and not to this list is caught.
+for t in test_campaign test_balance test_progression test_milestones test_victory_economy \
+         test_repeat_hunts test_order test_continuity test_bestiary test_polish; do
+  "${CXX:-c++}" $FLAGS "$t.cpp" $CORE -o "$BUILD_DIR/$t"
   # bestiary reads its fixtures by a path from the checkout root.
   (cd ../.. && "$BUILD_DIR/$t")
 done

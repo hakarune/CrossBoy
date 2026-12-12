@@ -110,6 +110,7 @@ void Game2048Activity::loop() {
 
   // A swipe that starts on the board moves the tiles. Anywhere else it is
   // left alone, so the shelf's edge gestures keep their meaning.
+  // backgesture-ok: sideways swipes are tile moves on the board, read after Back
   if (view == g2048ui::View::Board && interactionsReady) {
     int startX = 0;
     int startY = 0;

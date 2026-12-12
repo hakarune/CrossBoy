@@ -1020,6 +1020,7 @@ void ReadingQuestActivity::action(fui::ActionId event, int value) {
   requestUpdate();
 }
 void ReadingQuestActivity::loop() {
+  // backgesture-ok: back is read by navigation.capture() below, first thing each frame
   if (keyboardOpen) return;
   if (!navigation.capture(mappedInput, millis()))
     LOG_ERR("APP-NAV", "Navigation queue full");

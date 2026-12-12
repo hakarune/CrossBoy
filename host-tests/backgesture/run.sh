@@ -126,6 +126,14 @@ def on_frame_path(name):
 
 
 BACK_READ = re.compile(r'Button::Back')
+# The one way out, for a function the scanner cannot read correctly: a comment
+# naming the check and saying WHY, inside the function it covers. A bare marker
+# with no reason does not count (the fixtures prove it). Two uses today: 2048
+# moves tiles with a sideways swipe that starts on its board, after Back has
+# already been read; Reading Quest reads Back on its first line through
+# SectionNavigation::capture(), a helper this file-local scan cannot follow.
+WAIVED_BACK = re.compile(r'backgesture-ok:\s*back\b[^\n]*\w{3,}[^\n]*\w{3,}')
+WAIVED_SIDEWAYS = re.compile(r'backgesture-ok:\s*sideways\b[^\n]*\w{3,}[^\n]*\w{3,}')
 # A horizontal wasSwipe() comparison -- a hand-rolled second Back.
 SIDEWAYS = re.compile(r'SwipeDir::(Left|Right)')
 # "Nothing to do unless a tap arrived", the early return that made Trivia's
@@ -186,11 +194,11 @@ def offenders(tree):
             path = os.path.join(dirpath, f)
             text = open(path, encoding='utf-8').read()
             rel = os.path.relpath(path, tree)
-            if not any(on_frame_path(n) and reachable_back(b)
+            if not any(on_frame_path(n) and (reachable_back(b) or WAIVED_BACK.search(b))
                        for n, b in functions(text)):
                 missing.append(rel)
             for n, b in functions(text):
-                if SIDEWAYS.search(b):
+                if SIDEWAYS.search(b) and not WAIVED_SIDEWAYS.search(b):
                     sideways.append('%s (%s)' % (rel, n))
     return missing, sideways
 
@@ -272,6 +280,24 @@ with tempfile.TemporaryDirectory() as tmp:
     _missing, sideways = offenders(tmp)
     check(any('ParallelActivity' in s for s in sideways),
           'fixture: a hand-rolled horizontal back-swipe was NOT caught')
+
+    # A waiver with no reason is not a waiver; one with a reason is.
+    open(os.path.join(apps, 'ParallelActivity.cpp'), 'w').write(
+        PARALLEL.replace('{\n', '{\n  // backgesture-ok: sideways\n', 1))
+    _missing, sideways = offenders(tmp)
+    check(any('ParallelActivity' in s for s in sideways),
+          'fixture: a bare backgesture-ok marker with no reason waived the check')
+    open(os.path.join(apps, 'ParallelActivity.cpp'), 'w').write(
+        PARALLEL.replace('{\n', '{\n  // backgesture-ok: sideways swipes move pieces on the board\n', 1))
+    _missing, sideways = offenders(tmp)
+    check(not any('ParallelActivity' in s for s in sideways),
+          'fixture: a reasoned backgesture-ok marker was ignored')
+    os.remove(os.path.join(apps, 'ParallelActivity.cpp'))
+    open(os.path.join(apps, 'BadActivity.cpp'), 'w').write(
+        BAD.replace('void BadActivity::loop() {\n', 'void BadActivity::loop() {\n  // backgesture-ok: back\n', 1))
+    missing, _ = offenders(tmp)
+    check(any('BadActivity' in m for m in missing),
+          'fixture: a bare backgesture-ok back marker waived the missing Back read')
 
 # --- and only now, the tree ---------------------------------------------------
 

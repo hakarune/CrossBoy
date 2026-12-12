@@ -412,7 +412,7 @@ bool plainText(const char* source, char* out, const size_t capacity) {
       } else if (block) {
         if (!w.line()) return false;
         if (same(name, n, "li") && !closing) {
-          char number[12];
+          char number[16];  // "4294967295. " is 12 characters plus the NUL
           if (level > 0 && lists[level - 1] > 0) {
             std::snprintf(number, sizeof(number), "%u. ", static_cast<unsigned>(lists[level - 1]++));
           } else {
