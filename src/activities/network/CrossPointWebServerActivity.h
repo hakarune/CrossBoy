@@ -8,6 +8,12 @@
 #include "activities/Activity.h"
 #include "network/CrossPointWebServer.h"
 
+// FORK CHANGE (CrossBoy): LocalSend receives beside the portal. See
+// src/apps_local/localsend/.
+namespace localsend {
+class Receiver;
+}
+
 // Web server activity states
 enum class WebServerActivityState {
   MODE_SELECTION,  // Choosing between Join Network and Create Hotspot
@@ -40,6 +46,7 @@ class CrossPointWebServerActivity final : public Activity {
 
   // Web server - owned by this activity
   std::unique_ptr<CrossPointWebServer> webServer;
+  std::unique_ptr<localsend::Receiver> localSend;  // FORK CHANGE (CrossBoy)
 
   // Server status
   std::string connectedIP;
@@ -66,11 +73,13 @@ class CrossPointWebServerActivity final : public Activity {
   void onWifiSelectionComplete(bool connected);
   void startAccessPoint();
   void startWebServer();
+  bool pumpLocalSend();  // FORK CHANGE (CrossBoy): true when it took the input
 
  public:
   explicit CrossPointWebServerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                        bool startInJoinNetwork = false)
       : Activity("CrossPointWebServer", renderer, mappedInput), startInJoinNetwork(startInJoinNetwork) {}
+  ~CrossPointWebServerActivity() override;
   void onEnter() override;
   void onExit() override;
   void loop() override;

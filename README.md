@@ -87,6 +87,31 @@ Mr. Paul for Game Boy Color, both vendored unmodified. The app around them is
 ported from **Ink-boy** by thebitsworld. See
 [Credit and licence](#credit-and-licence).
 
+### Send files from a phone with LocalSend
+
+Besides the web portal, **File Transfer** now takes files from the free
+[LocalSend](https://localsend.org) app on Android, iOS, Windows, macOS and
+Linux. Open File Transfer and join a network (or start the hotspot and join
+it from the phone); the screen shows `LocalSend: <your player name>` at the
+bottom, and the device appears under that name in LocalSend's Send tab. Pick
+files, tap the device, and the reader asks **Accept** or **Decline** with the
+file list. Progress is shown while it receives.
+
+`.gb` and `.gbc` files go to `/Games/GB/`, where the Game Boy app finds them.
+Everything else, books included, goes to the root of the card. A name that is
+already taken gets ` (1)`, ` (2)` and so on rather than overwriting. Up to 32
+files are taken per send; LocalSend skips the rest.
+
+Receive only, over plain HTTP on port 53317 like the portal on port 80, so use
+it on a network you trust. The phone's own Encryption setting can stay on: a
+LocalSend sender talks to each receiver in the scheme that receiver announces.
+If the device does not show up, the network may block multicast (common on
+guest and campus Wi-Fi). Then turning off Encryption in LocalSend's settings
+lets its fallback scan, which uses the phone's own scheme, find it.
+**Not yet tried on a device against the LocalSend app**; the protocol handling
+is covered by `host-tests/localsend`. Warpinator was considered and left out: it needs gRPC over HTTP/2 and TLS with
+per-peer certificates, far too much for this chip's flash budget.
+
 ### Controllers, over Bluetooth LE only
 
 **A Bluetooth Classic pad can never work here, and that is the chip rather than
@@ -350,6 +375,10 @@ Most of the shelf never touches the network. Of the parts that do:
   opening an article proxies it through [r.jina.ai](https://r.jina.ai) to get
   readable text back, so that service learns what you read. It is a choice, not
   an accident, which is why it is written here.
+- **File Transfer answers LocalSend on the local network** while its screen
+  is open: it announces the device's player name by multicast on
+  224.0.0.167:53317 and accepts files only after you press Accept. Nothing
+  leaves the device, and nothing listens once you close the screen.
 - **Developer Mode is off** until you turn it on. While it is on the device
   will not deep-sleep, and the panel says so.
 
