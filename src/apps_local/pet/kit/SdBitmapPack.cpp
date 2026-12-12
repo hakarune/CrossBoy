@@ -7,7 +7,7 @@
 #include <array>
 #include <cstring>
 
-namespace sdart {
+namespace petart {
 namespace {
 uint16_t le16(const uint8_t* p) { return uint16_t(p[0]) | uint16_t(p[1]) << 8; }
 uint32_t le32(const uint8_t* p) { return uint32_t(le16(p)) | uint32_t(le16(p + 2)) << 16; }
@@ -139,7 +139,7 @@ Image Pack::decodeRecord(const uint8_t* record) {
   result.format = grayPixels ? freeink::ui::BitmapFormat::Gray2 : freeink::ui::BitmapFormat::BW1;
   result.bytes = le32(record + 8);
   result.checksum = perImageChecksums ? le32(record + 12) : 0;
-  if (!result.width || result.width > MAX_WIDTH || !result.height || result.height > MAX_HEIGHT ||
+  if (!result.width || result.width > PACK_MAX_WIDTH || !result.height || result.height > PACK_MAX_HEIGHT ||
       result.bytes != uint32_t((result.width * (grayPixels ? 2 : 1) + 7) / 8) * result.height ||
       result.offset < HEADER_BYTES + count * recordBytes || result.offset > fileBytes ||
       result.bytes > fileBytes - result.offset) {
@@ -279,4 +279,4 @@ void Pack::draw(freeink::ui::DrawTarget& target, freeink::ui::Rect area, uint32_
     }
   }
 }
-}  // namespace sdart
+}  // namespace petart

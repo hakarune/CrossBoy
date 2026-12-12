@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-#include "../ui/UnicodeName.h"
+#include "kit/UnicodeName.h"
 #include "PetNeeds.h"
 
 namespace pet {
@@ -361,7 +361,7 @@ unsigned nameLength(const char* text) {
   return count;
 }
 bool validName(const char* text, bool emptyAllowed) {
-  return unicode_name::valid(text, NAME_BYTES, NAME_LIMIT, emptyAllowed);
+  return petuname::valid(text, NAME_BYTES, NAME_LIMIT, emptyAllowed);
 }
 bool typeName(char* text, char key) {
   if (nameLength(text) >= NAME_LIMIT) return false;
@@ -406,7 +406,7 @@ void encode(const Profile& p, uint8_t* out) {
   std::memset(out, 0, STATE_BYTES);
   std::memcpy(out, "PET7", 4);
   if (p.foodChoice >= 6) out[3] = '8';
-  if (unicode_name::requiresNewFormat(p.name)) out[3] = '9';
+  if (petuname::requiresNewFormat(p.name)) out[3] = '9';
   put(out + PROVISIONS_OFFSET, p.earnedFood, 8);
   put(out + PROVISIONS_OFFSET + 8, p.earnedMedicine, 8);
   put(out + PROVISIONS_OFFSET + 16, p.noticedFood, 8);

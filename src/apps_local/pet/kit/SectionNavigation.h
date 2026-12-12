@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace sectionnav {
+namespace petnav {
 // Main-loop-owned commands retain button gestures while the renderer is busy.
 // Fixed storage is reused for the activity lifetime; no hot-path allocation.
 class Input {
@@ -73,4 +73,4 @@ class Input {
   uint32_t repeatedAt = 0;
   bool inheritedHold = false;
 };
-}  // namespace sectionnav
+}  // namespace petnav

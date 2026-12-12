@@ -3,8 +3,8 @@
 
 #include "../../activities/Activity.h"
 #include "PetReading.h"
-#include "../ui/SdBitmapPack.h"
-#include "../ui/SectionNavigation.h"
+#include "kit/SdBitmapPack.h"
+#include "kit/SectionNavigation.h"
 #include "PetPendingTap.h"
 #include "PetReadingTimeline.h"
 #include "PetScreens.h"
@@ -20,9 +20,7 @@ class PetActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool skipLoopDelay() override { return loading; }
-  bool allowsEdgeBack() const override {
-    return view != pet::View::Projects && (view != pet::View::Play || game.kind != pet::Game::Puzzle);
-  }
+
 
  private:
   // Reused source sprites in PSRAM, not a display buffer; released with each pack on exit.
@@ -38,7 +36,7 @@ class PetActivity final : public Activity {
   petui::Work work;
   petui::Model model;
   pet::Affection affection;
-  sdart::Pack art, homeArt, habitatArt, sleepArt, farewellArt, collectionArt;
+  petart::Pack art, homeArt, habitatArt, sleepArt, farewellArt, collectionArt;
   petsleep::Clock sleepClock;
   petfeed::Clock feedingClock;
   petcurious::Clock curiosityClock;
@@ -63,7 +61,7 @@ class PetActivity final : public Activity {
   petreading::Record record;
   pet::ReadingTimeline readingTimeline;
   uint8_t readAhead[petreading::kRecordBytes * 8]{};
-  sectionnav::Input navigation;
+  petnav::Input navigation;
   toybox::Interactions interactions;
   pet::View view = pet::View::New, returnView = pet::View::New, noticeReturn = pet::View::Dashboard;
   pet::View affectionReturn = pet::View::Care;

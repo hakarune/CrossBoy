@@ -3,7 +3,7 @@
 
 #include <algorithm>
 #include <cstring>
-namespace fittext {
+namespace petfit {
 inline bool complete(const freeink::ui::DrawTarget& target, freeink::ui::Rect box, const char* copy,
                      freeink::ui::TextStyle style, int* usedLines = nullptr) {
   const char* next = copy;
@@ -92,4 +92,4 @@ inline void draw(freeink::ui::DrawTarget& target, freeink::ui::Rect box, const c
   else
     target.text(box, copy, style);
 }
-}  // namespace fittext
+}  // namespace petfit

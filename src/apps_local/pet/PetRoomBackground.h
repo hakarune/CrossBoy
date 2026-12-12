@@ -13,9 +13,6 @@ class FloorInkTarget final : public fui::DrawTarget {
     return target.measureText(font, value, style);
   }
   int16_t lineHeight(fui::FontId font) const override { return target.lineHeight(font); }
-  uint64_t textMetricsKey(fui::FontId font, const char* value, fui::TextStyle style) const override {
-    return target.textMetricsKey(font, value, style);
-  }
   fui::Rect inkBounds(fui::FontId font, const char* value, fui::TextStyle style) const override {
     return target.inkBounds(font, value, style);
   }

@@ -11,33 +11,33 @@ struct Discovery {
   petstr::PetStrId title;
 };
 inline constexpr Discovery DISCOVERIES[] = {
-    {DiscoveryMetric::ReadingHours, 2, petstr::PetStrId::STR_PET_DISCOVERY_READ_2},
-    {DiscoveryMetric::ReadingHours, 3, petstr::PetStrId::STR_PET_DISCOVERY_READ_3},
-    {DiscoveryMetric::ReadingHours, 4, petstr::PetStrId::STR_PET_DISCOVERY_READ_4},
-    {DiscoveryMetric::ReadingHours, 6, petstr::PetStrId::STR_PET_DISCOVERY_READ_6},
-    {DiscoveryMetric::ReadingHours, 8, petstr::PetStrId::STR_PET_DISCOVERY_READ_8},
-    {DiscoveryMetric::ReadingHours, 12, petstr::PetStrId::STR_PET_DISCOVERY_READ_12},
-    {DiscoveryMetric::ReadingHours, 15, petstr::PetStrId::STR_PET_DISCOVERY_READ_15},
-    {DiscoveryMetric::ReadingHours, 20, petstr::PetStrId::STR_PET_DISCOVERY_READ_20},
-    {DiscoveryMetric::ReadingHours, 30, petstr::PetStrId::STR_PET_DISCOVERY_READ_30},
-    {DiscoveryMetric::ReadingHours, 40, petstr::PetStrId::STR_PET_DISCOVERY_READ_40},
-    {DiscoveryMetric::ReadingHours, 60, petstr::PetStrId::STR_PET_DISCOVERY_READ_60},
-    {DiscoveryMetric::ReadingHours, 75, petstr::PetStrId::STR_PET_DISCOVERY_READ_75},
-    {DiscoveryMetric::ReadingHours, 90, petstr::PetStrId::STR_PET_DISCOVERY_READ_90},
-    {DiscoveryMetric::Games, 2, petstr::PetStrId::STR_PET_DISCOVERY_PLAY_2},
-    {DiscoveryMetric::Games, 10, petstr::PetStrId::STR_PET_DISCOVERY_PLAY_10},
-    {DiscoveryMetric::Games, 20, petstr::PetStrId::STR_PET_DISCOVERY_PLAY_20},
-    {DiscoveryMetric::Games, 50, petstr::PetStrId::STR_PET_DISCOVERY_PLAY_50},
-    {DiscoveryMetric::Days, 2, petstr::PetStrId::STR_PET_DISCOVERY_DAYS_2},
-    {DiscoveryMetric::Days, 5, petstr::PetStrId::STR_PET_DISCOVERY_DAYS_5},
-    {DiscoveryMetric::Days, 7, petstr::PetStrId::STR_PET_DISCOVERY_DAYS_7},
-    {DiscoveryMetric::Days, 14, petstr::PetStrId::STR_PET_DISCOVERY_DAYS_14},
-    {DiscoveryMetric::Days, 30, petstr::PetStrId::STR_PET_DISCOVERY_DAYS_30},
-    {DiscoveryMetric::Days, 60, petstr::PetStrId::STR_PET_DISCOVERY_DAYS_60},
-    {DiscoveryMetric::Streak, 3, petstr::PetStrId::STR_PET_DISCOVERY_STREAK_3},
-    {DiscoveryMetric::Streak, 7, petstr::PetStrId::STR_PET_DISCOVERY_STREAK_7},
-    {DiscoveryMetric::Streak, 14, petstr::PetStrId::STR_PET_DISCOVERY_STREAK_14},
-    {DiscoveryMetric::Streak, 30, petstr::PetStrId::STR_PET_DISCOVERY_STREAK_30},
+    {DiscoveryMetric::ReadingHours, 2, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_2},
+    {DiscoveryMetric::ReadingHours, 3, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_3},
+    {DiscoveryMetric::ReadingHours, 4, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_4},
+    {DiscoveryMetric::ReadingHours, 6, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_6},
+    {DiscoveryMetric::ReadingHours, 8, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_8},
+    {DiscoveryMetric::ReadingHours, 12, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_12},
+    {DiscoveryMetric::ReadingHours, 15, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_15},
+    {DiscoveryMetric::ReadingHours, 20, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_20},
+    {DiscoveryMetric::ReadingHours, 30, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_30},
+    {DiscoveryMetric::ReadingHours, 40, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_40},
+    {DiscoveryMetric::ReadingHours, 60, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_60},
+    {DiscoveryMetric::ReadingHours, 75, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_75},
+    {DiscoveryMetric::ReadingHours, 90, petstr::PetStrId::PSTR_PET_DISCOVERY_READ_90},
+    {DiscoveryMetric::Games, 2, petstr::PetStrId::PSTR_PET_DISCOVERY_PLAY_2},
+    {DiscoveryMetric::Games, 10, petstr::PetStrId::PSTR_PET_DISCOVERY_PLAY_10},
+    {DiscoveryMetric::Games, 20, petstr::PetStrId::PSTR_PET_DISCOVERY_PLAY_20},
+    {DiscoveryMetric::Games, 50, petstr::PetStrId::PSTR_PET_DISCOVERY_PLAY_50},
+    {DiscoveryMetric::Days, 2, petstr::PetStrId::PSTR_PET_DISCOVERY_DAYS_2},
+    {DiscoveryMetric::Days, 5, petstr::PetStrId::PSTR_PET_DISCOVERY_DAYS_5},
+    {DiscoveryMetric::Days, 7, petstr::PetStrId::PSTR_PET_DISCOVERY_DAYS_7},
+    {DiscoveryMetric::Days, 14, petstr::PetStrId::PSTR_PET_DISCOVERY_DAYS_14},
+    {DiscoveryMetric::Days, 30, petstr::PetStrId::PSTR_PET_DISCOVERY_DAYS_30},
+    {DiscoveryMetric::Days, 60, petstr::PetStrId::PSTR_PET_DISCOVERY_DAYS_60},
+    {DiscoveryMetric::Streak, 3, petstr::PetStrId::PSTR_PET_DISCOVERY_STREAK_3},
+    {DiscoveryMetric::Streak, 7, petstr::PetStrId::PSTR_PET_DISCOVERY_STREAK_7},
+    {DiscoveryMetric::Streak, 14, petstr::PetStrId::PSTR_PET_DISCOVERY_STREAK_14},
+    {DiscoveryMetric::Streak, 30, petstr::PetStrId::PSTR_PET_DISCOVERY_STREAK_30},
 };
 inline constexpr unsigned DISCOVERY_COUNT = sizeof(DISCOVERIES) / sizeof(DISCOVERIES[0]);
 inline constexpr unsigned MEMORY_COUNT = pet::MOMENT_COUNT + DISCOVERY_COUNT;
@@ -96,37 +96,37 @@ inline unsigned memoryOwnedCount(const pet::Profile& p) {
 inline const char* memoryTitle(unsigned id) {
   if (id >= pet::MOMENT_COUNT && id < MEMORY_COUNT) return petstr::get(DISCOVERIES[id - pet::MOMENT_COUNT].title);
   static constexpr petstr::PetStrId keys[] = {
-      petstr::PetStrId::STR_PET_FIRST_HATCH,     petstr::PetStrId::STR_PET_MEMORY_HOME,      petstr::PetStrId::STR_PET_FIRST_DAY,
-      petstr::PetStrId::STR_PET_FIRST_FOOD,      petstr::PetStrId::STR_PET_FIRST_STROKE,     petstr::PetStrId::STR_PET_FIRST_HEALTH,
-      petstr::PetStrId::STR_PET_MEMORY_BABY,     petstr::PetStrId::STR_PET_MEMORY_JUVENILE,  petstr::PetStrId::STR_PET_MEMORY_ADULT,
-      petstr::PetStrId::STR_PET_FIRST_REST,      petstr::PetStrId::STR_PET_FIRST_GAME,       petstr::PetStrId::STR_PET_MEMORY_READ_1,
-      petstr::PetStrId::STR_PET_MEMORY_READ_5,   petstr::PetStrId::STR_PET_MEMORY_READ_10,   petstr::PetStrId::STR_PET_MEMORY_READ_25,
-      petstr::PetStrId::STR_PET_MEMORY_READ_50,  petstr::PetStrId::STR_PET_MEMORY_READ_100,  petstr::PetStrId::STR_PET_MEMORY_GAMES_5,
-      petstr::PetStrId::STR_PET_MEMORY_GAMES_25, petstr::PetStrId::STR_PET_MEMORY_GAMES_100, petstr::PetStrId::STR_PET_MEMORY_TREATMENT,
-      petstr::PetStrId::STR_PET_MEMORY_CURES_5,  petstr::PetStrId::STR_PET_MEMORY_CURES_20};
+      petstr::PetStrId::PSTR_PET_FIRST_HATCH,     petstr::PetStrId::PSTR_PET_MEMORY_HOME,      petstr::PetStrId::PSTR_PET_FIRST_DAY,
+      petstr::PetStrId::PSTR_PET_FIRST_FOOD,      petstr::PetStrId::PSTR_PET_FIRST_STROKE,     petstr::PetStrId::PSTR_PET_FIRST_HEALTH,
+      petstr::PetStrId::PSTR_PET_MEMORY_BABY,     petstr::PetStrId::PSTR_PET_MEMORY_JUVENILE,  petstr::PetStrId::PSTR_PET_MEMORY_ADULT,
+      petstr::PetStrId::PSTR_PET_FIRST_REST,      petstr::PetStrId::PSTR_PET_FIRST_GAME,       petstr::PetStrId::PSTR_PET_MEMORY_READ_1,
+      petstr::PetStrId::PSTR_PET_MEMORY_READ_5,   petstr::PetStrId::PSTR_PET_MEMORY_READ_10,   petstr::PetStrId::PSTR_PET_MEMORY_READ_25,
+      petstr::PetStrId::PSTR_PET_MEMORY_READ_50,  petstr::PetStrId::PSTR_PET_MEMORY_READ_100,  petstr::PetStrId::PSTR_PET_MEMORY_GAMES_5,
+      petstr::PetStrId::PSTR_PET_MEMORY_GAMES_25, petstr::PetStrId::PSTR_PET_MEMORY_GAMES_100, petstr::PetStrId::PSTR_PET_MEMORY_TREATMENT,
+      petstr::PetStrId::PSTR_PET_MEMORY_CURES_5,  petstr::PetStrId::PSTR_PET_MEMORY_CURES_20};
   return petstr::get(keys[id < pet::MOMENT_COUNT ? id : 2]);
 }
 inline const char* memoryText(unsigned id) {
   if (id >= pet::MOMENT_COUNT && id < MEMORY_COUNT) {
     switch (DISCOVERIES[id - pet::MOMENT_COUNT].metric) {
       case DiscoveryMetric::ReadingHours:
-        return PET_TR(STR_PET_DISCOVERY_READING_TEXT);
+        return PET_TR(PSTR_PET_DISCOVERY_READING_TEXT);
       case DiscoveryMetric::Games:
-        return PET_TR(STR_PET_DISCOVERY_GAMES_TEXT);
+        return PET_TR(PSTR_PET_DISCOVERY_GAMES_TEXT);
       case DiscoveryMetric::Days:
-        return PET_TR(STR_PET_DISCOVERY_DAYS_TEXT);
+        return PET_TR(PSTR_PET_DISCOVERY_DAYS_TEXT);
       case DiscoveryMetric::Streak:
-        return PET_TR(STR_PET_DISCOVERY_STREAK_TEXT);
+        return PET_TR(PSTR_PET_DISCOVERY_STREAK_TEXT);
     }
   }
-  if (id >= unsigned(pet::Moment::Treatment) && id < pet::MOMENT_COUNT) return PET_TR(STR_PET_MEMORY_CURES_TEXT);
-  if (id >= unsigned(pet::Moment::Games5) && id < pet::MOMENT_COUNT) return PET_TR(STR_PET_MEMORY_GAMES_TEXT);
-  if (id >= pet::LEGACY_MOMENT_COUNT && id < pet::MOMENT_COUNT) return PET_TR(STR_PET_MEMORY_READING_TEXT);
+  if (id >= unsigned(pet::Moment::Treatment) && id < pet::MOMENT_COUNT) return PET_TR(PSTR_PET_MEMORY_CURES_TEXT);
+  if (id >= unsigned(pet::Moment::Games5) && id < pet::MOMENT_COUNT) return PET_TR(PSTR_PET_MEMORY_GAMES_TEXT);
+  if (id >= pet::LEGACY_MOMENT_COUNT && id < pet::MOMENT_COUNT) return PET_TR(PSTR_PET_MEMORY_READING_TEXT);
   static constexpr petstr::PetStrId keys[] = {
-      petstr::PetStrId::STR_PET_FIRST_HATCH_TEXT, petstr::PetStrId::STR_PET_MEMORY_HOME_TEXT,     petstr::PetStrId::STR_PET_FIRST_DAY_TEXT,
-      petstr::PetStrId::STR_PET_FIRST_FOOD_TEXT,  petstr::PetStrId::STR_PET_FIRST_STROKE_TEXT,    petstr::PetStrId::STR_PET_FIRST_HEALTH_TEXT,
-      petstr::PetStrId::STR_PET_MEMORY_BABY_TEXT, petstr::PetStrId::STR_PET_MEMORY_JUVENILE_TEXT, petstr::PetStrId::STR_PET_MEMORY_ADULT_TEXT,
-      petstr::PetStrId::STR_PET_FIRST_REST_TEXT,  petstr::PetStrId::STR_PET_FIRST_GAME_TEXT};
+      petstr::PetStrId::PSTR_PET_FIRST_HATCH_TEXT, petstr::PetStrId::PSTR_PET_MEMORY_HOME_TEXT,     petstr::PetStrId::PSTR_PET_FIRST_DAY_TEXT,
+      petstr::PetStrId::PSTR_PET_FIRST_FOOD_TEXT,  petstr::PetStrId::PSTR_PET_FIRST_STROKE_TEXT,    petstr::PetStrId::PSTR_PET_FIRST_HEALTH_TEXT,
+      petstr::PetStrId::PSTR_PET_MEMORY_BABY_TEXT, petstr::PetStrId::PSTR_PET_MEMORY_JUVENILE_TEXT, petstr::PetStrId::PSTR_PET_MEMORY_ADULT_TEXT,
+      petstr::PetStrId::PSTR_PET_FIRST_REST_TEXT,  petstr::PetStrId::PSTR_PET_FIRST_GAME_TEXT};
   return petstr::get(keys[id < pet::MOMENT_COUNT ? id : 2]);
 }
 }  // namespace petui

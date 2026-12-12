@@ -2,21 +2,21 @@
 #include <ctime>
 
 #include "PetReading.h"
-#include "../ui/PageIndicator.h"
+#include "kit/PageIndicator.h"
 #include "PetReferenceIcons.h"
 #include "PetSimpleScreens.h"
 
 namespace petui {
 using namespace widget;
 namespace {
-void endedDate(char* out, size_t bytes, int64_t timestamp, dateformat::Order order, bool compact = true) {
+void endedDate(char* out, size_t bytes, int64_t timestamp, petdate::Order order, bool compact = true) {
   const auto value = time_t(timestamp);
   std::tm date{};
   if (timestamp < 1577836800 || timestamp > 7258118399LL || !localtime_r(&value, &date)) {
-    std::snprintf(out, bytes, "%s", PET_TR(STR_PET_MEMORY_DATE_UNKNOWN));
+    std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_MEMORY_DATE_UNKNOWN));
     return;
   }
-  dateformat::format(out, bytes, unsigned(date.tm_mday), unsigned(date.tm_mon + 1), unsigned(date.tm_year + 1900),
+  petdate::format(out, bytes, unsigned(date.tm_mday), unsigned(date.tm_mon + 1), unsigned(date.tm_year + 1900),
                      order, compact);
 }
 }  // namespace
@@ -24,9 +24,9 @@ void endedDate(char* out, size_t bytes, int64_t timestamp, dateformat::Order ord
 namespace {
 void lifeAge(char* out, size_t bytes, const pet::LifeRecord& life) {
   if (!life.ageKnown) {
-    std::snprintf(out, bytes, "%s", PET_TR(STR_PET_LIFE_AGE_UNKNOWN));
+    std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_LIFE_AGE_UNKNOWN));
   } else {
-    std::snprintf(out, bytes, life.ageDays == 1 ? PET_TR(STR_PET_AGE_DAY) : PET_TR(STR_PET_AGE_DAYS), unsigned(life.ageDays));
+    std::snprintf(out, bytes, life.ageDays == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS), unsigned(life.ageDays));
   }
 }
 void lifeButton(toybox::Screen& s, Work& w, fui::Rect r, const char* label, fui::ActionId action, bool primary = false,
@@ -51,7 +51,7 @@ void lifeTile(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, int ind
   const int width = box.right() - left - 12;
   simple::copy(s, rect(left, box.y + 10, width, 30), displayName(life.name, life.species), true, fui::TextAlign::Left,
                inverse, 1, 0);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_GENERATION), static_cast<unsigned long>(life.generation));
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GENERATION), static_cast<unsigned long>(life.generation));
   std::snprintf(w.secondary, sizeof(w.secondary), "%s · %s", w.label, stageName(pet::stage(life.readingSeconds)));
   simple::copy(s, rect(left, box.y + 42, width, 24), w.secondary, false, fui::TextAlign::Left, inverse, 1, 3);
   lifeAge(w.label, sizeof(w.label), life);
@@ -79,7 +79,7 @@ void lifeDetailCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   actionsurface::panel(s, hero);
   simple::copy(s, rect(hero.x + 12, hero.y + 12, hero.width - 24, 34), displayName(life.name, life.species), true,
                fui::TextAlign::Center, false, 1, 0);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_GENERATION), static_cast<unsigned long>(life.generation));
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GENERATION), static_cast<unsigned long>(life.generation));
   std::snprintf(w.secondary, sizeof(w.secondary), "%s · %s", stageName(pet::stage(life.readingSeconds)), w.label);
   simple::copy(s, rect(hero.x + 12, hero.y + 48, hero.width - 24, 24), w.secondary, false, fui::TextAlign::Center,
                false, 1, 4);
@@ -92,34 +92,34 @@ void lifeDetailCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int metricH = wide ? std::min(96, int(facts.height) / 2 - 8) : 94;
   const auto metrics = rect(facts.x, facts.y, facts.width, metricH);
   duration(w.label, sizeof(w.label), life.readingSeconds);
-  lifeMetric(s, cell(metrics, 0, 2, UI_GAP), PET_TR(STR_PET_READING), w.label, referenceicons::BOOK);
+  lifeMetric(s, cell(metrics, 0, 2, UI_GAP), PET_TR(PSTR_PET_READING), w.label, referenceicons::BOOK);
   std::snprintf(w.label, sizeof(w.label), "%u", unsigned(life.days));
-  lifeMetric(s, cell(metrics, 1, 2, UI_GAP), PET_TR(STR_PET_READING_DAYS), w.label, extra_calendar_32);
+  lifeMetric(s, cell(metrics, 1, 2, UI_GAP), PET_TR(PSTR_PET_READING_DAYS), w.label, pet_extra_calendar_32);
   const auto status = rect(facts.x, metrics.bottom() + 16, facts.width, facts.bottom() - metrics.bottom() - 16);
   actionsurface::panel(s, status);
   const int lineH = 24;
   const int y = status.y + std::max(6, (int(status.height) - lineH * 2 - 4) / 2);
   simple::copy(s, rect(status.x + 12, y, status.width - 24, lineH),
-               life.reason == pet::LifeStatus::Lost ? PET_TR(STR_PET_LIFE_REASON_LOST) : PET_TR(STR_PET_LIFE_REASON_RETIRED),
+               life.reason == pet::LifeStatus::Lost ? PET_TR(PSTR_PET_LIFE_REASON_LOST) : PET_TR(PSTR_PET_LIFE_REASON_RETIRED),
                true, fui::TextAlign::Center, false, 1, 4);
   endedDate(w.secondary, sizeof(w.secondary), life.endedAt, m.dateOrder, false);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_LIFE_ENDED_ON), w.secondary);
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_LIFE_ENDED_ON), w.secondary);
   simple::copy(s, rect(status.x + 12, y + lineH + 4, status.width - 24, lineH), w.label, false, fui::TextAlign::Center,
                false, 1, 3);
   lifeButton(s, w, rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT),
-             m.lifeReturn == pet::View::Album ? PET_TR(STR_PET_BACK_ALBUM) : PET_TR(STR_PET_BACK_HISTORY), Back, true);
+             m.lifeReturn == pet::View::Album ? PET_TR(PSTR_PET_BACK_ALBUM) : PET_TR(PSTR_PET_BACK_HISTORY), Back, true);
 }
 }  // namespace
 void lifeDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;
   const bool wide = r.width > r.height;
-  simple::copy(s, rect(r.x, r.y, r.width, 40), PET_TR(STR_PET_PREVIOUS_LIVES), true, fui::TextAlign::Left, false, 1, 0);
+  simple::copy(s, rect(r.x, r.y, r.width, 40), PET_TR(PSTR_PET_PREVIOUS_LIVES), true, fui::TextAlign::Left, false, 1, 0);
   if (m.view == pet::View::Retire) {
     actionsurface::panel(s, rect(r.x, r.y + 60, r.width, wide ? 126 : 220));
-    prose(s, rect(r.x + 16, r.y + 76, r.width - 32, wide ? 94 : 188), PET_TR(STR_PET_RETIRE_HELP), 7);
+    prose(s, rect(r.x + 16, r.y + 76, r.width - 32, wide ? 94 : 188), PET_TR(PSTR_PET_RETIRE_HELP), 7);
     button(s, w, rect(r.x, r.bottom() - 2 * CONTROL_HEIGHT - UI_GAP, r.width, CONTROL_HEIGHT),
-           PET_TR(STR_PET_RETIRE_CONFIRM), ConfirmRetire, 0, true, nullptr, m.writable && m.historyWritable);
-    button(s, w, rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT), PET_TR(STR_PET_CANCEL), Back);
+           PET_TR(PSTR_PET_RETIRE_CONFIRM), ConfirmRetire, 0, true, nullptr, m.writable && m.historyWritable);
+    button(s, w, rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT), PET_TR(PSTR_PET_CANCEL), Back);
     return;
   }
 
@@ -134,9 +134,9 @@ void lifeDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int pagerWidth = hasAction && wide ? r.width / 2 : r.width;
   const auto pagination = rect(r.x, r.bottom() - CONTROL_HEIGHT - footer, pagerWidth, CONTROL_HEIGHT);
   if (!m.historyWritable) {
-    info(s, rect(r.x, r.y + 54, r.width, 110), PET_TR(STR_PET_ARCHIVE_FAILED));
+    info(s, rect(r.x, r.y + 54, r.width, 110), PET_TR(PSTR_PET_ARCHIVE_FAILED));
   } else if (!m.history || !m.history->count) {
-    info(s, rect(r.x, r.y + 54, r.width, wide ? 126 : 200), PET_TR(STR_PET_NO_LIVES_SHORT));
+    info(s, rect(r.x, r.y + 54, r.width, wide ? 126 : 200), PET_TR(PSTR_PET_NO_LIVES_SHORT));
   } else {
     const int count = m.history->count;
     constexpr int perPage = 3;
@@ -161,7 +161,7 @@ void lifeDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
         s, w,
         wide ? rect(pagination.right() + UI_GAP, pagination.y, r.right() - pagination.right() - UI_GAP, CONTROL_HEIGHT)
              : rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT),
-        retire ? PET_TR(STR_PET_RETIRE) : PET_TR(STR_PET_NEW_COMPANION), retire ? OpenRetire : NewCompanion, true,
+        retire ? PET_TR(PSTR_PET_RETIRE) : PET_TR(PSTR_PET_NEW_COMPANION), retire ? OpenRetire : NewCompanion, true,
         m.writable && m.historyWritable);
 }
 }  // namespace petui

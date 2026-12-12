@@ -3,8 +3,8 @@
 
 #include <algorithm>
 
-#include "../../../lib/GfxRenderer/ChromeRegion.h"
-namespace lightui {
+#include "PetChrome.h"
+namespace petlight {
 namespace fui = freeink::ui;
 inline constexpr auto ink = fui::Paint::solid(fui::Color::Black);
 inline constexpr auto paper = fui::Paint::solid(fui::Color::White);
@@ -12,9 +12,9 @@ inline constexpr auto rule = fui::Paint::dither(fui::Color::DarkGray);
 inline constexpr auto selected = fui::Paint::solid(fui::Color::Black);
 inline constexpr auto highlight = fui::Paint::dither(fui::Color::LightGray);
 inline constexpr uint8_t kControlRadius = 5;
-inline uint8_t radius() { return chrome::lightHeader ? kControlRadius : 0; }
+inline uint8_t radius() { return petchrome::lightHeader ? kControlRadius : 0; }
 inline void outline(fui::DrawTarget& target, fui::Rect box, fui::Paint paint, uint8_t width = 2) {
-  target.stroke(box, paint, chrome::lightHeader ? 1 : width, radius());
+  target.stroke(box, paint, petchrome::lightHeader ? 1 : width, radius());
 }
 inline void surface(fui::DrawTarget& target, fui::Rect box, fui::Paint paint) { target.fill(box, paint, radius()); }
 inline void trimCorners(fui::DrawTarget& target, fui::Rect box, fui::Paint background = paper) {
@@ -86,9 +86,9 @@ inline void tick(fui::DrawTarget& t, fui::Rect r) {
 inline void shade(fui::DrawTarget& t, fui::Rect screen) {
   static constexpr uint8_t bits[] = {0xAA, 0x00};
   const fui::BitmapRef pattern{bits, 8, 2, fui::BitmapFormat::BW1};
-  const int band = std::clamp(chrome::headerHeight, 0, int(screen.height));
+  const int band = std::clamp(petchrome::headerHeight, 0, int(screen.height));
   if (band) t.bitmap(fui::makeRect(screen.x, screen.y, screen.width, band), pattern, fui::BitmapMode::Tile, paper);
   t.bitmap(fui::makeRect(screen.x, screen.y + band, screen.width, screen.height - band), pattern, fui::BitmapMode::Tile,
            ink);
 }
-}  // namespace lightui
+}  // namespace petlight

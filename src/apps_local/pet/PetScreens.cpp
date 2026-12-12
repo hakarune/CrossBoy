@@ -18,46 +18,46 @@ const char* playBlockText(pet::PlayBlock reason) {
     case pet::PlayBlock::None:
       return "";
     case pet::PlayBlock::Unavailable:
-      return PET_TR(STR_PET_EGG_HEALTH);
+      return PET_TR(PSTR_PET_EGG_HEALTH);
     case pet::PlayBlock::Sick:
-      return PET_TR(STR_PET_PLAY_SICK);
+      return PET_TR(PSTR_PET_PLAY_SICK);
     case pet::PlayBlock::Sleeping:
-      return PET_TR(STR_PET_WAKE_FIRST);
+      return PET_TR(PSTR_PET_WAKE_FIRST);
     case pet::PlayBlock::Hungry:
-      return PET_TR(STR_PET_PLAY_HUNGRY);
+      return PET_TR(PSTR_PET_PLAY_HUNGRY);
     case pet::PlayBlock::Tired:
-      return PET_TR(STR_PET_PLAY_TIRED);
+      return PET_TR(PSTR_PET_PLAY_TIRED);
   }
   return "";
 }
 using namespace widget;
 const char* eggName(pet::Species value) {
-  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::STR_PET_EGG_A, petstr::PetStrId::STR_PET_EGG_B, petstr::PetStrId::STR_PET_EGG_C};
+  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_EGG_A, petstr::PetStrId::PSTR_PET_EGG_B, petstr::PetStrId::PSTR_PET_EGG_C};
   return petstr::get(keys[unsigned(value)]);
 }
 const char* displayName(const char* name, pet::Species species) { return name[0] ? name : eggName(species); }
 const char* stageName(pet::Stage value) {
-  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::STR_PET_EGG, petstr::PetStrId::STR_PET_NEWBORN, petstr::PetStrId::STR_PET_BABY,
-                                   petstr::PetStrId::STR_PET_JUVENILE, petstr::PetStrId::STR_PET_ADULT};
+  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_EGG, petstr::PetStrId::PSTR_PET_NEWBORN, petstr::PetStrId::PSTR_PET_BABY,
+                                   petstr::PetStrId::PSTR_PET_JUVENILE, petstr::PetStrId::PSTR_PET_ADULT};
   return petstr::get(keys[unsigned(value)]);
 }
 const char* modeName(pet::Mode value) {
-  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::STR_PET_RELAXED, petstr::PetStrId::STR_PET_NORMAL, petstr::PetStrId::STR_PET_HARD,
-                                   petstr::PetStrId::STR_PET_EXTREME};
+  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_RELAXED, petstr::PetStrId::PSTR_PET_NORMAL, petstr::PetStrId::PSTR_PET_HARD,
+                                   petstr::PetStrId::PSTR_PET_EXTREME};
   return petstr::get(keys[unsigned(value)]);
 }
 const char* objectName(unsigned value) {
-  return pet::objectAvailable(value) ? petstr::get(OBJECT_ART[value].name) : PET_TR(STR_PET_EMPTY_SLOT);
+  return pet::objectAvailable(value) ? petstr::get(OBJECT_ART[value].name) : PET_TR(PSTR_PET_EMPTY_SLOT);
 }
 namespace {
 void tabs(toybox::Screen& s, Work& w, const Model& m) {
-  static constexpr petstr::PetStrId main[] = {petstr::PetStrId::STR_PET_APP, petstr::PetStrId::STR_PET_CARE, petstr::PetStrId::STR_PET_HOME, petstr::PetStrId::STR_PET_ALBUM};
-  static constexpr petstr::PetStrId first[] = {petstr::PetStrId::STR_PET_NEW, petstr::PetStrId::STR_PET_INFO, petstr::PetStrId::STR_PET_RULES};
+  static constexpr petstr::PetStrId main[] = {petstr::PetStrId::PSTR_PET_APP, petstr::PetStrId::PSTR_PET_CARE, petstr::PetStrId::PSTR_PET_HOME, petstr::PetStrId::PSTR_PET_ALBUM};
+  static constexpr petstr::PetStrId first[] = {petstr::PetStrId::PSTR_PET_NEW, petstr::PetStrId::PSTR_PET_INFO, petstr::PetStrId::PSTR_PET_RULES};
   const bool onboarding = m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules;
   const int count = onboarding ? 3 : 4;
   const int selected = onboarding ? (m.view == pet::View::New ? 0 : m.view == pet::View::Info ? 1 : 2) : int(m.tab);
   for (int i = 0; i < count; ++i) {
-    pixelui::copyCaps(w.tabLabels[i], sizeof(w.tabLabels[i]), petstr::get(onboarding ? first[i] : main[i]));
+    petpixel::copyCaps(w.tabLabels[i], sizeof(w.tabLabels[i]), petstr::get(onboarding ? first[i] : main[i]));
     w.tabs[i] = {};
     w.tabs[i].label = w.tabLabels[i];
     w.tabs[i].value = int16_t(i);
@@ -70,15 +70,15 @@ void tabs(toybox::Screen& s, Work& w, const Model& m) {
   w.tabBar.inputMask = fui::InputTouch;
   w.tabBar.text.font = 0;
   w.tabBar.text.align = fui::TextAlign::Center;
-  w.tabBar.tabStyles = chrome::lightHeader ? lightui::tabStyles() : pixelui::rowStyles();
+  w.tabBar.tabStyles = petchrome::lightHeader ? petlight::tabStyles() : petpixel::rowStyles();
   w.tabBar.tabInset = {};
   w.tabBar.contentInset = {};
   w.tabBar.minTouchSize = 0;
   const auto band = s.takeTop(46, GAP);
   for (int i = 0; i < count; ++i)
-    fittext::fit(s.target(), rect(0, 0, band.width / count - 12, band.height - 4), w.tabs[i].label, w.tabBar.text, 2);
-  if (chrome::lightHeader)
-    lightui::tabs(s.frame(), band, w.tabBar);
+    petfit::fit(s.target(), rect(0, 0, band.width / count - 12, band.height - 4), w.tabs[i].label, w.tabBar.text, 2);
+  if (petchrome::lightHeader)
+    petlight::tabs(s.frame(), band, w.tabBar);
   else {
     fui::tabBar(s.frame(), band, w.tabBar);
     frame(s, band);
@@ -117,15 +117,15 @@ void dashboard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, Palette*
   const bool locked = pet::stage(p.readingSeconds) == pet::Stage::Egg;
   if (ended) {
     frame(s, metrics);
-    text(s, rect(metrics.x + 12, metrics.y + 5, metrics.width - 24, 24), PET_TR(STR_PET_LIFE_ENDED), 0);
+    text(s, rect(metrics.x + 12, metrics.y + 5, metrics.width - 24, 24), PET_TR(PSTR_PET_LIFE_ENDED), 0);
     duration(w.label, sizeof(w.label), p.readingSeconds);
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_LIFE_SUMMARY), w.label, unsigned(p.sharedDays));
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_LIFE_SUMMARY), w.label, unsigned(p.sharedDays));
     prose(s, rect(metrics.x + 12, metrics.y + 34, metrics.width - 24, metrics.height - 40), w.secondary, 2);
   } else {
-    metric(s, w, cell(metrics, 0, 4), PET_TR(STR_PET_FULLNESS), p.saciety, icon_cat_food_32, locked);
-    metric(s, w, cell(metrics, 1, 4), PET_TR(STR_PET_JOY), p.joy, icon_hearts_32, locked);
-    metric(s, w, cell(metrics, 2, 4), PET_TR(STR_PET_ENERGY), p.energy, extra_power_64, locked);
-    metric(s, w, cell(metrics, 3, 4), PET_TR(STR_PET_HYGIENE), p.hygiene, SOAP_ICON, locked);
+    metric(s, w, cell(metrics, 0, 4), PET_TR(PSTR_PET_FULLNESS), p.saciety, icon_cat_food_32, locked);
+    metric(s, w, cell(metrics, 1, 4), PET_TR(PSTR_PET_JOY), p.joy, icon_hearts_32, locked);
+    metric(s, w, cell(metrics, 2, 4), PET_TR(PSTR_PET_ENERGY), p.energy, pet_extra_power_64, locked);
+    metric(s, w, cell(metrics, 3, 4), PET_TR(PSTR_PET_HYGIENE), p.hygiene, SOAP_ICON, locked);
   }
   const auto goal = rect(r.x, metrics.bottom() + GAP, r.width, projectH);
   if (ended && pet::collectionComplete(p))
@@ -137,13 +137,13 @@ void dashboard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, Palette*
   int footerY = goal.bottom() + GAP;
   if (ended) {
     const auto actions = rect(r.x, footerY, r.width, actionsH);
-    button(s, w, cell(actions, 0, 2), PET_TR(STR_PET_NEW_COMPANION), NewCompanion);
-    button(s, w, cell(actions, 1, 2), PET_TR(STR_PET_ALBUM), OpenLives, 0, false, &extra_reading_book_32);
+    button(s, w, cell(actions, 0, 2), PET_TR(PSTR_PET_NEW_COMPANION), NewCompanion);
+    button(s, w, cell(actions, 1, 2), PET_TR(PSTR_PET_ALBUM), OpenLives, 0, false, &pet_extra_reading_book_32);
     footerY = actions.bottom() + GAP;
   }
   if (!urgent)
-    button(s, w, rect(r.x, footerY, r.width, footerH), PET_TR(STR_PET_CONTINUE_READING), Read, 0, true,
-           &extra_reading_book_64, !m.loading);
+    button(s, w, rect(r.x, footerY, r.width, footerH), PET_TR(PSTR_PET_CONTINUE_READING), Read, 0, true,
+           &pet_extra_reading_book_64, !m.loading);
 }
 void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   if (m.profile->lifeStatus == pet::LifeStatus::Active) {
@@ -155,12 +155,12 @@ void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   if (p.lifeStatus != pet::LifeStatus::Active) {
     frame(s, r);
     const auto banner = rect(r.x + 12, r.y + 12, r.width - 24, wide ? 48 : 62);
-    celebrationBanner(s, banner, PET_TR(STR_PET_CARE_CLOSED), icon_hearts_32, true, false);
+    celebrationBanner(s, banner, PET_TR(PSTR_PET_CARE_CLOSED), icon_hearts_32, true, false);
     const auto actions = rect(r.x + 12, r.bottom() - 72, r.width - 24, 60);
     const auto copy =
         wide ? rect(r.x + r.width / 2, banner.bottom() + 18, r.width / 2 - 24, actions.y - banner.bottom() - 36)
              : rect(r.x + 24, banner.bottom() + 26, r.width - 48, 104);
-    prose(s, copy, PET_TR(STR_PET_CARE_CLOSED_HELP), 4, fui::TextAlign::Center);
+    prose(s, copy, PET_TR(PSTR_PET_CARE_CLOSED_HELP), 4, fui::TextAlign::Center);
     const auto picture = wide ? rect(r.x + 30, banner.bottom() + 10, r.width / 2 - 60, actions.y - banner.bottom() - 22)
                               : rect(r.x + 38, copy.bottom() + 12, r.width - 76, actions.y - copy.bottom() - 38);
     const auto age = pet::stage(p.readingSeconds);
@@ -177,8 +177,8 @@ void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     s.target().line({int16_t(r.x + 18), int16_t(lineY)}, {int16_t(center - 14), int16_t(lineY)}, 2, ink);
     s.target().line({int16_t(center + 14), int16_t(lineY)}, {int16_t(r.right() - 18), int16_t(lineY)}, 2, ink);
     sparkle(s, center, lineY, 16);
-    button(s, w, cell(actions, 0, 2), PET_TR(STR_PET_GENERATIONS_SHORT), OpenLives, 0, false, &extra_reading_book_32);
-    button(s, w, cell(actions, 1, 2), PET_TR(STR_PET_BACK_PET), ChangeTab, 0, true);
+    button(s, w, cell(actions, 0, 2), PET_TR(PSTR_PET_GENERATIONS_SHORT), OpenLives, 0, false, &pet_extra_reading_book_32);
+    button(s, w, cell(actions, 1, 2), PET_TR(PSTR_PET_BACK_PET), ChangeTab, 0, true);
     return;
   }
 }
@@ -201,24 +201,24 @@ void homeControls(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool 
   const auto& p = *m.profile;
   const bool unlocked = pet::homeUnlocked(p);
   const auto slots = rect(r.x, r.y, r.width, wide ? 78 : HOME_SLOTS_H);
-  static constexpr petstr::PetStrId names[] = {petstr::PetStrId::STR_PET_REST_SLOT, petstr::PetStrId::STR_PET_DECOR_SLOT, petstr::PetStrId::STR_PET_GAME_SLOT,
-                                    petstr::PetStrId::STR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   static constexpr const freeink::Icon* empty[] = {&referenceicons::EMPTY_REST, &referenceicons::EMPTY_DECOR,
                                                    &referenceicons::EMPTY_GAME, &referenceicons::EMPTY_SCENE};
   bool decorated = false;
-  if (chrome::lightHeader) frame(s, slots);
+  if (petchrome::lightHeader) frame(s, slots);
   for (unsigned i = 0; i < pet::SLOT_COUNT; ++i) {
-    const auto box = cell(slots, int(i), 4, chrome::lightHeader ? 0 : 6);
+    const auto box = cell(slots, int(i), 4, petchrome::lightHeader ? 0 : 6);
     bool inverse = false;
-    if (chrome::lightHeader) {
-      if (i) s.target().fill(rect(box.x, box.y, 1, box.height), lightui::rule);
+    if (petchrome::lightHeader) {
+      if (i) s.target().fill(rect(box.x, box.y, 1, box.height), petlight::rule);
       if (unlocked) s.frame().hit(box, OpenProjects, int(i));
     } else {
       inverse = button(s, w, box, "", OpenProjects, int(i), false, nullptr, unlocked);
     }
     const auto preview = rect(box.x + 8, box.y + 7, box.width - 16, box.height - 39);
     if (!unlocked)
-      icon(s, preview, extra_lock_32);
+      icon(s, preview, pet_extra_lock_32);
     else if (p.equipped[i] < pet::OBJECT_COUNT) {
       object(s, m, preview, p.equipped[i], inverse);
       decorated = true;
@@ -234,17 +234,17 @@ void homeControls(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool 
     project(s, m, w, goal);
   else {
     frame(s, goal);
-    text(s, rect(goal.x + 10, goal.y + 5, goal.width - 20, 27), PET_TR(STR_PET_NEXT_GOAL), 1);
-    icon(s, rect(goal.x + 14, goal.y + 43, 40, 40), extra_lock_32);
-    prose(s, rect(goal.x + 66, goal.y + 39, goal.width - 80, goal.height - 49), PET_TR(STR_PET_HOME_LOCKED), 3);
+    text(s, rect(goal.x + 10, goal.y + 5, goal.width - 20, 27), PET_TR(PSTR_PET_NEXT_GOAL), 1);
+    icon(s, rect(goal.x + 14, goal.y + 43, 40, 40), pet_extra_lock_32);
+    prose(s, rect(goal.x + 66, goal.y + 39, goal.width - 80, goal.height - 49), PET_TR(PSTR_PET_HOME_LOCKED), 3);
   }
-  button(s, w, rect(r.x, goal.bottom() + GAP, r.width, 54), PET_TR(STR_PET_DECORATE_HOME), OpenProjects,
+  button(s, w, rect(r.x, goal.bottom() + GAP, r.width, 54), PET_TR(PSTR_PET_DECORATE_HOME), OpenProjects,
          pet::collectionComplete(p) ? int(pet::objectSlot(p.project)) : 4, true,
-         unlocked ? &extra_dashboard_add_64 : &extra_lock_32, unlocked);
+         unlocked ? &pet_extra_dashboard_add_64 : &pet_extra_lock_32, unlocked);
 }
 void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool lightHeader, bool uppercaseHeader) {
-  pixelui::begin(s);
-  chrome::recordPaintedHeader(0, false);
+  petpixel::begin(s);
+  petchrome::recordPaintedHeader(0, false);
   if (m.resourcesReady && !m.loading && m.profile && m.profile->lifeStatus == pet::LifeStatus::Active &&
       (m.view == pet::View::Dashboard || m.view == pet::View::Home || m.view == pet::View::Care ||
        m.view == pet::View::Games || m.view == pet::View::Projects || m.view == pet::View::ProjectPreview ||
@@ -280,13 +280,13 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
     simple::navigation(s, m, w, nullptr, true, uppercaseHeader);
     return;
   }
-  const char* title = !m.resourcesReady                                                       ? PET_TR(STR_PET_APP)
-                      : m.view == pet::View::Album                                            ? PET_TR(STR_PET_ALBUM)
-                      : m.view == pet::View::Settings || m.view == pet::View::SettingsConfirm ? PET_TR(STR_PET_SETTINGS)
-                      : m.view == pet::View::ProjectPreview                                   ? PET_TR(STR_PET_PREVIEW)
-                      : m.view == pet::View::Reward                                           ? PET_TR(STR_PET_REWARD)
-                      : m.view == pet::View::Evolution                                        ? PET_TR(STR_PET_EVOLUTION)
-                                                                                              : PET_TR(STR_PET_APP);
+  const char* title = !m.resourcesReady                                                       ? PET_TR(PSTR_PET_APP)
+                      : m.view == pet::View::Album                                            ? PET_TR(PSTR_PET_ALBUM)
+                      : m.view == pet::View::Settings || m.view == pet::View::SettingsConfirm ? PET_TR(PSTR_PET_SETTINGS)
+                      : m.view == pet::View::ProjectPreview                                   ? PET_TR(PSTR_PET_PREVIEW)
+                      : m.view == pet::View::Reward                                           ? PET_TR(PSTR_PET_REWARD)
+                      : m.view == pet::View::Evolution                                        ? PET_TR(PSTR_PET_EVOLUTION)
+                                                                                              : PET_TR(PSTR_PET_APP);
   const bool actions =
       m.resourcesReady && (m.view == pet::View::Dashboard || m.view == pet::View::Care || m.view == pet::View::Home ||
                            m.view == pet::View::Album || m.view == pet::View::Affection || m.view == pet::View::Games ||
@@ -303,7 +303,7 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
   auto body = simple::contentBody(s);
   if (m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules) body = s.body();
   if (m.loading) {
-    info(s, rect(body.x, body.y + body.height / 3, body.width, 88), PET_TR(STR_PET_LOADING));
+    info(s, rect(body.x, body.y + body.height / 3, body.width, 88), PET_TR(PSTR_PET_LOADING));
     return;
   }
   if (m.profile->lifeStatus == pet::LifeStatus::Active && pet::stage(m.profile->readingSeconds) == pet::Stage::Egg &&
@@ -370,23 +370,23 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
   }
 }
 void render(fui::DrawTarget& target, const fui::DeviceContext& device, const fui::InputSnapshot& input,
-            toybox::Interactions& interactions, toybox::HeaderStatus status, const Model& m, Work& w) {
-  const bool lightHeader = chrome::headerIsLight();
+            toybox::Interactions& interactions, petui::HeaderStatus status, const Model& m, Work& w) {
+  const bool lightHeader = petchrome::headerIsLight();
   struct ControlStyle {
-    bool lightHeader = chrome::lightHeader;
-    ControlStyle() { chrome::lightHeader = true; }
-    ~ControlStyle() { chrome::lightHeader = lightHeader; }
+    bool lightHeader = petchrome::lightHeader;
+    ControlStyle() { petchrome::lightHeader = true; }
+    ~ControlStyle() { petchrome::lightHeader = lightHeader; }
   } controls;
   struct NaturalLabels {
-    bool previous = pixelui::uppercaseLabels;
-    NaturalLabels() { pixelui::uppercaseLabels = false; }
-    ~NaturalLabels() { pixelui::uppercaseLabels = previous; }
+    bool previous = petpixel::uppercaseLabels;
+    NaturalLabels() { petpixel::uppercaseLabels = false; }
+    ~NaturalLabels() { petpixel::uppercaseLabels = previous; }
   } naturalLabels;
   Palette palette(target, false);
   palette.fill(device.screen(), paper);
-  toybox::Frame frame(palette, device, input, interactions, nullptr, status);
+  toybox::Frame frame(palette, device, input, interactions, nullptr);
   toybox::Screen screen(frame);
   build(screen, m, w, &palette, lightHeader, naturalLabels.previous);
-  chrome::recordPaintedHeader(device.safeRect().y + simple::HEADER_HEIGHT, lightHeader);
+  petchrome::recordPaintedHeader(device.safeRect().y + simple::HEADER_HEIGHT, lightHeader);
 }
 }  // namespace petui

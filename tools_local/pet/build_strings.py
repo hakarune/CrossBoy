@@ -3,7 +3,9 @@
 
 CrossNext keeps PET's text in its global I18n tables. CrossBoy's apps are
 English-only and other ports append to the shared YAML, so PET carries its own
-table instead: only the keys PET's sources use, in English.
+table instead: only the keys PET's sources use, in English. Keys are spelled
+PSTR_* (CrossNext's STR_* with a P) so scripts/gen_i18n.py, which requires every
+STR_* in src/ to exist in english.yaml, does not count them.
 
     python3 tools_local/pet/build_strings.py --source path/to/CrossNext/lib/I18n/translations/english.yaml
 """
@@ -24,7 +26,7 @@ def used_keys():
     for folder in SCAN:
         for path in sorted(folder.iterdir()):
             if path.suffix in (".h", ".cpp") and path.name not in SKIP:
-                keys.update(re.findall(r"\bSTR_[A-Z0-9_]+\b", path.read_text(encoding="utf-8")))
+                keys.update(re.findall(r"\bPSTR_[A-Z0-9_]+\b", path.read_text(encoding="utf-8")))
     return sorted(keys)
 
 
@@ -59,7 +61,7 @@ def main():
     args = parser.parse_args()
     values = load_yaml(args.source)
     keys = used_keys()
-    missing = [key for key in keys if key not in values]
+    missing = [key for key in keys if key[1:] not in values]
     if missing:
         raise SystemExit("Missing English text for: " + ", ".join(missing))
     header = [
@@ -91,7 +93,7 @@ def main():
         "// clang-format off",
         "constexpr const char* kText[] = {",
     ]
-    body += [f"    {c_string(values[key])}," for key in keys]
+    body += [f"    {c_string(values[key[1:]])}," for key in keys]
     body += [
         "};",
         "// clang-format on",

@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 // The render task records a logical full-width header band for output-polarity compensation.
-namespace chrome {
+namespace petchrome {
 enum class HeaderColor : uint8_t { Appearance, Black, White, Count };
 constexpr HeaderColor normalizedHeaderColor(uint8_t value) {
   return value < uint8_t(HeaderColor::Count) ? HeaderColor(value) : HeaderColor::Appearance;
@@ -31,4 +31,4 @@ inline bool invertHeaderForOutput(bool invertedDisplay) {
   const bool light = resolveLightHeader(framebufferHeaderColor, framebufferLightHeader);
   return invertedDisplay != (light != headerPaintedLight);
 }
-}  // namespace chrome
+}  // namespace petchrome

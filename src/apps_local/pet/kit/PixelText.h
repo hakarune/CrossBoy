@@ -5,7 +5,7 @@
 
 #include "UnicodeCase.h"
 
-namespace pixelui {
+namespace petpixel {
 inline bool uppercaseLabels = false;
 inline bool turkicCase = false;
 inline bool preserveTranslatedCase = false;
@@ -55,7 +55,7 @@ inline bool copyCaps(char* out, const size_t size, const char* text) {
     size_t length = 0;
     while (*cursor) {
       const auto* start = cursor;
-      const auto upper = uicase::upper(uicase::next(&cursor), turkicCase);
+      const auto upper = petcase::upper(petcase::next(&cursor), turkicCase);
       const size_t bytes = upper < 0x80 ? 1 : upper < 0x800 ? 2 : upper < 0x10000 ? 3 : 4;
       if (length + bytes >= size) {
         cursor = start;
@@ -69,7 +69,7 @@ inline bool copyCaps(char* out, const size_t size, const char* text) {
       char* at = out;
       while (*at) {
         const auto* next = reinterpret_cast<const unsigned char*>(at);
-        const auto upper = uicase::upper(uicase::next(&next), turkicCase);
+        const auto upper = petcase::upper(petcase::next(&next), turkicCase);
         const size_t before = next - reinterpret_cast<const unsigned char*>(at);
         const size_t after = upper < 0x80 ? 1 : upper < 0x800 ? 2 : upper < 0x10000 ? 3 : 4;
         if ((after > before) == growing) {
@@ -104,7 +104,7 @@ inline bool copyCaps(char* out, const size_t size, const char* text) {
       }
     }
     const auto* cursor = reinterpret_cast<const unsigned char*>(text);
-    const auto upper = uicase::upper(uicase::next(&cursor), turkicCase);
+    const auto upper = petcase::upper(petcase::next(&cursor), turkicCase);
     const size_t length = upper < 0x80 ? 1 : upper < 0x800 ? 2 : upper < 0x10000 ? 3 : 4;
     if (n + length >= size) break;
     unicode |= length > 1;
@@ -115,4 +115,4 @@ inline bool copyCaps(char* out, const size_t size, const char* text) {
   out[n] = '\0';
   return unicode;
 }
-}  // namespace pixelui
+}  // namespace petpixel

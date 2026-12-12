@@ -1,13 +1,14 @@
 #pragma once
 
+#include "kit/PetSdkCompat.h"
 #include "PetStrings.h"
 #include <I18n.h>
 
 #include <algorithm>
 
-#include "../ui/PixelMenu.h"
-#include "../ui/WordleKeyPaint.h"
-#include "../ui/WordleKeyTone.h"
+#include "kit/PixelMenu.h"
+#include "kit/WordleKeyPaint.h"
+#include "kit/WordleKeyTone.h"
 
 namespace petkeys {
 namespace fui = freeink::ui;
@@ -71,21 +72,21 @@ inline void draw(toybox::Screen& screen, const fui::Rect& controls, const Layout
         label[0] = char(0xc3);
         label[1] = char(0x91);
       }
-      pixelui::text(target, box, label, pixelui::kBody, tone == Tone::Correct ? fui::Color::White : fui::Color::Black,
+      petpixel::text(target, box, label, petpixel::kBody, tone == Tone::Correct ? fui::Color::White : fui::Color::Black,
                     fui::TextAlign::Center);
       if (tone == Tone::Absent) fadeAbsent(target, box);
     }
     const auto first = keyRect(k, row, 0), last = keyRect(k, row, count - 1);
-    screen.frame().navigationGrid(fui::makeRect(first.x, first.y, last.right() - first.x, first.height), count, 1);
+    petsdk::navigationGrid(screen.frame(), fui::makeRect(first.x, first.y, last.right() - first.x, first.height), count, 1);
   }
   const auto enter = enterRect(k), erase = eraseRect(k);
-  screen.frame().navigationGrid(enter, 1, 1);
-  screen.frame().navigationGrid(erase, 1, 1);
+  petsdk::navigationGrid(screen.frame(), enter, 1, 1);
+  petsdk::navigationGrid(screen.frame(), erase, 1, 1);
   target.fill(enter, ink);
-  pixelui::text(target, enter, PET_TR(STR_WORDLE_OK), pixelui::kSmall, fui::Color::White, fui::TextAlign::Center);
+  petpixel::text(target, enter, PET_TR(PSTR_WORDLE_OK), petpixel::kSmall, fui::Color::White, fui::TextAlign::Center);
   target.stroke(erase, ink, 2);
   paintErase(target, erase);
   screen.frame().hit(fui::makeRect(controls.x, k.top, controls.width, 3 * k.keyH + 2 * k.gap), action, 0,
-                     fui::InputTouch | fui::InputPointerOnly);
+                     fui::InputTouch);
 }
 }  // namespace petkeys

@@ -1,5 +1,5 @@
 #include "PetStrings.h"
-#include "../ui/PageIndicator.h"
+#include "kit/PageIndicator.h"
 #include "PetActionSurface.h"
 #include "PetAlbumWidgets.h"
 
@@ -20,7 +20,7 @@ void statisticCard(toybox::Screen& s, fui::Rect r, const char* label, const char
 }
 void statistics(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   if (m.profile->readingSeconds >= 3600 && m.profile->readingSeconds / 60 % 60 == 0)
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_ALBUM_HOURS),
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_ALBUM_HOURS),
                   static_cast<unsigned long long>(m.profile->readingSeconds / 3600));
   else
     duration(w.secondary, sizeof(w.secondary), m.profile->readingSeconds);
@@ -35,22 +35,22 @@ void statistics(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     days = cell(rect(r.x, r.y + 88 + UI_GAP, r.width, r.height - 88 - UI_GAP), 0, 2, UI_GAP);
     streak = cell(rect(r.x, r.y + 88 + UI_GAP, r.width, r.height - 88 - UI_GAP), 1, 2, UI_GAP);
   }
-  statisticCard(s, reading, PET_TR(STR_PET_READING_ACCUMULATED), w.secondary, referenceicons::BOOK, 64);
+  statisticCard(s, reading, PET_TR(PSTR_PET_READING_ACCUMULATED), w.secondary, referenceicons::BOOK, 64);
   std::snprintf(w.label, sizeof(w.label), "%u", unsigned(m.profile->sharedDays));
-  statisticCard(s, days, PET_TR(STR_PET_READING_DAYS), w.label, extra_calendar_32);
+  statisticCard(s, days, PET_TR(PSTR_PET_READING_DAYS), w.label, pet_extra_calendar_32);
   std::snprintf(w.label, sizeof(w.label), "%u", unsigned(m.profile->streak));
-  statisticCard(s, streak, PET_TR(STR_PET_ALBUM_BEST_STREAK), w.label, extra_reading_flame_64);
+  statisticCard(s, streak, PET_TR(PSTR_PET_ALBUM_BEST_STREAK), w.label, pet_extra_reading_flame_64);
 }
 void memoriesRow(toybox::Screen& s, Work& w, fui::Rect r) {
   const bool inverse = button(s, w, r, "", OpenMemories, 0, true);
   icon(s, rect(r.x + 14, r.y + (r.height - 32) / 2, 40, 32), referenceicons::MEMORIES, inverse);
-  text(s, rect(r.x + 64, r.y + 4, r.width - 104, r.height - 8), PET_TR(STR_PET_VIEW_MEMORIES), 0, inverse);
+  text(s, rect(r.x + 64, r.y + 4, r.width - 104, r.height - 8), PET_TR(PSTR_PET_VIEW_MEMORIES), 0, inverse);
   chevron(s, rect(r.right() - 27, r.y + (r.height - 18) / 2, 10, 18), inverse);
 }
 void livesRow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
-  std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_ALBUM_LIVES), unsigned(m.history ? m.history->count : 0));
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_ALBUM_LIVES), unsigned(m.history ? m.history->count : 0));
   const bool inverse = button(s, w, r, "", OpenLives);
-  icon(s, rect(r.x + 14, r.y + (r.height - 32) / 2, 40, 32), extra_clock_32, inverse);
+  icon(s, rect(r.x + 14, r.y + (r.height - 32) / 2, 40, 32), pet_extra_clock_32, inverse);
   prose(s, rect(r.x + 64, r.y + 4, r.width - 104, r.height - 8), w.label, 2, fui::TextAlign::Left, inverse);
   chevron(s, rect(r.right() - 27, r.y + (r.height - 18) / 2, 10, 18), inverse);
 }
@@ -93,7 +93,7 @@ void memoryDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     if (memoryOwned(*m.profile, id))
       vignette(s, m, image, id);
     else
-      icon(s, image, memoryUnrecorded(*m.profile, id) ? extra_information_32 : referenceicons::LOCK);
+      icon(s, image, memoryUnrecorded(*m.profile, id) ? pet_extra_information_32 : referenceicons::LOCK);
     const auto copy =
         wide ? rect(image.right() + 18, image.y + 8, r.right() - image.right() - 26, image.height - 12)
              : rect(r.x, image.bottom() + UI_GAP, r.width, r.bottom() - image.bottom() - CONTROL_HEIGHT - 2 * UI_GAP);
@@ -102,13 +102,13 @@ void memoryDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     const int day = memoryDay(*m.profile, id);
     if (day > 0 && m.profile->bornDay > 0 && day >= m.profile->bornDay) {
       const auto days = unsigned(int64_t(day) - m.profile->bornDay);
-      std::snprintf(w.secondary, sizeof(w.secondary), days == 1 ? PET_TR(STR_PET_AGE_DAY) : PET_TR(STR_PET_AGE_DAYS), days);
+      std::snprintf(w.secondary, sizeof(w.secondary), days == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS), days);
     } else
-      std::snprintf(w.secondary, sizeof(w.secondary), "%s", PET_TR(STR_PET_AGE_UNKNOWN));
+      std::snprintf(w.secondary, sizeof(w.secondary), "%s", PET_TR(PSTR_PET_AGE_UNKNOWN));
     caption(s, rect(copy.x, copy.y + (wide ? 32 : 40), copy.width, wide ? 24 : 30), w.secondary, 1, false, 4);
     if (!owned) {
       caption(s, rect(copy.x, copy.y + 78, copy.width, 28),
-              memoryUnrecorded(*m.profile, id) ? PET_TR(STR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(STR_PET_MEMORY_PENDING_SHORT), 1,
+              memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT), 1,
               false, 3);
       prose(s, rect(copy.x, copy.y + 116, copy.width, std::max(0, int(copy.height) - 116)),
             memoryRequirement(*m.profile, id, w), 5, fui::TextAlign::Center);
@@ -116,31 +116,31 @@ void memoryDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
       const auto reading = rect(copy.x, copy.y + (wide ? 64 : 80), copy.width, wide ? 80 : 88);
       actionsurface::panel(s, reading);
       icon(s, rect(reading.x + 12, reading.y + 25, 36, 36), referenceicons::BOOK);
-      caption(s, rect(reading.x + 58, reading.y + 6, reading.width - 70, 26), PET_TR(STR_PET_READING_ACCUMULATED), 1, false,
+      caption(s, rect(reading.x + 58, reading.y + 6, reading.width - 70, 26), PET_TR(PSTR_PET_READING_ACCUMULATED), 1, false,
               3);
       if (id < pet::MOMENT_COUNT && m.profile->momentDays[id] > 0 && day > 0)
-        std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_MINUTES),
+        std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_MINUTES),
                       static_cast<unsigned long long>(m.profile->momentReading[id] / 60));
       else
         std::snprintf(w.label, sizeof(w.label), "%s",
-                      owned ? PET_TR(STR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(STR_PET_MEMORY_PENDING_SHORT));
+                      owned ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT));
       caption(s, rect(reading.x + 58, reading.y + 34, reading.width - 70, 44), w.label, 1, false,
-              fui::HEADER_CLOCK_FONT, true);
+              petui::kClockFontSlot, true);
       const int storyY = wide ? 160 : 184;
       prose(s, rect(copy.x, copy.y + storyY, copy.width, std::max(0, int(copy.height) - storyY)),
             owned ? memoryText(id) : memoryRequirement(*m.profile, id, w), 3, fui::TextAlign::Center);
     }
     button(s, w, rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT),
-           m.memoryReturn == pet::View::Album ? PET_TR(STR_PET_BACK_ALBUM) : PET_TR(STR_PET_MEMORIES), Back, 0, true);
+           m.memoryReturn == pet::View::Album ? PET_TR(PSTR_PET_BACK_ALBUM) : PET_TR(PSTR_PET_MEMORIES), Back, 0, true);
     return;
   }
-  text(s, rect(r.x, r.y, r.width, 40), PET_TR(STR_PET_MEMORIES), 0);
+  text(s, rect(r.x, r.y, r.width, 40), PET_TR(PSTR_PET_MEMORIES), 0);
   const int count = wide ? 3 : 4, columns = wide ? 3 : 2, rows = count / columns;
   const auto discovered = memoryOwnedCount(*m.profile);
   w.pages = std::max(1, (int(discovered) + count - 1) / count);
   const int page = std::clamp(m.page, 0, w.pages - 1);
   const auto grid = rect(r.x, r.y + 54, r.width, r.height - 54 - CONTROL_HEIGHT - UI_GAP);
-  if (!discovered) prose(s, grid.inset({20, 20, 20, 20}), PET_TR(STR_PET_MEMORIES_EMPTY), 4, fui::TextAlign::Center);
+  if (!discovered) prose(s, grid.inset({20, 20, 20, 20}), PET_TR(PSTR_PET_MEMORIES_EMPTY), 4, fui::TextAlign::Center);
   const int height = (grid.height - UI_GAP * (rows - 1)) / rows;
   for (int i = 0; i < count; ++i) {
     const unsigned at = unsigned(page * count + i);
@@ -152,7 +152,7 @@ void memoryDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   }
   const int back = std::min(200, int(r.width) / 2);
   const auto footer = rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT);
-  button(s, w, rect(footer.x, footer.y, back, footer.height), PET_TR(STR_PET_BACK_ALBUM), Back);
+  button(s, w, rect(footer.x, footer.y, back, footer.height), PET_TR(PSTR_PET_BACK_ALBUM), Back);
   std::snprintf(w.label, sizeof(w.label), "%d / %d", page + 1, w.pages);
   pager(s, w, rect(footer.x + back + UI_GAP, footer.y, footer.width - back - UI_GAP, footer.height), w.label, Page,
         page > 0, page + 1 < w.pages);

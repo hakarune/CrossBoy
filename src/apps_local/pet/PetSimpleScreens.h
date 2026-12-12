@@ -1,7 +1,9 @@
 #pragma once
 
+#include "kit/PetSdkCompat.h"
+#include "kit/BackButton.h"
 #include "PetStrings.h"
-#include "../ui/FitText.h"
+#include "kit/FitText.h"
 #include "PetActionSurface.h"
 #include "PetCareActionIcons.h"
 #include "PetCareAdvice.h"
@@ -18,12 +20,12 @@
 
 namespace petui::simple {
 using namespace widget;
-inline constexpr int HEADER_HEIGHT = toybox::kMenuHeaderVisibleHeight, NEEDS_HEIGHT = 82, CONTROLS_HEIGHT = 176,
+inline constexpr int HEADER_HEIGHT = 72 /* CrossNext toybox::kMenuHeaderVisibleHeight */, NEEDS_HEIGHT = 82, CONTROLS_HEIGHT = 176,
                      ACTION_ICON_SIZE = 44;
 inline constexpr uint8_t ACTION_RADIUS = actionsurface::RADIUS;
 inline constexpr uint8_t DRAWER_RADIUS = CONTROL_RADIUS + UI_INSET;
 inline void controlShadow(toybox::Screen& s, fui::Rect r) {
-  lightui::surface(s.target(), rect(r.x + 2, r.y + 3, r.width, r.height), ink);
+  petlight::surface(s.target(), rect(r.x + 2, r.y + 3, r.width, r.height), ink);
 }
 inline void copy(toybox::Screen& s, fui::Rect r, const char* value, bool bold = false,
                  fui::TextAlign align = fui::TextAlign::Left, bool inverse = false, int lines = 1,
@@ -38,7 +40,7 @@ inline void copy(toybox::Screen& s, fui::Rect r, const char* value, bool bold = 
   style.maxLines = 1;
   style.align = align;
   style.color = inverse ? fui::Color::White : fui::Color::Black;
-  fittext::draw(s.target(), r, value, style, std::max(2, lines));
+  petfit::draw(s.target(), r, value, style, std::max(2, lines));
 }
 inline fui::Rect body(toybox::Screen& s) {
   const auto safe = s.device().safeRect();
@@ -53,10 +55,10 @@ inline void navigation(toybox::Screen& s, const Model& m, Work& w, const char* t
                        bool uppercaseHeader = false) {
   const auto safe = s.device().safeRect();
   s.target().fill(rect(0, 0, s.device().width, safe.y + HEADER_HEIGHT), paper);
-  const auto back = pixelui::geometry(s.device()).back;
+  const auto back = petpixel::geometry(s.device()).back;
   const int rowY = safe.y + 12;
-  backui::publish(s.device().hasTouch, back);
-  backui::paint(s.target(), back, fui::Color::Black);
+  petback::publish(s.device().hasTouch, back);
+  petback::paint(s.target(), back, fui::Color::Black);
   const bool album = m.view == pet::View::Dashboard;
   const int trailingRight = safe.right() - UI_INSET;
   for (int i = 0; actions && i < 2; ++i) {
@@ -65,30 +67,24 @@ inline void navigation(toybox::Screen& s, const Model& m, Work& w, const char* t
     symbols::draw(s, box.inset({8, 8, 8, 8}),
                   i ? (album ? symbols::Kind::Album : symbols::Kind::Info) : symbols::Kind::Settings, inverse);
   }
-  const auto& status = s.headerStatus();
+  // CrossBoy: no clock in the header (CrossNext drew one through an SDK
+  // control this fork's FreeInk revision does not have).
   const int right = trailingRight - (actions ? 112 : 8);
-  fui::TextStyle clock;
-  clock.font = fui::HEADER_CLOCK_FONT;
-  clock.bold = true;
-  clock.align = fui::TextAlign::Right;
   const int titleX = back.right() + 4;
-  const auto clockBox =
-      fui::headerClockRect(s.target(), rect(titleX + 100, rowY, right - titleX - 108, 48), status.clock, clock);
-  if (!clockBox.empty()) s.target().text(clockBox, status.clock, clock);
-  const int titleRight = clockBox.empty() ? right - 8 : clockBox.x - 16;
+  const int titleRight = right - 8;
   if (uppercaseHeader)
-    pixelui::copyCaps(w.label, sizeof(w.label), title ? title : PET_TR(STR_PET_APP));
+    petpixel::copyCaps(w.label, sizeof(w.label), title ? title : PET_TR(PSTR_PET_APP));
   else
-    pixelui::copyNatural(w.label, sizeof(w.label), title ? title : PET_TR(STR_PET_APP));
+    petpixel::copyNatural(w.label, sizeof(w.label), title ? title : PET_TR(PSTR_PET_APP));
   copy(s, rect(titleX, rowY, titleRight - titleX, 48), w.label, true, fui::TextAlign::Left, false, 1,
-       fui::HEADER_CLOCK_FONT);
+       petui::kClockFontSlot);
 }
 inline void needs(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   actionsurface::panel(s, r);
   const auto& p = *m.profile;
   const unsigned values[] = {p.saciety, p.joy, p.energy, p.hygiene};
-  static constexpr petstr::PetStrId labels[] = {petstr::PetStrId::STR_PET_FULLNESS, petstr::PetStrId::STR_PET_JOY, petstr::PetStrId::STR_PET_ENERGY,
-                                     petstr::PetStrId::STR_PET_HYGIENE};
+  static constexpr petstr::PetStrId labels[] = {petstr::PetStrId::PSTR_PET_FULLNESS, petstr::PetStrId::PSTR_PET_JOY, petstr::PetStrId::PSTR_PET_ENERGY,
+                                     petstr::PetStrId::PSTR_PET_HYGIENE};
   static constexpr symbols::Kind marks[] = {symbols::Kind::Food, symbols::Kind::Health, symbols::Kind::Energy,
                                             symbols::Kind::Sparkles};
   const bool locked = pet::stage(p.readingSeconds) == pet::Stage::Egg;
@@ -100,7 +96,7 @@ inline void needs(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     copy(s, rect(box.x + 5, rowY, box.width - 10, tall ? 30 : 26), petstr::get(labels[n]), true, fui::TextAlign::Center,
          false, 1, 3);
     if (locked) {
-      icon(s, rect(box.x + side + 14, box.y + 7, 22, 24), extra_lock_32);
+      icon(s, rect(box.x + side + 14, box.y + 7, 22, 24), pet_extra_lock_32);
     } else {
       std::snprintf(w.label, sizeof(w.label), "%u/100", values[n]);
       copy(s, rect(box.x + side + 12, box.y + 5, box.width - side - 16, 26), w.label, true, fui::TextAlign::Center,
@@ -116,14 +112,14 @@ inline void needs(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
 }
 inline void nameDetail(const Model& m, Work& w) {
   const auto& p = *m.profile;
-  std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_GENERATION), static_cast<unsigned long>(p.generation));
+  std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_GENERATION), static_cast<unsigned long>(p.generation));
   const auto age =
       m.view == pet::View::Evolution ? petreact::growthStage(p, m.reactionPhase) : pet::stage(p.readingSeconds);
   if (m.clockKnown && p.bornDay > 0 && m.today >= p.bornDay) {
     const auto days = unsigned(int64_t(m.today) - p.bornDay);
-    std::snprintf(w.label, sizeof(w.label), days == 1 ? PET_TR(STR_PET_AGE_DAY) : PET_TR(STR_PET_AGE_DAYS), days);
+    std::snprintf(w.label, sizeof(w.label), days == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS), days);
   } else {
-    std::snprintf(w.label, sizeof(w.label), "%s", PET_TR(STR_PET_AGE_UNKNOWN));
+    std::snprintf(w.label, sizeof(w.label), "%s", PET_TR(PSTR_PET_AGE_UNKNOWN));
   }
   char detail[128];
   std::snprintf(detail, sizeof(detail), "%s · %s · %s", stageName(age), w.secondary, w.label);
@@ -131,14 +127,14 @@ inline void nameDetail(const Model& m, Work& w) {
 }
 inline void namePlate(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;
-  lightui::surface(s.target(), r, paper);
+  petlight::surface(s.target(), r, paper);
   text(s, rect(r.x + 8, r.y + 2, r.width - 16, 30), displayName(p.name, p.species), 0, false, fui::TextAlign::Center);
   nameDetail(m, w);
   const int detailH = r.height - 38 - (pet::stage(p.readingSeconds) == pet::Stage::Egg ? 24 : 0);
   copy(s, rect(r.x + 8, r.y + 34, r.width - 16, detailH), w.label, false, fui::TextAlign::Center);
   if (pet::stage(p.readingSeconds) == pet::Stage::Egg) {
     std::snprintf(
-        w.label, sizeof(w.label), PET_TR(STR_PET_GROWTH_LEFT),
+        w.label, sizeof(w.label), PET_TR(PSTR_PET_GROWTH_LEFT),
         static_cast<unsigned long long>((pet::nextStageSeconds(pet::Stage::Egg) - p.readingSeconds + 59) / 60));
     copy(s, rect(r.x + 8, r.y + 38 + detailH, r.width - 16, 22), w.label, false, fui::TextAlign::Center);
   }
@@ -153,7 +149,7 @@ inline void actionTile(toybox::Screen& s, Work& w, fui::Rect box, const char* ti
   if (locked) {
     const auto badge = rect(picture.right() - 12, picture.bottom() - 16, 22, 22);
     s.target().fill(badge.inset({-2, -2, -2, -2}), paper, 6);
-    icon(s, badge, extra_lock_32);
+    icon(s, badge, pet_extra_lock_32);
   }
   if (detail) {
     const int top = box.y + side + 12, height = std::min(24, int(box.bottom()) - 32 - top);
@@ -187,7 +183,7 @@ inline MainLayout mainLayout(fui::Rect body) {
 }
 inline void mainPicture(toybox::Screen& s, const Model& m, Work& w, const MainLayout& layout,
                         const pet::Profile* preview = nullptr) {
-  const auto bounds = rect(0, chrome::headerHeight, s.device().width, s.device().height - chrome::headerHeight);
+  const auto bounds = rect(0, petchrome::headerHeight, s.device().width, s.device().height - petchrome::headerHeight);
   const auto interior = roomview::layout(bounds, layout.picture, layout.controls);
   const bool wide = bounds.width > bounds.height;
   const bool egg = pet::stage(m.profile->readingSeconds) == pet::Stage::Egg;
@@ -227,19 +223,19 @@ inline void mainPicture(toybox::Screen& s, const Model& m, Work& w, const MainLa
   const char* hint = nullptr;
   switch (m.companionKind) {
     case petcompanion::Kind::WakeFirst:
-      hint = PET_TR(STR_PET_GAME_WAKE_SHORT);
+      hint = PET_TR(PSTR_PET_GAME_WAKE_SHORT);
       break;
     case petcompanion::Kind::Hungry:
-      hint = PET_TR(STR_PET_TOUCH_HUNGRY);
+      hint = PET_TR(PSTR_PET_TOUCH_HUNGRY);
       break;
     case petcompanion::Kind::Tired:
-      hint = PET_TR(STR_PET_TOUCH_TIRED);
+      hint = PET_TR(PSTR_PET_TOUCH_TIRED);
       break;
     case petcompanion::Kind::Dirty:
-      hint = PET_TR(STR_PET_TOUCH_DIRTY);
+      hint = PET_TR(PSTR_PET_TOUCH_DIRTY);
       break;
     case petcompanion::Kind::Sick:
-      hint = PET_TR(STR_PET_TOUCH_SICK);
+      hint = PET_TR(PSTR_PET_TOUCH_SICK);
       break;
     case petcompanion::Kind::None:
     case petcompanion::Kind::Sit:
@@ -277,14 +273,14 @@ inline void readingReceipt(toybox::Screen& s, const Model& m, Work& w) {
            std::min(int(box.bottom()) - 12, int(bounds.bottom()) - 8) - box.y - 10);
   symbols::draw(s, rect(inner.x, inner.y + 4, 32, 32), symbols::Kind::Read);
   const auto title =
-      pet::stage(m.profile->readingSeconds) == pet::Stage::Adult ? PET_TR(STR_PET_GROWTH_ADULT) : PET_TR(STR_PET_GOOD_READING);
+      pet::stage(m.profile->readingSeconds) == pet::Stage::Adult ? PET_TR(PSTR_PET_GROWTH_ADULT) : PET_TR(PSTR_PET_GOOD_READING);
   copy(s, rect(inner.x + 42, inner.y + 5, inner.width - 94, 32), title, true);
   closeAction(s, w, rect(inner.right() - 48, inner.y, 48, 48), Back);
   const auto hero = rect(inner.x, inner.y + 44, inner.width, 64);
   const auto rewards = rect(inner.x, inner.y + 112, inner.width, 60);
   const auto today = rect(inner.x, inner.y + 178, inner.width, 22);
   const auto proceed = rect(inner.x, inner.bottom() - 36, inner.width, 36);
-  copy(s, rect(hero.x, hero.y, hero.width, 22), PET_TR(STR_PET_SINCE_VISIT), false, fui::TextAlign::Center, false, 1, 3);
+  copy(s, rect(hero.x, hero.y, hero.width, 22), PET_TR(PSTR_PET_SINCE_VISIT), false, fui::TextAlign::Center, false, 1, 3);
   duration(w.secondary, sizeof(w.secondary),
            m.profile->readingSeconds - std::min(m.profile->readingSeconds, m.profile->noticedSeconds));
   copy(s, rect(hero.x, hero.y + 24, hero.width, hero.height - 24), w.secondary, true, fui::TextAlign::Center, false, 1,
@@ -294,23 +290,23 @@ inline void readingReceipt(toybox::Screen& s, const Model& m, Work& w) {
     actionsurface::panel(s, card);
     const int mark = 22;
     symbols::draw(s, rect(card.x + 10, card.y + 8, mark, mark), n ? symbols::Kind::Health : symbols::Kind::Food);
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_REWARD_AMOUNT),
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_REWARD_AMOUNT),
                   static_cast<unsigned long long>(readingGains(*m.profile, n != 0)));
     copy(s, rect(card.x + mark + 18, card.y + 4, card.width - mark - 26, 30), w.label, true, fui::TextAlign::Center,
          false, 1, 0);
     copy(s, rect(card.x + 6, card.bottom() - 25, card.width - 12, 22),
-         n ? PET_TR(STR_PET_MEDICINE) : PET_TR(STR_PET_PROVISIONS), false, fui::TextAlign::Center, false, 1, 3);
+         n ? PET_TR(PSTR_PET_MEDICINE) : PET_TR(PSTR_PET_PROVISIONS), false, fui::TextAlign::Center, false, 1, 3);
   }
   if (m.today > 0 && m.clockKnown && !m.historyChanged && m.writable) {
     duration(w.secondary, sizeof(w.secondary), uint64_t(std::max(0, m.todaySeconds)));
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_READ_TODAY), w.secondary);
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_READ_TODAY), w.secondary);
   } else
-    std::snprintf(w.label, sizeof(w.label), "%s", PET_TR(STR_PET_READING_UNAVAILABLE));
+    std::snprintf(w.label, sizeof(w.label), "%s", PET_TR(PSTR_PET_READING_UNAVAILABLE));
   const bool projectReady = pet::homeUnlocked(*m.profile) && !pet::owns(*m.profile, m.profile->project) &&
                             pet::projectRemaining(*m.profile) == 0;
   copy(s, today, w.label, false, fui::TextAlign::Center, false, 1, 3);
   const bool inverse = actionsurface::button(s, w, proceed, Continue, 0, true, m.writable);
-  copy(s, proceed.inset({6, 8, 6, 8}), projectReady ? PET_TR(STR_PET_GET_NOW) : PET_TR(STR_PET_CONTINUE), true,
+  copy(s, proceed.inset({6, 8, 6, 8}), projectReady ? PET_TR(PSTR_PET_GET_NOW) : PET_TR(PSTR_PET_CONTINUE), true,
        fui::TextAlign::Center, inverse);
 }
 inline void reactionCard(toybox::Screen& s, const Model& m, Work& w, const MainLayout& layout) {
@@ -329,54 +325,54 @@ inline void reactionCard(toybox::Screen& s, const Model& m, Work& w, const MainL
                                        s.device().safeRect().bottom() - height - 3),
                               layout.controls.width, height);
   actionsurface::panel(s, box);
-  const char* title = PET_TR(STR_PET_EVOLUTION);
+  const char* title = PET_TR(PSTR_PET_EVOLUTION);
   const char* note = nullptr;
   resultcards::Metric metrics[2];
   unsigned count = 0;
   if (evolution) {
     title = m.reactionPhase == petreact::Phase::Reveal || m.reactionPhase == petreact::Phase::Result
-                ? PET_TR(STR_PET_EVOLUTION)
-                : PET_TR(STR_PET_GROWING);
+                ? PET_TR(PSTR_PET_EVOLUTION)
+                : PET_TR(PSTR_PET_GROWING);
   } else {
     switch (m.reactionKind) {
       case petreact::Kind::None:
       case petreact::Kind::Growth:
         break;
       case petreact::Kind::Petting:
-        title = PET_TR(STR_PET_PETTING_FEEDBACK);
-        metrics[count++] = {symbols::Kind::Care, PET_TR(STR_PET_JOY), m.affection.before, m.affection.after};
+        title = PET_TR(PSTR_PET_PETTING_FEEDBACK);
+        metrics[count++] = {symbols::Kind::Care, PET_TR(PSTR_PET_JOY), m.affection.before, m.affection.after};
         break;
       case petreact::Kind::Cleaning:
-        title = PET_TR(STR_PET_CLEANING_FEEDBACK);
-        note = PET_TR(STR_PET_CLEAN_FREE);
-        metrics[count++] = {symbols::Kind::Clean, PET_TR(STR_PET_HYGIENE), m.careResult.hygieneBefore,
+        title = PET_TR(PSTR_PET_CLEANING_FEEDBACK);
+        note = PET_TR(PSTR_PET_CLEAN_FREE);
+        metrics[count++] = {symbols::Kind::Clean, PET_TR(PSTR_PET_HYGIENE), m.careResult.hygieneBefore,
                             m.careResult.hygieneAfter};
-        metrics[count++] = {symbols::Kind::Health, PET_TR(STR_PET_JOY), m.careResult.joyBefore, m.careResult.joyAfter};
+        metrics[count++] = {symbols::Kind::Health, PET_TR(PSTR_PET_JOY), m.careResult.joyBefore, m.careResult.joyAfter};
         break;
       case petreact::Kind::Healing:
-        title = PET_TR(STR_PET_HEALING_FEEDBACK);
-        std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_CURE_COST), unsigned(m.careResult.medicineSpent));
+        title = PET_TR(PSTR_PET_HEALING_FEEDBACK);
+        std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_CURE_COST), unsigned(m.careResult.medicineSpent));
         note = w.secondary;
-        metrics[count++] = {symbols::Kind::Clean, PET_TR(STR_PET_HYGIENE), m.careResult.hygieneBefore,
+        metrics[count++] = {symbols::Kind::Clean, PET_TR(PSTR_PET_HYGIENE), m.careResult.hygieneBefore,
                             m.careResult.hygieneAfter};
-        metrics[count++] = {symbols::Kind::Health, PET_TR(STR_PET_HEALTH_SHORT), 0, 0, PET_TR(STR_PET_HEALTHY)};
+        metrics[count++] = {symbols::Kind::Health, PET_TR(PSTR_PET_HEALTH_SHORT), 0, 0, PET_TR(PSTR_PET_HEALTHY)};
         break;
       case petreact::Kind::Game:
         switch (m.gameResult.outcome) {
           case GameOutcome::Rewarded:
-            title = PET_TR(STR_PET_GAME_FINISHED);
-            note = PET_TR(STR_PET_GAME_OFFER_REWARD);
+            title = PET_TR(PSTR_PET_GAME_FINISHED);
+            note = PET_TR(PSTR_PET_GAME_OFFER_REWARD);
             break;
           case GameOutcome::Practice:
-            title = PET_TR(STR_PET_GAME_PRACTICE);
-            note = PET_TR(STR_PET_GAME_NO_COST);
+            title = PET_TR(PSTR_PET_GAME_PRACTICE);
+            note = PET_TR(PSTR_PET_GAME_NO_COST);
             break;
           case GameOutcome::CareNeeded:
-            title = PET_TR(STR_PET_NEEDS_CARE_INLINE);
+            title = PET_TR(PSTR_PET_NEEDS_CARE_INLINE);
             break;
         }
-        metrics[count++] = {symbols::Kind::Health, PET_TR(STR_PET_JOY), m.gameResult.joyBefore, m.gameResult.joyAfter};
-        metrics[count++] = {symbols::Kind::Energy, PET_TR(STR_PET_ENERGY), m.gameResult.energyBefore,
+        metrics[count++] = {symbols::Kind::Health, PET_TR(PSTR_PET_JOY), m.gameResult.joyBefore, m.gameResult.joyAfter};
+        metrics[count++] = {symbols::Kind::Energy, PET_TR(PSTR_PET_ENERGY), m.gameResult.energyBefore,
                             m.gameResult.energyAfter};
         break;
     }
@@ -385,11 +381,11 @@ inline void reactionCard(toybox::Screen& s, const Model& m, Work& w, const MainL
   closeAction(s, w, rect(box.right() - 56, box.y + 7, 48, 48), evolution ? Back : DismissReaction);
   if (note) copy(s, rect(box.x + 12, box.y + 40, box.width - 82, 26), note, true);
   if (evolution || !count) {
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_GROWTH_STAGES_INLINE), stageName(m.profile->noticedStage),
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GROWTH_STAGES_INLINE), stageName(m.profile->noticedStage),
                   stageName(pet::stage(m.profile->readingSeconds)));
     copy(s, rect(box.x + 12, box.y + 49, box.width - 24, 28), w.label);
     if (begin)
-      inlinecatalog::control(s, w, rect(box.x + 12, box.bottom() - 50, box.width - 24, 40), PET_TR(STR_PET_GROWTH_BEGIN),
+      inlinecatalog::control(s, w, rect(box.x + 12, box.bottom() - 50, box.width - 24, 40), PET_TR(PSTR_PET_GROWTH_BEGIN),
                              Continue, 0, true, m.writable);
     return;
   }
@@ -418,14 +414,14 @@ inline void dashboard(toybox::Screen& s, const Model& m, Work& w, fui::Rect body
              layout.picture.width - 8, height);
     actionsurface::panel(s, receipt);
     if (eating) {
-      copy(s, receipt.inset({4, 8, 4, 8}), PET_TR(STR_PET_EATING), false, fui::TextAlign::Center);
+      copy(s, receipt.inset({4, 8, 4, 8}), PET_TR(PSTR_PET_EATING), false, fui::TextAlign::Center);
     } else {
       symbols::draw(s, rect(receipt.x + 12, receipt.y + 12, 32, 32), symbols::Kind::Food);
-      copy(s, rect(receipt.x + 54, receipt.y + 8, receipt.width / 2 - 60, 46), PET_TR(STR_PET_NOTICE_FED), true);
-      std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_FOOD_USED), 1u);
+      copy(s, rect(receipt.x + 54, receipt.y + 8, receipt.width / 2 - 60, 46), PET_TR(PSTR_PET_NOTICE_FED), true);
+      std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_FOOD_USED), 1u);
       copy(s, rect(receipt.x + 12, receipt.bottom() - 42, receipt.width / 2 - 16, 32), w.label, true);
       resultcards::metric(s, w, rect(receipt.x + receipt.width / 2, receipt.y + 8, receipt.width / 2 - 10, 94),
-                          {symbols::Kind::Food, PET_TR(STR_PET_FULLNESS), m.feedResult.before, m.feedResult.after});
+                          {symbols::Kind::Food, PET_TR(PSTR_PET_FULLNESS), m.feedResult.before, m.feedResult.after});
     }
   }
   const bool egg = pet::stage(p.readingSeconds) == pet::Stage::Egg;
@@ -440,18 +436,18 @@ inline void dashboard(toybox::Screen& s, const Model& m, Work& w, fui::Rect body
     const auto box = rect(controls.x + n % cols * (width + gap), top + n / cols * (height + gap), width, height);
     switch (n) {
       case 0:
-        actionTile(s, w, box, PET_TR(STR_PET_CARE), symbols::Kind::Care, ChangeTab, 1, interactive, nullptr, egg);
+        actionTile(s, w, box, PET_TR(PSTR_PET_CARE), symbols::Kind::Care, ChangeTab, 1, interactive, nullptr, egg);
         break;
       case 1:
-        actionTile(s, w, box, PET_TR(STR_PET_PLAY), symbols::Kind::Play, OpenGames, 0, interactive && pet::canCare(p),
+        actionTile(s, w, box, PET_TR(PSTR_PET_PLAY), symbols::Kind::Play, OpenGames, 0, interactive && pet::canCare(p),
                    nullptr, egg);
         break;
       case 2:
-        actionTile(s, w, box, PET_TR(STR_PET_HEALTH_SHORT), symbols::Kind::Health, OpenHealth, 0,
+        actionTile(s, w, box, PET_TR(PSTR_PET_HEALTH_SHORT), symbols::Kind::Health, OpenHealth, 0,
                    interactive && pet::canCare(p), nullptr, egg);
         break;
       case 3:
-        actionTile(s, w, box, PET_TR(STR_PET_DECORATE_ACTION), symbols::Kind::Decorate, ChangeTab, 2,
+        actionTile(s, w, box, PET_TR(PSTR_PET_DECORATE_ACTION), symbols::Kind::Decorate, ChangeTab, 2,
                    interactive && pet::homeUnlocked(p), nullptr, egg);
         break;
     }
@@ -491,7 +487,7 @@ inline fui::Rect drawer(toybox::Screen& s, const Model& m, Work& w, fui::Rect r,
   return inner;
 }
 inline void games(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
-  gamesPanel(s, m, w, drawer(s, m, w, r, PET_TR(STR_PET_PLAY)));
+  gamesPanel(s, m, w, drawer(s, m, w, r, PET_TR(PSTR_PET_PLAY)));
 }
 inline void healthState(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, bool vertical) {
   const auto& p = *m.profile;
@@ -517,15 +513,15 @@ inline void healthState(toybox::Screen& s, const Model& m, Work& w, fui::Rect bo
   const int width = vertical ? box.width - 16 : box.right() - 106 - left;
   const int top = vertical ? picture.bottom() + (compact ? 8 : 12) : box.y + (sick ? 12 : (box.height - 34) / 2);
   const auto align = vertical ? fui::TextAlign::Center : fui::TextAlign::Left;
-  copy(s, rect(left, top, width, compact ? 28 : 34), sick ? PET_TR(STR_PET_HEALTH_STATUS_SICK) : PET_TR(STR_PET_HEALTHY), true,
+  copy(s, rect(left, top, width, compact ? 28 : 34), sick ? PET_TR(PSTR_PET_HEALTH_STATUS_SICK) : PET_TR(PSTR_PET_HEALTHY), true,
        align, false, 1, 0);
   if (sick) {
-    static constexpr petstr::PetStrId conditions[] = {petstr::PetStrId::STR_PET_HEALTHY, petstr::PetStrId::STR_PET_COLD, petstr::PetStrId::STR_PET_MALAISE};
+    static constexpr petstr::PetStrId conditions[] = {petstr::PetStrId::PSTR_PET_HEALTHY, petstr::PetStrId::PSTR_PET_COLD, petstr::PetStrId::PSTR_PET_MALAISE};
     copy(s, rect(left, top + (compact ? 30 : 38), width, compact ? 20 : 24), petstr::get(conditions[unsigned(p.illness)]),
          false, align, false, 1, 3);
   }
   if (vertical && box.height < 200) {
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_MEDICINE_STOCK),
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_MEDICINE_STOCK),
                   static_cast<unsigned long long>(pet::medicine(p)));
     copy(s, rect(box.x + 8, box.bottom() - 30, box.width - 16, 22), w.label, false, fui::TextAlign::Center, false, 1,
          3);
@@ -534,7 +530,7 @@ inline void healthState(toybox::Screen& s, const Model& m, Work& w, fui::Rect bo
                                    : rect(box.right() - 96, box.y + (box.height - 64) / 2, 84, 64);
     std::snprintf(w.label, sizeof(w.label), "%llu", static_cast<unsigned long long>(pet::medicine(p)));
     copy(s, rect(supplies.x, supplies.y, supplies.width, 34), w.label, true, fui::TextAlign::Center, false, 1, 0);
-    copy(s, rect(supplies.x, supplies.y + 38, supplies.width, 22), PET_TR(STR_PET_MEDICINE), false, fui::TextAlign::Center,
+    copy(s, rect(supplies.x, supplies.y + 38, supplies.width, 22), PET_TR(PSTR_PET_MEDICINE), false, fui::TextAlign::Center,
          false, 1, 3);
   }
 }
@@ -569,7 +565,7 @@ inline void careTile(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, 
   const int width = box.right() - left - 6;
   const auto titleBox = rect(left, titleY, width, TITLE_HEIGHT);
   if (muted)
-    fittext::draw(s.target(), titleBox, title, 4, 2, fui::TextAlign::Center, fui::Color::DarkGray);
+    petfit::draw(s.target(), titleBox, title, 4, 2, fui::TextAlign::Center, fui::Color::DarkGray);
   else
     copy(s, titleBox, title, true, fui::TextAlign::Center, inverse);
   if (!hint) return;
@@ -586,7 +582,7 @@ inline void careTile(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, 
   style.align = fui::TextAlign::Center;
   style.color = inverse ? fui::Color::White : fui::Color::Black;
   style.maxLines = 1;
-  fittext::draw(s.target(), rect(inside.x, inside.y, inside.width, lineHeight), hint, style, detail ? 1 : 2);
+  petfit::draw(s.target(), rect(inside.x, inside.y, inside.width, lineHeight), hint, style, detail ? 1 : 2);
   if (detail)
     copy(s, rect(inside.x, inside.y + lineHeight, inside.width, lineHeight), detail, false, fui::TextAlign::Center,
          inverse, 1, 3);
@@ -599,19 +595,19 @@ inline void healthOption(toybox::Screen& s, const Model& m, Work& w, fui::Rect b
   const char* hint = healthActionHint(m, healing);
   const char* cost = nullptr;
   if (p.resting && pet::canCare(p) && (!healing || !healthy)) {
-    hint = PET_TR(STR_PET_GAME_WAKE_SHORT);
+    hint = PET_TR(PSTR_PET_GAME_WAKE_SHORT);
   } else if (enabled && healing) {
-    hint = PET_TR(STR_PET_CURE_BENEFIT);
-    cost = PET_TR(STR_PET_CURE_ONE);
+    hint = PET_TR(PSTR_PET_CURE_BENEFIT);
+    cost = PET_TR(PSTR_PET_CURE_ONE);
   } else if (enabled) {
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_CARE_HYGIENE_GAIN), 100u - p.hygiene);
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_CARE_HYGIENE_GAIN), 100u - p.hygiene);
     hint = w.secondary;
   }
-  careTile(s, m, w, box, healing ? Cure : Clean, healing ? PET_TR(STR_PET_CURE) : PET_TR(STR_PET_CLEAN), hint,
+  careTile(s, m, w, box, healing ? Cure : Clean, healing ? PET_TR(PSTR_PET_CURE) : PET_TR(PSTR_PET_CLEAN), hint,
            healing ? careactionicons::HEALTH : careactionicons::CLEAN, enabled, horizontal, 0, cost);
 }
 inline void health(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
-  const auto inner = drawer(s, m, w, r, PET_TR(STR_PET_HEALTH_SHORT));
+  const auto inner = drawer(s, m, w, r, PET_TR(PSTR_PET_HEALTH_SHORT));
   const bool wide = s.device().width > s.device().height;
   const auto help = rect(s.device().safeRect().right() - UI_INSET - 2 * CONTROL_HEIGHT - UI_GAP, drawerTop(s) + GAP,
                          CONTROL_HEIGHT, CONTROL_HEIGHT);
@@ -631,7 +627,7 @@ inline void health(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   for (int i = 0; i < 2; ++i) healthOption(s, m, w, cell(actions, i, 2, 12), i != 0, wide);
 }
 inline void decorate(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
-  inlinecatalog::home(s, m, w, drawer(s, m, w, r, PET_TR(STR_PET_DECORATE_ACTION)));
+  inlinecatalog::home(s, m, w, drawer(s, m, w, r, PET_TR(PSTR_PET_DECORATE_ACTION)));
 }
 inline void catalog(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const pet::Profile* preview = nullptr;
@@ -641,7 +637,7 @@ inline void catalog(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     w.previewProfile.equipped[m.projectSlot] = m.previewItem;
     preview = &w.previewProfile;
   }
-  auto content = drawer(s, m, w, r, PET_TR(STR_PET_DECORATE_ACTION), preview);
+  auto content = drawer(s, m, w, r, PET_TR(PSTR_PET_DECORATE_ACTION), preview);
   if (s.device().width > s.device().height) {
     content.y -= 8;
     content.height += 8;
@@ -650,7 +646,7 @@ inline void catalog(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
 }
 inline void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;
-  auto inner = drawer(s, m, w, r, m.choosingFood ? PET_TR(STR_PET_FOODS) : PET_TR(STR_PET_CARE));
+  auto inner = drawer(s, m, w, r, m.choosingFood ? PET_TR(PSTR_PET_FOODS) : PET_TR(PSTR_PET_CARE));
   if (m.choosingFood && pet::canCare(p)) {
     const int headerGap = s.device().width > s.device().height ? 12 : 20;
     inner.y += headerGap;
@@ -671,13 +667,13 @@ inline void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
       s.target().line({int16_t(x - direction * 3), int16_t(y - 6)}, {int16_t(x + direction * 3), int16_t(y)}, 2, ink);
       s.target().line({int16_t(x + direction * 3), int16_t(y)}, {int16_t(x - direction * 3), int16_t(y + 6)}, 2, ink);
     }
-    static constexpr petstr::PetStrId names[] = {petstr::PetStrId::STR_PET_BERRIES,   petstr::PetStrId::STR_PET_CAKE,  petstr::PetStrId::STR_PET_NIGHT_FRUIT,
-                                      petstr::PetStrId::STR_PET_HAMBURGER, petstr::PetStrId::STR_PET_PIZZA, petstr::PetStrId::STR_PET_SANDWICH,
-                                      petstr::PetStrId::STR_PET_KIBBLE,    petstr::PetStrId::STR_PET_PATE,  petstr::PetStrId::STR_PET_DENTAL};
+    static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_BERRIES,   petstr::PetStrId::PSTR_PET_CAKE,  petstr::PetStrId::PSTR_PET_NIGHT_FRUIT,
+                                      petstr::PetStrId::PSTR_PET_HAMBURGER, petstr::PetStrId::PSTR_PET_PIZZA, petstr::PetStrId::PSTR_PET_SANDWICH,
+                                      petstr::PetStrId::PSTR_PET_KIBBLE,    petstr::PetStrId::PSTR_PET_PATE,  petstr::PetStrId::PSTR_PET_DENTAL};
     const int top = inner.y + 32;
-    const char* hint = !m.writable        ? PET_TR(STR_PET_CARE_NO_SAVE)
-                       : p.saciety == 100 ? PET_TR(STR_PET_ALREADY_FULL)
-                       : !pet::food(p)    ? PET_TR(STR_PET_SIMPLE_NO_FOOD)
+    const char* hint = !m.writable        ? PET_TR(PSTR_PET_CARE_NO_SAVE)
+                       : p.saciety == 100 ? PET_TR(PSTR_PET_ALREADY_FULL)
+                       : !pet::food(p)    ? PET_TR(PSTR_PET_SIMPLE_NO_FOOD)
                                           : nullptr;
     const int height = inner.bottom() - top - (hint ? 44 : 4);
     const bool canServe = m.writable && pet::food(p) && p.saciety < 100;
@@ -706,7 +702,7 @@ inline void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto stockPicture = wide ? rect(stock.x + (stock.width - stockIcon) / 2, stock.y + 12, stockIcon, stockIcon)
                                  : rect(stock.x + 14, stock.y + (stock.height - stockIcon) / 2, stockIcon, stockIcon);
   if (!foodPicture(m, s.target(), stockPicture, 6, 0)) symbols::draw(s, stockPicture, symbols::Kind::Food);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_FOOD_STOCK), static_cast<unsigned long long>(pet::food(p)));
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_FOOD_STOCK), static_cast<unsigned long long>(pet::food(p)));
   const auto stockText =
       wide
           ? rect(stock.x + 8, stockPicture.bottom() + 12, stock.width - 16, stock.bottom() - stockPicture.bottom() - 24)
@@ -716,7 +712,7 @@ inline void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     const int y = stockText.y + std::max(0, (int(stockText.height) - lineH * 2 - 4) / 2);
     copy(s, rect(stockText.x, y, stockText.width, lineH), w.label, true,
          wide ? fui::TextAlign::Center : fui::TextAlign::Left, false, 1, 0);
-    copy(s, rect(stockText.x, y + lineH + 4, stockText.width, lineH), PET_TR(STR_PET_GAME_WAKE_SHORT), true,
+    copy(s, rect(stockText.x, y + lineH + 4, stockText.width, lineH), PET_TR(PSTR_PET_GAME_WAKE_SHORT), true,
          fui::TextAlign::Center, false, 1, 3);
   } else {
     copy(s, stockText, w.label, true, wide ? fui::TextAlign::Center : fui::TextAlign::Left, false, 1, 0);
@@ -724,53 +720,53 @@ inline void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   if (!pet::canCare(p)) {
     const auto guidance = wide ? rect(stock.right() + 12, inner.y, inner.right() - stock.right() - 12, inner.height)
                                : rect(inner.x, stock.bottom() + 14, inner.width, inner.bottom() - stock.bottom() - 18);
-    prose(s, guidance, PET_TR(STR_PET_EGG_HEALTH), 5);
+    prose(s, guidance, PET_TR(PSTR_PET_EGG_HEALTH), 5);
     return;
   }
   const auto choices = wide ? rect(stock.right() + 12, inner.y, inner.right() - stock.right() - 12, inner.height - 4)
                             : rect(inner.x, stock.bottom() + 14, inner.width, inner.bottom() - stock.bottom() - 18);
-  const char* feedHint = !m.writable ? PET_TR(STR_PET_CARE_NO_SAVE) : nullptr;
+  const char* feedHint = !m.writable ? PET_TR(PSTR_PET_CARE_NO_SAVE) : nullptr;
   if (m.writable && !p.resting) {
     if (p.saciety >= 100) {
-      feedHint = PET_TR(STR_PET_ALREADY_FULL);
+      feedHint = PET_TR(PSTR_PET_ALREADY_FULL);
     } else if (!pet::food(p) || p.spentFood == UINT32_MAX) {
-      feedHint = PET_TR(STR_PET_SIMPLE_NO_FOOD);
+      feedHint = PET_TR(PSTR_PET_SIMPLE_NO_FOOD);
     } else {
-      std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_CARE_FOOD_GAIN),
+      std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_CARE_FOOD_GAIN),
                     std::min(pet::FOOD_FULLNESS_GAIN, 100u - p.saciety));
       feedHint = w.secondary;
     }
   }
-  careTile(s, m, w, cell(choices, 0, 3, 10), OpenFood, PET_TR(STR_PET_FEED), feedHint, careactionicons::FOOD, m.writable,
+  careTile(s, m, w, cell(choices, 0, 3, 10), OpenFood, PET_TR(PSTR_PET_FEED), feedHint, careactionicons::FOOD, m.writable,
            false, p.foodChoice);
 
   const char* strokeHint = nullptr;
   if (m.writable && !p.resting && m.today > 0) {
     if (m.today > p.lastPetDay && p.joy < 100) {
-      std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_GAME_GAIN_VALUE),
+      std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_GAME_GAIN_VALUE),
                     std::min(pet::moodGain(p), 100u - p.joy));
       strokeHint = w.secondary;
     } else if (m.today <= p.lastPetDay) {
-      strokeHint = PET_TR(STR_PET_CARE_DAILY_BONUS);
+      strokeHint = PET_TR(PSTR_PET_CARE_DAILY_BONUS);
     }
   }
-  careTile(s, m, w, cell(choices, 1, 3, 10), Stroke, PET_TR(STR_PET_STROKE), strokeHint, careactionicons::STROKE,
+  careTile(s, m, w, cell(choices, 1, 3, 10), Stroke, PET_TR(PSTR_PET_STROKE), strokeHint, careactionicons::STROKE,
            m.writable, false);
 
   const char* restHint = nullptr;
   const char* restDetail = nullptr;
   if (m.writable) {
     if (p.resting) {
-      restHint = PET_TR(STR_PET_CARE_WAKE_EFFECT);
+      restHint = PET_TR(PSTR_PET_CARE_WAKE_EFFECT);
     } else if (p.energy < 100) {
-      std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_CARE_REST_GAIN), 100u - p.energy);
+      std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_CARE_REST_GAIN), 100u - p.energy);
       restHint = w.secondary;
-      restDetail = PET_TR(STR_PET_CARE_REST_EFFECT);
+      restDetail = PET_TR(PSTR_PET_CARE_REST_EFFECT);
     } else {
-      restHint = PET_TR(STR_PET_ENERGY_FULL);
+      restHint = PET_TR(PSTR_PET_ENERGY_FULL);
     }
   }
-  careTile(s, m, w, cell(choices, 2, 3, 10), Rest, p.resting ? PET_TR(STR_PET_WAKE) : PET_TR(STR_PET_REST), restHint,
+  careTile(s, m, w, cell(choices, 2, 3, 10), Rest, p.resting ? PET_TR(PSTR_PET_WAKE) : PET_TR(PSTR_PET_REST), restHint,
            careactionicons::REST, m.writable, false, 0, restDetail);
 }
 }  // namespace petui::simple

@@ -1,5 +1,10 @@
+#include "kit/PetSdkCompat.h"
 #include "PetStrings.h"
 #include "PetActivity.h"
+
+#include "../ui/Toybox.h"
+#include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxTheme.h"
 
 #include <I18n.h>
 #include <Logging.h>
@@ -11,7 +16,6 @@
 #include <ctime>
 
 #include "../Shelf.h"
-#include "../ui/PixelMenuTheme.h"
 #include "PetAlbum.h"
 #include "PetCatalogView.h"
 #include "PetDisplayPolicy.h"
@@ -159,7 +163,7 @@ void PetActivity::notice(const char* text, pet::View next, petui::NoticeKind kin
 bool PetActivity::commit() {
   pet::captureMoments(draft, profile, today);
   if (!store.save(draft, writable)) {
-    notice(PET_TR(STR_PET_SAVE_FAILED), view);
+    notice(PET_TR(PSTR_PET_SAVE_FAILED), view);
     return false;
   }
   if (profile.created && draft.generation == profile.generation) {
@@ -246,15 +250,15 @@ void PetActivity::finishScan(bool failed) {
   historyChanged = failed || !readingTimeline.valid() ||
                    (profile.created && summary.seconds < profile.baselineSeconds + profile.readingSeconds);
   if (!loaded) {
-    notice(PET_TR(STR_PET_LOAD_FAILED), pet::View::New);
+    notice(PET_TR(PSTR_PET_LOAD_FAILED), pet::View::New);
     return;
   }
   if (historyChanged) {
-    notice(PET_TR(STR_PET_HISTORY_FAILED), view);
+    notice(PET_TR(PSTR_PET_HISTORY_FAILED), view);
     return;
   }
   if (!today) {
-    notice(PET_TR(STR_PET_CLOCK_REQUIRED), view);
+    notice(PET_TR(PSTR_PET_CLOCK_REQUIRED), view);
     return;
   }
   todaySeconds = int(std::min<uint32_t>(summary.onDay(today), INT32_MAX));
@@ -300,7 +304,7 @@ bool PetActivity::updateHabits() {
   todaySeconds = int(std::min<uint32_t>(summary.onDay(today), INT32_MAX));
   if (today == profile.bornDay) todaySeconds = std::max(0, todaySeconds - int(profile.birthDaySeconds));
   weekDays = 0;
-  const int first = petreading::weekStart(today, SETTINGS.weekStartsSunday);
+  const int first = petreading::weekStart(today, true /* CrossBoy weeks start on Sunday */);
   for (int day = first; day <= today; ++day) {
     uint32_t seconds = summary.onDay(day);
     if (day < profile.bornDay) seconds = 0;
@@ -335,11 +339,11 @@ bool PetActivity::archiveDraft() {
   if (draft.endedAt >= 1577836800 && draft.endedAt <= 7258118399LL && localtime_r(&ended, &date))
     endedDay = petreading::dayIndex({date.tm_year + 1900, date.tm_mon + 1, date.tm_mday});
   if (pet::addLife(historyDraft, draft, endedDay) && !historyStore.save(historyDraft, historyWritable)) {
-    notice(PET_TR(STR_PET_ARCHIVE_FAILED), view);
+    notice(PET_TR(PSTR_PET_ARCHIVE_FAILED), view);
     return false;
   }
   if (!historyWritable) {
-    notice(PET_TR(STR_PET_ARCHIVE_FAILED), view);
+    notice(PET_TR(PSTR_PET_ARCHIVE_FAILED), view);
     return false;
   }
   history = historyDraft;
@@ -687,10 +691,10 @@ void PetActivity::action(fui::ActionId action, int value) {
       if (view == pet::View::SettingsConfirm) saveSettings(true);
       return;
     case petui::OpenStatsHelp:
-      notice(PET_TR(STR_PET_READING_DAYS_HELP), view);
+      notice(PET_TR(PSTR_PET_READING_DAYS_HELP), view);
       return;
     case petui::OpenAccumulatedHelp:
-      notice(PET_TR(STR_PET_READING_ACCUMULATED_HELP), view);
+      notice(PET_TR(PSTR_PET_READING_ACCUMULATED_HELP), view);
       return;
     case petui::OpenFood:
       if (view != pet::View::Care || !pet::canCare(profile) || !writable) return;
@@ -714,7 +718,7 @@ void PetActivity::action(fui::ActionId action, int value) {
         return;
       feedResult = {};
       if (!pet::feed(draft)) {
-        notice(PET_TR(STR_PET_FEED_HINT), view);
+        notice(PET_TR(PSTR_PET_FEED_HINT), view);
         return;
       }
       draft.foodChoice = uint8_t(value);
@@ -1052,14 +1056,14 @@ void PetActivity::loop() {
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
   if (!resourcesReady()) {
-    sectionnav::Input::Event command{};
+    petnav::Input::Event command{};
     fui::InputSnapshot input{};
     if (navigation.pop(command, 1)) {
-      if (command.kind == sectionnav::Input::Kind::Back) {
+      if (command.kind == petnav::Input::Kind::Back) {
         back();
         return;
       }
-      if (command.kind == sectionnav::Input::Kind::Confirm && ready && interactions.routable()) {
+      if (command.kind == petnav::Input::Kind::Confirm && ready && interactions.routable()) {
         back();
         return;
       }
@@ -1172,20 +1176,20 @@ void PetActivity::loop() {
                         floating ? petfarewell::FRAME_MS : petsleep::frameInterval(profile)))
     requestUpdate();
   pet::View before = view;
-  sectionnav::Input::Event command{};
+  petnav::Input::Event command{};
   fui::InputSnapshot input{};
   if ((!ready || !interactions.routable()) && !navigation.backPending()) return;
   if (navigation.pop(command, 1)) {
     switch (command.kind) {
-      case sectionnav::Input::Kind::Back:
+      case petnav::Input::Kind::Back:
         back();
         return;
-      case sectionnav::Input::Kind::Step:
-      case sectionnav::Input::Kind::Section:
+      case petnav::Input::Kind::Step:
+      case petnav::Input::Kind::Section:
         if (profile.created && view != pet::View::Name && view != pet::View::Death)
           action(petui::ChangeTab, nextTab(command.amount));
         return;
-      case sectionnav::Input::Kind::Confirm:
+      case petnav::Input::Kind::Confirm:
         input.confirm = true;
         break;
     }
@@ -1210,10 +1214,10 @@ void PetActivity::loop() {
     input.touchX = int16_t(x);
     input.touchY = int16_t(y);
   }
-  const int focus = interactions.focusPosition();
+  const int focus = petsdk::focusPosition(interactions);
   const auto event =
       view == pet::View::Name ? petui::routeNaming(interactions, work.keys, input) : interactions.route(input);
-  if (focus != interactions.focusPosition()) {
+  if (focus != petsdk::focusPosition(interactions)) {
     ready = false;
     requestUpdate();
   }
@@ -1225,7 +1229,7 @@ bool PetActivity::drawPetArt(void* context, fui::DrawTarget& target, fui::Rect b
   return drawArt(&app.art, target, box, id, inverse);
 }
 bool PetActivity::drawArt(void* context, fui::DrawTarget& target, fui::Rect box, uint32_t id, bool inverse) {
-  auto& pack = *static_cast<sdart::Pack*>(context);
+  auto& pack = *static_cast<petart::Pack*>(context);
   if (!pack.ready()) return false;
   const auto image = pack.image(id);
   if (image.width <= 1 || image.height <= 1) return false;
@@ -1234,7 +1238,7 @@ bool PetActivity::drawArt(void* context, fui::DrawTarget& target, fui::Rect box,
 }
 bool PetActivity::drawHomeArt(void* context, fui::DrawTarget& target, fui::Rect box, uint32_t id, bool inverse) {
   if (id < petui::HOME_ART_COUNT) return drawArt(context, target, box, id, inverse);
-  auto& pack = *static_cast<sdart::Pack*>(context);
+  auto& pack = *static_cast<petart::Pack*>(context);
   if (!pack.ready()) return false;
   const auto image = pack.image(id);
   const bool room = id >= petui::ROOM_PORTRAIT_ART && id < petui::HOME_BACKGROUNDS_COUNT;
@@ -1250,9 +1254,9 @@ void PetActivity::render(RenderLock&&) {
   target.setFont(2, UI_12_FONT_ID);
   target.setFont(3, SMALL_FONT_ID);
   target.setFont(4, UI_10_FONT_ID);
-  target.setFont(fui::HEADER_CLOCK_FONT, toybox::kUiFontId);
+  target.setFont(petui::kClockFontSlot, toybox::kUiFontId);
   const fui::InputSnapshot input{};
-  const auto status = toybox::headerStatus(renderer);
+  const petui::HeaderStatus status{};  // CrossBoy headers carry no clock or battery
   model = {};
   model.resourcesReady = resourcesReady();
   model.profile = &profile;
@@ -1265,7 +1269,7 @@ void PetActivity::render(RenderLock&&) {
   model.memoryReturn = memoryReturn;
   model.lifeReturn = lifeReturn;
   model.selectedMode = selectedMode;
-  model.dateOrder = dateformat::fromStored(SETTINGS.dateFormat);
+  model.dateOrder = petdate::Order::DayMonthYear;
   model.selectedGame = selectedGame;
   model.now = std::time(nullptr);
   model.today = today;
@@ -1355,7 +1359,7 @@ void PetActivity::render(RenderLock&&) {
     renderer.cleanupGrayscaleWithFrameBuffer();
   }
   ready = true;
-  toybox::reportOverflow(interactions, "Pet", &renderer);
+  toybox::reportOverflow(interactions, "Pet");
   if (!grayShown) renderer.displayBuffer();
   if (model.resourcesReady) {
     feedingClock.painted(millis());

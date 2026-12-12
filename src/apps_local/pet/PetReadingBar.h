@@ -1,5 +1,6 @@
 #pragma once
 
+#include "kit/PetSdkCompat.h"
 #include "PetStrings.h"
 #include "PetActionSurface.h"
 #include "PetReadingStatus.h"
@@ -19,18 +20,18 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, boo
   if (egg) {
     const auto seconds = pet::nextStageSeconds(pet::Stage::Egg) - p.readingSeconds;
     const auto minutes = seconds / 60 + unsigned(seconds % 60 != 0);
-    std::snprintf(w.label, sizeof(w.label), minutes == 1 ? PET_TR(STR_PET_HATCH_MINUTE) : PET_TR(STR_PET_HATCH_MINUTES),
+    std::snprintf(w.label, sizeof(w.label), minutes == 1 ? PET_TR(PSTR_PET_HATCH_MINUTE) : PET_TR(PSTR_PET_HATCH_MINUTES),
                   static_cast<unsigned long long>(minutes));
-    icon(s, picture, extra_reading_book_32, inverse);
+    icon(s, picture, pet_extra_reading_book_32, inverse);
   } else if (project) {
     const auto progress = projectProgress(p);
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_PROJECT_PROGRESS_MINUTES),
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_PROJECT_PROGRESS_MINUTES),
                   static_cast<unsigned long long>(progress.value / 60),
                   static_cast<unsigned long long>(progress.target / 60));
     object(s, m, picture, p.project, inverse);
   } else {
     readingTime(m, w.label, sizeof(w.label));
-    icon(s, picture, extra_reading_book_32, inverse);
+    icon(s, picture, pet_extra_reading_book_32, inverse);
   }
   const auto textBox = rect(picture.right() + 12, read.y + 6, read.right() - picture.right() - 22, read.height - 12);
   fui::TextStyle label;
@@ -38,7 +39,7 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, boo
   label.align = fui::TextAlign::Center;
   label.color = inverse ? fui::Color::White : fui::Color::Black;
   if (s.target().measureText(label.font, w.label, label).width <= textBox.width)
-    s.target().text(toybox::inkCentred(s.target(), textBox, label), w.label, label);
+    s.target().text(petsdk::inkCentred(s.target(), textBox, label), w.label, label);
   else
     prose(s, textBox, w.label, 2, fui::TextAlign::Center, inverse);
   if (egg) return;

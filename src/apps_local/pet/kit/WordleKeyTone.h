@@ -2,7 +2,7 @@
 
 #include <FreeInkUI.h>
 
-namespace wordlekeys {
+namespace petkeys {
 enum class Tone : uint8_t { Normal, Absent, Present, Correct };
 
 inline void fadeAbsent(freeink::ui::DrawTarget& target, freeink::ui::Rect box,
@@ -11,4 +11,4 @@ inline void fadeAbsent(freeink::ui::DrawTarget& target, freeink::ui::Rect box,
   for (int y = box.y + 1; y < box.bottom(); y += 2)
     target.fill(freeink::ui::makeRect(box.x, y, box.width, 1), background);
 }
-}  // namespace wordlekeys
+}  // namespace petkeys

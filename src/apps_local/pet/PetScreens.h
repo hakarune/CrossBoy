@@ -2,7 +2,7 @@
 
 #include <I18n.h>
 
-#include "../../util/DateFormat.h"
+#include "PetDateFormat.h"
 #include "../ui/ToyboxScreen.h"
 #include "PetKeyGrid.h"
 #include "PetCompanion.h"
@@ -16,6 +16,16 @@
 #include "PetState.h"
 
 namespace petui {
+// What CrossNext's header carried beside the title. CrossBoy's toybox headers
+// show no clock or battery, so PET passes an empty one.
+// CrossNext's FreeInk SDK has a header-clock font slot (5). CrossBoy's device
+// target has four slots and draws any higher slot in the body font.
+constexpr freeink::ui::FontId kClockFontSlot = 5;
+struct HeaderStatus {
+  int percent = -1;
+  bool charging = false, showPercent = true;
+  char clock[10]{};
+};
 namespace fui = freeink::ui;
 class Palette;
 enum : fui::ActionId {
@@ -117,7 +127,7 @@ struct Model {
   pet::Tab tab = pet::Tab::Pet;
   pet::View memoryReturn = pet::View::Memories, lifeReturn = pet::View::Lives;
   pet::Mode selectedMode = pet::Mode::Relaxed;
-  dateformat::Order dateOrder = dateformat::Order::DayMonthYear;
+  petdate::Order dateOrder = petdate::Order::DayMonthYear;
   pet::Game selectedGame = pet::Game::Pairs;
   CatalogFilter catalogFilter = CatalogFilter::Unowned;
   ReadingDisplay readingDisplay = ReadingDisplay::Project;
@@ -176,7 +186,7 @@ const char* objectName(unsigned);
 void build(toybox::Screen&, const Model&, Work&, Palette* = nullptr, bool lightHeader = true,
            bool uppercaseHeader = false);
 void render(fui::DrawTarget&, const fui::DeviceContext&, const fui::InputSnapshot&, toybox::Interactions&,
-            toybox::HeaderStatus, const Model&, Work&);
+            petui::HeaderStatus, const Model&, Work&);
 void dashboard(toybox::Screen&, const Model&, Work&, fui::Rect, Palette* = nullptr);
 void care(toybox::Screen&, const Model&, Work&, fui::Rect);
 void home(toybox::Screen&, const Model&, Work&, fui::Rect, Palette* = nullptr);

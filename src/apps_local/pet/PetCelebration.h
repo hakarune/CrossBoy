@@ -19,7 +19,7 @@ inline void celebrationBanner(toybox::Screen& s, fui::Rect r, const char* title,
   icon(s, rect(r.x + 10, r.y + (r.height - side) / 2, side, side), mark, inverse);
   text(s, rect(r.x + side + 24, r.y + 4, r.width - side - (checked ? 76 : 34), r.height - 8), title, 1, inverse,
        fui::TextAlign::Center);
-  if (checked) icon(s, rect(r.right() - 42, r.y + (r.height - 28) / 2, 28, 28), extra_checked_32, inverse);
+  if (checked) icon(s, rect(r.right() - 42, r.y + (r.height - 28) / 2, 28, 28), pet_extra_checked_32, inverse);
   if (!inverse) s.target().line({r.x, r.bottom()}, {r.right(), r.bottom()}, 2, ink);
 }
 enum class Celebration { Joy, Clean, Fed };

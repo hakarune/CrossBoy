@@ -6,6 +6,10 @@ namespace {
 // clang-format off
 constexpr const char* kText[] = {
     "This app needs its contents to work. Extract CrossNext-Resources.zip to the microSD root and replace the folder shown below. Restart the reader.",
+    "%02u-%02u-%04u",
+    "%02u-%02u-%04u",
+    "%02u-%02u-%02u",
+    "%04u-%02u-%02u",
     "Available",
     "Adult",
     "Your companion is happy to see you. Today's petting bonus has already been received.",
@@ -705,18 +709,6 @@ constexpr const char* kText[] = {
     "Ready for some company.",
     "Back",
     "Resources unavailable",
-    "APR",
-    "AUG",
-    "DEC",
-    "FEB",
-    "JAN",
-    "JUL",
-    "JUN",
-    "MAR",
-    "MAY",
-    "NOV",
-    "OCT",
-    "SEP",
     "OK",
 };
 // clang-format on

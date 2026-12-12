@@ -5,7 +5,7 @@
 
 #include "NameUnits.h"
 
-namespace unicode_name {
+namespace petuname {
 inline bool requiresNewFormat(const char* text) {
   for (const unsigned char* at = reinterpret_cast<const unsigned char*>(text); *at; ++at)
     if (!(*at >= 'A' && *at <= 'Z') && *at != ' ') return true;
@@ -38,7 +38,7 @@ inline bool valid(const char* text, size_t capacity, unsigned limit, bool emptyA
       cp = cp << 6 | (uint8_t(text[at++]) & 0x3f);
     }
     if ((extra == 1 && cp < 0x80) || (extra == 2 && cp < 0x800) || (extra == 3 && cp < 0x10000) || cp > 0x10ffff ||
-        (cp >= 0xd800 && cp <= 0xdfff) || (!name_units::mark(cp) && ++count > limit))
+        (cp >= 0xd800 && cp <= 0xdfff) || (!petnameunits::mark(cp) && ++count > limit))
       return false;
     if (cp == ' ') {
       if (space) return false;
@@ -52,10 +52,10 @@ inline bool valid(const char* text, size_t capacity, unsigned limit, bool emptyA
                              (cp >= 0x400 && cp <= 0x6ff) || (cp >= 0xe01 && cp <= 0xe5b) ||
                              (cp >= 0x1e00 && cp <= 0x1eff) || (cp >= 0x3041 && cp <= 0x30ff) ||
                              (cp >= 0x3400 && cp <= 0x9fff);
-      if (!supported || (space && name_units::mark(cp))) return false;
+      if (!supported || (space && petnameunits::mark(cp))) return false;
       space = false;
     }
   }
   return at < capacity && (count ? !space : emptyAllowed);
 }
-}  // namespace unicode_name
+}  // namespace petuname

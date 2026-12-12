@@ -2,9 +2,9 @@
 
 #include <FreeInkUI.h>
 
-#include "../../components/HeaderBackTapTarget.h"
+#include "../../../components/HeaderBackTapTarget.h"
 
-namespace backui {
+namespace petback {
 namespace fui = freeink::ui;
 constexpr int kSize = 44;
 constexpr int kReserve = 52;
@@ -32,4 +32,4 @@ inline void publish(bool enabled, fui::Rect box) {
   else
     HeaderBackTapTarget::clear();
 }
-}  // namespace backui
+}  // namespace petback

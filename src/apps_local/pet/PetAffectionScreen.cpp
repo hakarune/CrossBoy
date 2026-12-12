@@ -8,27 +8,27 @@ namespace {
 const char* reactionText(const pet::Affection& result) {
   switch (result.reaction) {
     case pet::Need::Sick:
-      return PET_TR(STR_PET_AFFECTION_SICK);
+      return PET_TR(PSTR_PET_AFFECTION_SICK);
     case pet::Need::Sleeping:
-      return PET_TR(STR_PET_AFFECTION_SLEEP);
+      return PET_TR(PSTR_PET_AFFECTION_SLEEP);
     case pet::Need::Hungry:
-      return PET_TR(STR_PET_AFFECTION_HUNGRY);
+      return PET_TR(PSTR_PET_AFFECTION_HUNGRY);
     case pet::Need::Tired:
-      return PET_TR(STR_PET_AFFECTION_TIRED);
+      return PET_TR(PSTR_PET_AFFECTION_TIRED);
     case pet::Need::Dirty:
-      return PET_TR(STR_PET_AFFECTION_DIRTY);
+      return PET_TR(PSTR_PET_AFFECTION_DIRTY);
     case pet::Need::Company:
-      return PET_TR(STR_PET_AFFECTION_COMPANY);
+      return PET_TR(PSTR_PET_AFFECTION_COMPANY);
     case pet::Need::None:
-      return !result.first          ? PET_TR(STR_PET_AFFECTION_AGAIN)
-             : result.before == 100 ? PET_TR(STR_PET_AFFECTION_FULL)
-                                    : PET_TR(STR_PET_AFFECTION_HAPPY);
+      return !result.first          ? PET_TR(PSTR_PET_AFFECTION_AGAIN)
+             : result.before == 100 ? PET_TR(PSTR_PET_AFFECTION_FULL)
+                                    : PET_TR(PSTR_PET_AFFECTION_HAPPY);
   }
   return "";
 }
 void doubleFrame(toybox::Screen& s, fui::Rect r) {
   s.target().fill(rect(r.x + 4, r.y + 4, r.width, r.height), ink);
-  lightui::surface(s.target(), r, paper);
+  petlight::surface(s.target(), r, paper);
   frame(s, r);
 }
 void pettingHand(toybox::Screen& s, fui::Rect r) {
@@ -111,7 +111,7 @@ void affectionWindow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto box = rect(r.x + (r.width - width) / 2, r.y + (r.height - height) / 2, width, height);
   doubleFrame(s, box);
   const auto title = rect(box.x + 12, box.y + 12, box.width - 24, 58);
-  celebrationBanner(s, title, PET_TR(STR_PET_STROKE), icon_hearts_32, false, true);
+  celebrationBanner(s, title, PET_TR(PSTR_PET_STROKE), icon_hearts_32, false, true);
   const int lineY = title.bottom();
   const auto footer = rect(box.x + 18, box.bottom() - 72, box.width - 36, 54);
   const auto result = wide ? rect(box.x + box.width / 2, footer.y - 82, box.width / 2 - 24, 66)
@@ -126,9 +126,9 @@ void affectionWindow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   sparkle(s, image.right() - 12, image.y + image.height * 2 / 3, 16);
   frame(s, result);
   icon(s, rect(result.x + 12, result.y + (result.height - 34) / 2, 34, 34), icon_hearts_32);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_AFFECTION_RECEIPT), unsigned(m.affection.before),
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_AFFECTION_RECEIPT), unsigned(m.affection.before),
                 unsigned(m.affection.after), unsigned(m.affection.after - m.affection.before));
   text(s, rect(result.x + 58, result.y + 8, result.width - 70, result.height - 16), w.label, 0);
-  button(s, w, footer, PET_TR(STR_PET_CONTINUE), Back, 0, true);
+  button(s, w, footer, PET_TR(PSTR_PET_CONTINUE), Back, 0, true);
 }
 }  // namespace petui

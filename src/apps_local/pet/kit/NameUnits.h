@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace name_units {
+namespace petnameunits {
 // Combining marks supported by the name fields do not consume another letter.
 constexpr bool mark(uint32_t cp) {
   return (cp >= 0x300 && cp <= 0x36f) || (cp >= 0x591 && cp <= 0x5bd) || cp == 0x5bf || (cp >= 0x5c1 && cp <= 0x5c2) ||
@@ -37,4 +37,4 @@ inline Measure measure(const char* text, size_t capacity) {
   }
   return result;
 }
-}  // namespace name_units
+}  // namespace petnameunits

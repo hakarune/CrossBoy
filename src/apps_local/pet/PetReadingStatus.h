@@ -14,24 +14,24 @@ inline int64_t readingRemaining(const Model& m) {
 inline void readingTime(const Model& m, char* value, size_t bytes) {
   const auto& p = *m.profile;
   if (p.lifeStatus != pet::LifeStatus::Active) {
-    std::snprintf(value, bytes, "%s", PET_TR(STR_PET_LIFE_ENDED));
+    std::snprintf(value, bytes, "%s", PET_TR(PSTR_PET_LIFE_ENDED));
     return;
   }
   if (p.mode == pet::Mode::Relaxed) {
-    std::snprintf(value, bytes, "%s", PET_TR(STR_PET_LIFE_NO_DEATH));
+    std::snprintf(value, bytes, "%s", PET_TR(PSTR_PET_LIFE_NO_DEATH));
     return;
   }
   const auto remaining = readingRemaining(m);
   if (remaining <= 0) {
-    std::snprintf(value, bytes, "%s", remaining < 0 ? PET_TR(STR_PET_LIFE_UNKNOWN) : PET_TR(STR_PET_LIFE_OVERDUE));
+    std::snprintf(value, bytes, "%s", remaining < 0 ? PET_TR(PSTR_PET_LIFE_UNKNOWN) : PET_TR(PSTR_PET_LIFE_OVERDUE));
     return;
   }
   const uint64_t minutes = (uint64_t(remaining) + 59) / 60;
   if (minutes >= 1440)
-    std::snprintf(value, bytes, PET_TR(STR_PET_LIFE_DAYS), static_cast<unsigned long long>(minutes / 1440),
+    std::snprintf(value, bytes, PET_TR(PSTR_PET_LIFE_DAYS), static_cast<unsigned long long>(minutes / 1440),
                   unsigned(minutes / 60 % 24));
   else
-    std::snprintf(value, bytes, PET_TR(STR_PET_LIFE_HOURS), static_cast<unsigned long long>(minutes / 60),
+    std::snprintf(value, bytes, PET_TR(PSTR_PET_LIFE_HOURS), static_cast<unsigned long long>(minutes / 60),
                   unsigned(minutes % 60));
 }
 inline bool readingUrgent(const Model& m) {
@@ -47,9 +47,9 @@ inline void readingLife(toybox::Screen& s, const Model& m, Work& w, fui::Rect r,
   const bool inverse = button(s, w, r, "", interactive ? (urgent ? Read : OpenReadingInfo) : fui::NO_ACTION, 0, urgent,
                               nullptr, !urgent || !m.loading);
   const int side = compact ? 22 : 26;
-  icon(s, rect(r.x + 10, r.y + (r.height - side) / 2, side, side), extra_reading_book_32, inverse);
+  icon(s, rect(r.x + 10, r.y + (r.height - side) / 2, side, side), pet_extra_reading_book_32, inverse);
   const int x = r.x + side + 20, width = r.right() - x - 26;
-  text(s, rect(x, r.y + 4, width, compact ? 20 : 26), relaxed ? PET_TR(STR_PET_LIFE_GROW) : PET_TR(STR_PET_LIFE_TITLE), 3,
+  text(s, rect(x, r.y + 4, width, compact ? 20 : 26), relaxed ? PET_TR(PSTR_PET_LIFE_GROW) : PET_TR(PSTR_PET_LIFE_TITLE), 3,
        inverse);
   readingTime(m, w.label, sizeof(w.label));
   text(s, rect(x, r.y + (compact ? 26 : 34), width, compact ? 20 : 25), w.label, 3, inverse);

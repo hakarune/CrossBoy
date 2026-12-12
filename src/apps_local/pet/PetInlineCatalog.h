@@ -1,7 +1,7 @@
 #pragma once
 
 #include "PetStrings.h"
-#include "../ui/FitText.h"
+#include "kit/FitText.h"
 #include "PetActionSurface.h"
 #include "PetCatalogView.h"
 #include "PetWidgets.h"
@@ -20,7 +20,7 @@ inline void copy(toybox::Screen& s, fui::Rect box, const char* value, bool bold 
   style.maxLines = 1;
   style.color = inverse ? fui::Color::White : fui::Color::Black;
   style.align = align;
-  fittext::draw(s.target(), box, value, style, std::max(2, lines));
+  petfit::draw(s.target(), box, value, style, std::max(2, lines));
 }
 inline void control(toybox::Screen& s, Work& w, fui::Rect box, const char* title, fui::ActionId action, int value = 0,
                     bool selected = false, bool enabled = true) {
@@ -38,42 +38,42 @@ inline void projectCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r)
                                : rect(r.x + 12, r.y + (r.height - side) / 2, side, side);
   if (complete) {
     if (!m.collectionArt.draw || !m.collectionArt.draw(m.collectionArt.context, s.target(), picture, 0, inverse))
-      icon(s, picture, extra_trophy_64, inverse);
+      icon(s, picture, pet_extra_trophy_64, inverse);
   } else if (pending)
     object(s, m, picture, p.project, inverse);
   else {
     const int side = std::min({64, int(picture.width), int(picture.height)});
     const auto add = rect(picture.x + (picture.width - side) / 2, picture.y + (picture.height - side) / 2, side, side);
     actionsurface::panel(s, add);
-    icon(s, add.inset({16, 16, 16, 16}), extra_dashboard_add_64);
+    icon(s, add.inset({16, 16, 16, 16}), pet_extra_dashboard_add_64);
   }
   const auto detail = stacked ? rect(r.x + 12, picture.bottom() + 10, r.width - 24, r.bottom() - picture.bottom() - 20)
                               : rect(picture.right() + 16, r.y + 10, r.right() - picture.right() - 28, r.height - 20);
   if (!complete && !pending) {
     const int height = std::min(80, int(detail.height));
     const int top = stacked ? detail.y + (detail.height - height) / 2 : r.y + (r.height - height) / 2;
-    copy(s, rect(detail.x, top, detail.width, 24), PET_TR(STR_PET_NEXT_DECORATION), true, 1, inverse,
+    copy(s, rect(detail.x, top, detail.width, 24), PET_TR(PSTR_PET_NEXT_DECORATION), true, 1, inverse,
          fui::TextAlign::Center);
-    copy(s, rect(detail.x, top + 32, detail.width, height - 32), PET_TR(STR_PET_PICK_DECORATION), true, 2, inverse,
+    copy(s, rect(detail.x, top + 32, detail.width, height - 32), PET_TR(PSTR_PET_PICK_DECORATION), true, 2, inverse,
          fui::TextAlign::Center);
     return;
   }
   copy(s, stacked ? rect(r.x + 8, r.y + 7, r.width - 16, 24) : rect(detail.x, detail.y, detail.width, 22),
-       complete ? PET_TR(STR_PET_COLLECTION_FINISHED) : PET_TR(STR_PET_NEXT_DECORATION), true, 1, inverse,
+       complete ? PET_TR(PSTR_PET_COLLECTION_FINISHED) : PET_TR(PSTR_PET_NEXT_DECORATION), true, 1, inverse,
        stacked ? fui::TextAlign::Center : fui::TextAlign::Left);
   const int top = detail.y + (stacked ? 0 : 26);
   copy(s, rect(detail.x, top, detail.width, 46),
-       complete  ? PET_TR(STR_PET_COLLECTION_TITLE)
+       complete  ? PET_TR(PSTR_PET_COLLECTION_TITLE)
        : pending ? objectName(p.project)
-                 : PET_TR(STR_PET_PICK_DECORATION),
+                 : PET_TR(PSTR_PET_PICK_DECORATION),
        true, 2, inverse, stacked ? fui::TextAlign::Center : fui::TextAlign::Left);
   if (complete) {
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_COLLECTION_COUNT), pet::ownedCount(p), pet::CATALOG_COUNT);
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_COLLECTION_COUNT), pet::ownedCount(p), pet::CATALOG_COUNT);
     copy(s, rect(detail.x, top + 50, detail.width, 28), w.label, true, 1, inverse, fui::TextAlign::Center);
   } else if (pending) {
     const uint64_t target = pet::projectRequiredSeconds(pet::ownedCount(p));
     const uint64_t progress = std::min(pet::projectProgressSeconds(p), target);
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_PROJECT_FRACTION),
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_PROJECT_FRACTION),
                   static_cast<unsigned long long>(progress / 60), static_cast<unsigned long long>(target / 60));
     copy(s, rect(detail.x, top + 48, detail.width, 24), w.label, true, 1, inverse,
          stacked ? fui::TextAlign::Center : fui::TextAlign::Left);
@@ -86,11 +86,11 @@ inline void projectCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r)
 inline void home(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;
   const bool unlocked = pet::homeUnlocked(p);
-  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::STR_PET_REST_SLOT, petstr::PetStrId::STR_PET_DECOR_SLOT, petstr::PetStrId::STR_PET_GAME_SLOT,
-                                    petstr::PetStrId::STR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   if (!unlocked) {
-    copy(s, rect(r.x, r.y + 4, r.width, 94), PET_TR(STR_PET_HOME_LOCKED), false, 4);
-    control(s, w, rect(r.x, r.bottom() - 44, r.width, 44), PET_TR(STR_PET_CONTINUE_READING), Read, 0, true);
+    copy(s, rect(r.x, r.y + 4, r.width, 94), PET_TR(PSTR_PET_HOME_LOCKED), false, 4);
+    control(s, w, rect(r.x, r.bottom() - 44, r.width, 44), PET_TR(PSTR_PET_CONTINUE_READING), Read, 0, true);
     return;
   }
   const bool wide = s.device().width > s.device().height;
@@ -122,7 +122,7 @@ inline void home(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   }
   const bool trophy = pet::collectionComplete(p);
   control(s, w, wide ? rect(categories.x, footer.y, categories.width, footer.height) : footer,
-          trophy ? PET_TR(STR_PET_COLLECTION_OPEN) : PET_TR(STR_PET_DECORATE_HOME), trophy ? OpenCollection : OpenProjects,
+          trophy ? PET_TR(PSTR_PET_COLLECTION_OPEN) : PET_TR(PSTR_PET_DECORATE_HOME), trophy ? OpenCollection : OpenProjects,
           pet::collectionComplete(p) ? int(pet::objectSlot(p.project)) : 4, true);
 }
 inline void preview(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, unsigned item) {
@@ -137,7 +137,7 @@ inline void preview(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, u
   copy(s, rect(detail.x, detail.y, detail.width, nameHeight), objectName(item), true, wide ? 1 : 2);
   if (!m.writable) {
     copy(s, rect(detail.x, detail.y + nameHeight, detail.width, detail.height - nameHeight),
-         PET_TR(STR_PET_PREVIEW_READ_ONLY), false, 3);
+         PET_TR(PSTR_PET_PREVIEW_READ_ONLY), false, 3);
     return;
   } else if (!owned) {
     w.previewProfile = p;
@@ -147,22 +147,22 @@ inline void preview(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, u
       w.previewProfile.projectStartedSeconds = pet::projectReading(p);
     }
     remainingDuration(w.secondary, sizeof(w.secondary), pet::projectRemaining(w.previewProfile));
-    std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_READING_LEFT_TIME), w.secondary);
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_READING_LEFT_TIME), w.secondary);
     copy(s, rect(detail.x, detail.y + nameHeight, detail.width, detail.height - nameHeight - (wide ? 0 : 50)), w.label,
          false, 3);
   } else {
     copy(s, rect(detail.x, detail.y + nameHeight, detail.width, detail.height - nameHeight - (wide ? 0 : 50)),
-         placed ? PET_TR(STR_PET_EQUIPPED) : PET_TR(STR_PET_CATALOG_VIEW), false, 2);
+         placed ? PET_TR(PSTR_PET_EQUIPPED) : PET_TR(PSTR_PET_CATALOG_VIEW), false, 2);
   }
   const bool current = !owned && p.project == item;
   const bool ready = current && pet::projectRemaining(p) == 0;
   control(s, w,
           wide ? rect(box.right() - 188, box.y + (box.height - 44) / 2, 188, 44)
                : rect(detail.x, detail.bottom() - 44, detail.width, 44),
-          owned     ? (placed ? PET_TR(STR_PET_REMOVE_HOME) : PET_TR(STR_PET_CATALOG_PLACE))
-          : ready   ? PET_TR(STR_PET_GET_NOW)
-          : current ? PET_TR(STR_PET_CATALOG_CURRENT_SHORT)
-                    : PET_TR(STR_PET_CHOOSE_PROJECT),
+          owned     ? (placed ? PET_TR(PSTR_PET_REMOVE_HOME) : PET_TR(PSTR_PET_CATALOG_PLACE))
+          : ready   ? PET_TR(PSTR_PET_GET_NOW)
+          : current ? PET_TR(PSTR_PET_CATALOG_CURRENT_SHORT)
+                    : PET_TR(PSTR_PET_CHOOSE_PROJECT),
           owned && placed ? RemoveProject : SelectProject, int(item), true, m.writable && (!current || ready));
 }
 inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
@@ -176,13 +176,13 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int rowGap = wide ? GAP : UI_GAP, gridGap = UI_GAP;
   const int footerH = wide ? COMPACT_HEIGHT : CONTROL_HEIGHT;
   const unsigned slot = unsigned(std::clamp(m.projectSlot, 0, 3));
-  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::STR_PET_REST_SLOT, petstr::PetStrId::STR_PET_DECOR_SLOT, petstr::PetStrId::STR_PET_GAME_SLOT,
-                                    petstr::PetStrId::STR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   for (unsigned n = 0; n < pet::SLOT_COUNT; ++n)
     control(s, w, cell(rect(r.x, r.y, r.width, controlH), int(n), 4, GAP), petstr::get(slots[n]), SelectCategory, int(n),
             n == slot);
   for (unsigned n = 0; n < 2; ++n) {
-    std::snprintf(w.label, sizeof(w.label), n ? PET_TR(STR_PET_CATALOG_UNOWNED) : PET_TR(STR_PET_CATALOG_OWNED),
+    std::snprintf(w.label, sizeof(w.label), n ? PET_TR(PSTR_PET_CATALOG_UNOWNED) : PET_TR(PSTR_PET_CATALOG_OWNED),
                   catalogCount(p, slot, CatalogFilter(n)));
     control(s, w, cell(rect(r.x, r.y + controlH + rowGap, r.width, controlH), int(n), 2, 8), w.label,
             SelectCatalogFilter, int(n), m.catalogFilter == CatalogFilter(n));
@@ -199,7 +199,7 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     preview(s, m, w, grid, m.previewItem);
   } else if (!total) {
     copy(s, grid.inset({12, 8, 12, 8}),
-         m.catalogFilter == CatalogFilter::Owned ? PET_TR(STR_PET_CATALOG_EMPTY_OWNED) : PET_TR(STR_PET_CATALOG_EMPTY_UNOWNED),
+         m.catalogFilter == CatalogFilter::Owned ? PET_TR(PSTR_PET_CATALOG_EMPTY_OWNED) : PET_TR(PSTR_PET_CATALOG_EMPTY_UNOWNED),
          false, 4);
   } else {
     const int columns = int(perPage);

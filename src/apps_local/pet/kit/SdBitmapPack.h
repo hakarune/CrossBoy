@@ -6,10 +6,10 @@
 
 #include <cstdint>
 
-namespace sdart {
+namespace petart {
 // Little-endian CNART001/2/3: 24-byte header, index, then one- or two-bit ink coverage.
 inline constexpr uint32_t HEADER_BYTES = 24, RECORD_BYTES = 12;
-inline constexpr uint16_t MAX_WIDTH = 280, MAX_HEIGHT = 512;
+inline constexpr uint16_t PACK_MAX_WIDTH = 280, PACK_MAX_HEIGHT = 512;
 inline constexpr size_t MAX_PIXEL_CACHE_BYTES = 160 * 1024;
 struct Image {
   uint32_t offset = 0, bytes = 0, checksum = 0;
@@ -30,7 +30,7 @@ class Pack {
   HalFile file;
   // Activity-owned scratch: reused by validation and every sprite, never a framebuffer.
   uint8_t buffer[512]{};
-  uint8_t row[(MAX_WIDTH * 2 + 7) / 8]{};
+  uint8_t row[(PACK_MAX_WIDTH * 2 + 7) / 8]{};
   static constexpr size_t READ_AHEAD_BYTES = 4096;
   HalMemory::PsramBuffer cache;
   struct CachedImage {
@@ -53,4 +53,4 @@ class Pack {
   uint8_t* readBuffer() { return cache ? cache.get() + count * recordBytes : buffer; }
   size_t readBufferBytes() const { return cache ? READ_AHEAD_BYTES : sizeof(buffer); }
 };
-}  // namespace sdart
+}  // namespace petart

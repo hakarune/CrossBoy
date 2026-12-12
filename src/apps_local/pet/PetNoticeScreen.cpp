@@ -9,26 +9,26 @@ void noticeWindow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const bool wide = r.width > r.height;
   const auto box = rect(r.x + 4, r.y + 12, r.width - 8, r.height - 24);
   s.target().fill(rect(box.x + 4, box.y + 4, box.width, box.height), ink);
-  lightui::surface(s.target(), box, paper);
+  petlight::surface(s.target(), box, paper);
   frame(s, box);
   const bool game = m.noticeKind == NoticeKind::Game;
   const bool success = m.noticeKind == NoticeKind::Cleaned || m.noticeKind == NoticeKind::Cured;
-  const auto& resultIcon = game                                  ? extra_cards_64
+  const auto& resultIcon = game                                  ? pet_extra_cards_64
                            : m.noticeKind == NoticeKind::Cleaned ? SOAP_ICON
                            : m.noticeKind == NoticeKind::Cured   ? MEDICINE_ICON
-                                                                 : extra_information_32;
-  const char* title = PET_TR(STR_PET_NOTICE_TITLE);
+                                                                 : pet_extra_information_32;
+  const char* title = PET_TR(PSTR_PET_NOTICE_TITLE);
   switch (m.noticeKind) {
     case NoticeKind::Information:
       break;
     case NoticeKind::Cleaned:
-      title = PET_TR(STR_PET_NOTICE_CLEAN);
+      title = PET_TR(PSTR_PET_NOTICE_CLEAN);
       break;
     case NoticeKind::Cured:
-      title = PET_TR(STR_PET_NOTICE_CURED);
+      title = PET_TR(PSTR_PET_NOTICE_CURED);
       break;
     case NoticeKind::Game:
-      title = PET_TR(STR_PET_GAME_RESULT_TITLE);
+      title = PET_TR(PSTR_PET_GAME_RESULT_TITLE);
       break;
   }
   const auto heading = rect(box.x + 12, box.y + 12, box.width - 24, 58);
@@ -48,7 +48,7 @@ void noticeWindow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
       m.noticeKind == NoticeKind::Cleaned &&
       !(m.profile->species == pet::Species::Ember && pet::stage(m.profile->readingSeconds) == pet::Stage::Adult);
   const auto companion = separateSoap ? rect(picture.x + 36, picture.y, picture.width - 36, picture.height) : picture;
-  prose(s, copy, m.notice ? m.notice : PET_TR(STR_PET_SAVE_FAILED), 5, fui::TextAlign::Center);
+  prose(s, copy, m.notice ? m.notice : PET_TR(PSTR_PET_SAVE_FAILED), 5, fui::TextAlign::Center);
   if (m.profile->lifeStatus == pet::LifeStatus::Lost)
     farewellPicture(s, m, picture);
   else
@@ -60,25 +60,25 @@ void noticeWindow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     icon(s, rect(result.x + 10, result.y + 15, 40, 44), resultIcon);
     const int x = result.x + 61, width = result.width - 73;
     if (game) {
-      std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_GAME_JOY_RESULT), unsigned(m.gameResult.joyBefore),
+      std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GAME_JOY_RESULT), unsigned(m.gameResult.joyBefore),
                     unsigned(m.gameResult.joyAfter));
       text(s, rect(x, result.y + 5, width, 25), w.label, 0);
-      std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_GAME_ENERGY_RESULT), unsigned(m.gameResult.energyBefore),
+      std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GAME_ENERGY_RESULT), unsigned(m.gameResult.energyBefore),
                     unsigned(m.gameResult.energyAfter));
       text(s, rect(x, result.y + 33, width, 25), w.label, 3);
     } else if (success && m.careResult.visible) {
       const auto& care = m.careResult;
-      std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_HYGIENE_RESULT), unsigned(care.hygieneBefore),
+      std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_HYGIENE_RESULT), unsigned(care.hygieneBefore),
                     unsigned(care.hygieneAfter));
       text(s, rect(x, result.y + 5, width, 25), w.label, 0);
       if (m.noticeKind == NoticeKind::Cleaned)
-        std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_CLEAN_RESULT), unsigned(care.joyBefore),
+        std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_CLEAN_RESULT), unsigned(care.joyBefore),
                       unsigned(care.joyAfter));
       else
-        std::snprintf(w.label, sizeof(w.label), PET_TR(STR_PET_CURE_COST), unsigned(care.medicineSpent));
+        std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_CURE_COST), unsigned(care.medicineSpent));
       text(s, rect(x, result.y + 33, width, 25), w.label, 3);
     }
   }
-  button(s, w, footer, PET_TR(STR_PET_CONTINUE), Back, 0, true);
+  button(s, w, footer, PET_TR(PSTR_PET_CONTINUE), Back, 0, true);
 }
 }  // namespace petui

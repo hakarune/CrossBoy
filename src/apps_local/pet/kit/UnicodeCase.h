@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../../../lib/Utf8/Utf8.h"
+#include <Utf8.h>
 
-namespace uicase {
+namespace petcase {
 inline uint32_t next(const unsigned char** cursor) {
   const auto* text = *cursor;
   const auto first = *text;
@@ -29,4 +29,4 @@ inline uint32_t upper(const uint32_t cp, const bool turkic = false) {
     return cp & 1 ? cp - 1 : cp;
   return utf8SmallCapsUpper(cp);
 }
-}  // namespace uicase
+}  // namespace petcase

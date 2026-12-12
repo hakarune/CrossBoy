@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../ui/FitText.h"
+#include "kit/FitText.h"
 #include "PetActionSurface.h"
 #include "PetSymbols.h"
 
@@ -19,7 +19,7 @@ inline void copy(toybox::Screen& s, fui::Rect box, const char* value, int font, 
   style.bold = bold;
   style.maxLines = 1;
   style.align = align;
-  fittext::draw(s.target(), box, value, style, 2);
+  petfit::draw(s.target(), box, value, style, 2);
 }
 inline void metric(toybox::Screen& s, Work& w, fui::Rect box, const Metric& data) {
   actionsurface::panel(s, box);

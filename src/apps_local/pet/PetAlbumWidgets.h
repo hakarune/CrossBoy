@@ -19,7 +19,7 @@ inline void caption(toybox::Screen& s, fui::Rect r, const char* value, int lines
   style.align = fui::TextAlign::Center;
   style.color = inverse ? fui::Color::White : fui::Color::Black;
   const int capacity = int(r.height) / std::max(1, int(s.target().lineHeight(3)));
-  fittext::draw(s.target(), r, value, style, std::max(lines, capacity));
+  petfit::draw(s.target(), r, value, style, std::max(lines, capacity));
 }
 inline void vignette(toybox::Screen& s, const Model& m, fui::Rect r, unsigned id, bool fullWidth = false,
                      uint8_t radius = CONTROL_RADIUS) {
@@ -95,27 +95,27 @@ inline int memoryDay(const pet::Profile& p, unsigned id) {
   const int day = id < pet::MOMENT_COUNT && p.momentDays[id] ? p.momentDays[id] : id == 2 ? p.bornDay : 0;
   return day > 0 && day <= petreading::dayIndex({2199, 12, 31}) ? day : 0;
 }
-inline void memoryDate(char* out, size_t bytes, const pet::Profile& p, unsigned id, dateformat::Order order,
+inline void memoryDate(char* out, size_t bytes, const pet::Profile& p, unsigned id, petdate::Order order,
                        bool compact = false) {
   const int day = memoryDay(p, id);
   if (day) {
     const auto date = petreading::dateFromDay(day);
-    dateformat::format(out, bytes, unsigned(date.day), unsigned(date.month), unsigned(date.year), order, compact);
+    petdate::format(out, bytes, unsigned(date.day), unsigned(date.month), unsigned(date.year), order, compact);
   } else
-    std::snprintf(out, bytes, "%s", PET_TR(STR_PET_MEMORY_DATE_UNKNOWN));
+    std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_MEMORY_DATE_UNKNOWN));
 }
-inline void memoryHeading(char* out, size_t bytes, const pet::Profile& p, unsigned id, dateformat::Order order) {
+inline void memoryHeading(char* out, size_t bytes, const pet::Profile& p, unsigned id, petdate::Order order) {
   char date[48], generation[32];
   memoryDate(date, sizeof(date), p, id, order, true);
-  std::snprintf(generation, sizeof(generation), PET_TR(STR_PET_GENERATION), static_cast<unsigned long>(p.generation));
-  std::snprintf(out, bytes, PET_TR(STR_PET_MEMORY_HEADING), date, generation);
+  std::snprintf(generation, sizeof(generation), PET_TR(PSTR_PET_GENERATION), static_cast<unsigned long>(p.generation));
+  std::snprintf(out, bytes, PET_TR(PSTR_PET_MEMORY_HEADING), date, generation);
 }
 inline void memoryReading(char* out, size_t bytes, const pet::Profile& p, unsigned id) {
   if (id >= pet::MOMENT_COUNT || !p.momentDays[id]) {
-    std::snprintf(out, bytes, "%s", PET_TR(STR_PET_MEMORY_TIME_UNKNOWN));
+    std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN));
     return;
   }
-  std::snprintf(out, bytes, PET_TR(STR_PET_MEMORY_ACCUMULATED), static_cast<unsigned long long>(p.momentReading[id] / 60));
+  std::snprintf(out, bytes, PET_TR(PSTR_PET_MEMORY_ACCUMULATED), static_cast<unsigned long long>(p.momentReading[id] / 60));
 }
 inline unsigned memoryAt(const pet::Profile& p, unsigned ordinal) {
   uint8_t ids[MEMORY_COUNT];
@@ -136,39 +136,39 @@ inline unsigned memoryAt(const pet::Profile& p, unsigned ordinal) {
 }
 inline const char* memoryRequirement(const pet::Profile& p, unsigned id, Work& w) {
   if (id >= pet::MOMENT_COUNT && id < MEMORY_COUNT) return memoryTitle(id);
-  if (memoryUnrecorded(p, id)) return PET_TR(STR_PET_MEMORY_UNRECORDED_HELP);
-  if (p.lifeStatus != pet::LifeStatus::Active) return PET_TR(STR_PET_MEMORY_MISSED);
-  if (id == 1 && pet::collectionComplete(p)) return PET_TR(STR_PET_MEMORY_HOME_COMPLETE);
+  if (memoryUnrecorded(p, id)) return PET_TR(PSTR_PET_MEMORY_UNRECORDED_HELP);
+  if (p.lifeStatus != pet::LifeStatus::Active) return PET_TR(PSTR_PET_MEMORY_MISSED);
+  if (id == 1 && pet::collectionComplete(p)) return PET_TR(PSTR_PET_MEMORY_HOME_COMPLETE);
   if (id >= unsigned(pet::Moment::Treatment) && id < pet::MOMENT_COUNT) {
     static constexpr unsigned counts[] = {1, 5, 20};
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_MEMORY_CURES_REQUIREMENT),
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_MEMORY_CURES_REQUIREMENT),
                   counts[id - unsigned(pet::Moment::Treatment)]);
     return w.secondary;
   }
   if (id >= unsigned(pet::Moment::Games5) && id < unsigned(pet::Moment::Treatment)) {
     static constexpr unsigned counts[] = {5, 25, 100};
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_MEMORY_GAMES_REQUIREMENT),
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_MEMORY_GAMES_REQUIREMENT),
                   counts[id - unsigned(pet::Moment::Games5)]);
     return w.secondary;
   }
   if (id >= pet::LEGACY_MOMENT_COUNT && id < unsigned(pet::Moment::Games5)) {
     static constexpr unsigned hours[] = {1, 5, 10, 25, 50, 100};
     duration(w.label, sizeof(w.label), uint64_t(hours[id - pet::LEGACY_MOMENT_COUNT]) * 3600);
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_MEMORY_READ_REQUIREMENT), w.label);
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_MEMORY_READ_REQUIREMENT), w.label);
     return w.secondary;
   }
   if (id == 0 || (id >= 6 && id <= 8)) {
     duration(w.label, sizeof(w.label), pet::stageStart(id == 0 ? pet::Stage::Newborn : pet::Stage(id - 4)));
-    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(STR_PET_MEMORY_READ_REQUIREMENT), w.label);
+    std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_MEMORY_READ_REQUIREMENT), w.label);
     return w.secondary;
   }
   static constexpr petstr::PetStrId hints[] = {
-      petstr::PetStrId::STR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::STR_PET_MEMORY_HOME_REQUIREMENT,
-      petstr::PetStrId::STR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::STR_PET_MEMORY_MEAL_REQUIREMENT,
-      petstr::PetStrId::STR_PET_MEMORY_AFFECTION_REQUIREMENT, petstr::PetStrId::STR_PET_MEMORY_HEALTH_REQUIREMENT,
-      petstr::PetStrId::STR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::STR_PET_MEMORY_ARRIVAL_REQUIREMENT,
-      petstr::PetStrId::STR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::STR_PET_MEMORY_REST_REQUIREMENT,
-      petstr::PetStrId::STR_PET_MEMORY_GAME_REQUIREMENT};
+      petstr::PetStrId::PSTR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::PSTR_PET_MEMORY_HOME_REQUIREMENT,
+      petstr::PetStrId::PSTR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::PSTR_PET_MEMORY_MEAL_REQUIREMENT,
+      petstr::PetStrId::PSTR_PET_MEMORY_AFFECTION_REQUIREMENT, petstr::PetStrId::PSTR_PET_MEMORY_HEALTH_REQUIREMENT,
+      petstr::PetStrId::PSTR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::PSTR_PET_MEMORY_ARRIVAL_REQUIREMENT,
+      petstr::PetStrId::PSTR_PET_MEMORY_ARRIVAL_REQUIREMENT,   petstr::PetStrId::PSTR_PET_MEMORY_REST_REQUIREMENT,
+      petstr::PetStrId::PSTR_PET_MEMORY_GAME_REQUIREMENT};
   return petstr::get(hints[id < pet::LEGACY_MOMENT_COUNT ? id : 2]);
 }
 inline void memoryCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, unsigned id, bool compact = false) {
@@ -178,7 +178,7 @@ inline void memoryCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, 
     memoryHeading(w.label, sizeof(w.label), *m.profile, id, m.dateOrder);
   else
     std::snprintf(w.label, sizeof(w.label), "%s",
-                  memoryUnrecorded(*m.profile, id) ? PET_TR(STR_PET_MEMORY_UNRECORDED) : PET_TR(STR_PET_MEMORY_UPCOMING));
+                  memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_UNRECORDED) : PET_TR(PSTR_PET_MEMORY_UPCOMING));
   const int headingH = s.target().measureText(3, w.label, {}).width > r.width - 14 ? 2 * s.target().lineHeight(3) : 22;
   text(s, rect(r.x + 7, r.y + 4, r.width - 14, headingH), w.label, 3, inverse, fui::TextAlign::Center);
   const int imageHeight = std::max(28, std::min((int(r.width) - 12) / 2 + 10, int(r.height) - 124) - (headingH - 22));
@@ -188,14 +188,14 @@ inline void memoryCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, 
   else {
     s.target().stroke(image, ink, BORDER, CONTROL_RADIUS - 6);
     icon(s, rect(image.x + (image.width - 32) / 2, image.y + (image.height - 32) / 2, 32, 32),
-         memoryUnrecorded(*m.profile, id) ? extra_information_32 : extra_lock_32);
+         memoryUnrecorded(*m.profile, id) ? pet_extra_information_32 : pet_extra_lock_32);
   }
   if (owned)
     memoryReading(w.label, sizeof(w.label), *m.profile, id);
   else
     std::snprintf(
         w.label, sizeof(w.label), "%s",
-        memoryUnrecorded(*m.profile, id) ? PET_TR(STR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(STR_PET_MEMORY_PENDING_SHORT));
+        memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT));
   const int minutesY = compact ? r.bottom() - 27 : image.bottom() + 8;
   text(s, rect(r.x + 8, minutesY, r.width - 16, 21), w.label, 3, inverse, fui::TextAlign::Center);
   const int titleY = compact ? image.bottom() + 4 : minutesY + 31;
@@ -204,7 +204,7 @@ inline void memoryCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, 
 }
 inline void sectionHead(toybox::Screen& s, Work& w, fui::Rect r, const char* title, fui::ActionId action, int font = 0,
                         const char* actionLabel = nullptr) {
-  if (!actionLabel) actionLabel = PET_TR(STR_PET_VIEW_ALL);
+  if (!actionLabel) actionLabel = PET_TR(PSTR_PET_VIEW_ALL);
   if (r.width < 380) {
     text(s, rect(r.x + 10, r.y + 6, r.width - 20, 22), title, 3);
     const auto control = rect(r.x + 10, r.y + 34, r.width - 20, 32);
@@ -214,9 +214,9 @@ inline void sectionHead(toybox::Screen& s, Work& w, fui::Rect r, const char* tit
     chevron(s, rect(control.right() - 23, control.y + 9, 8, 14), inverse);
     return;
   }
-  pixelui::copyCaps(w.label, sizeof(w.label), actionLabel);
+  petpixel::copyCaps(w.label, sizeof(w.label), actionLabel);
   const int control = std::min(int(r.width) / 2, std::max(126, int(s.target().measureText(3, w.label, {}).width) + 40));
-  pixelui::copyCaps(w.secondary, sizeof(w.secondary), title);
+  petpixel::copyCaps(w.secondary, sizeof(w.secondary), title);
   for (const int candidate : {font, 0, 3}) {
     font = candidate;
     if (s.target().measureText(font, w.secondary, {}).width <= r.width - control - 28) break;
@@ -228,7 +228,7 @@ inline void sectionHead(toybox::Screen& s, Work& w, fui::Rect r, const char* tit
 }
 inline void stages(toybox::Screen& s, const Model& m, fui::Rect r) {
   actionsurface::panel(s, r);
-  text(s, rect(r.x + 10, r.y + 10, r.width - 20, 28), PET_TR(STR_PET_LIFE_STAGES), 0);
+  text(s, rect(r.x + 10, r.y + 10, r.width - 20, 28), PET_TR(PSTR_PET_LIFE_STAGES), 0);
   const auto row = rect(r.x + 8, r.y + 42, r.width - 16, r.height - 50);
   const unsigned current = unsigned(pet::stage(m.profile->readingSeconds));
   constexpr int gap = 12;
@@ -268,7 +268,7 @@ inline void stages(toybox::Screen& s, const Model& m, fui::Rect r) {
       icon(s, lock, referenceicons::LOCK);
       char remaining[32];
       const auto seconds = pet::stageStart(pet::Stage(i)) - m.profile->readingSeconds;
-      std::snprintf(remaining, sizeof(remaining), PET_TR(STR_PET_STAGE_MINUTES),
+      std::snprintf(remaining, sizeof(remaining), PET_TR(PSTR_PET_STAGE_MINUTES),
                     static_cast<unsigned long long>(seconds / 60 + unsigned(seconds % 60 != 0)));
       text(s, rect(box.x, lock.bottom() + 5, box.width, 22), remaining, 3, false, fui::TextAlign::Center);
     } else
