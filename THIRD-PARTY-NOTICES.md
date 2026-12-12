@@ -61,6 +61,11 @@ from CrossPlay that carries this repository's own LICENSE. Study's long-card
 paging adapts its design: the page arithmetic in
 `src/apps_local/study/StudyText.h` (`TextPages`) and the page-turn rule in
 `src/apps_local/study/StudyPaging.h`.
+Reading Quest is a port of CrossNext's: the game under
+`src/apps_local/quest/`, its host tests under `host-tests/quest/`, and the
+artwork and translations that `tools_local/quest/pack_sd.py` builds onto the
+SD card from a CrossNext checkout
+([docs/apps/reading-quest.md](docs/apps/reading-quest.md)).
 
 **Peanut-GB**, MIT, Copyright (c) 2018-2023 Mahyar Koshkouei, from
 [deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB). The Game Boy

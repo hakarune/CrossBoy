@@ -1,5 +1,7 @@
 #include "QuestReading.h"
 
+#include <HalStorage.h>
+
 #include "../readingstats/ReadingStatsCore.h"
 
 namespace questreading {
@@ -8,7 +10,9 @@ bool Repository::begin() {
   close();
   utcOffset = readingstats::utcOffsetNow();
   open = cursor.open();
-  return open;
+  // No sessions file yet is an empty history, not a failure: someone who has
+  // not read anything should still reach the Quest at zero minutes.
+  return open || !Storage.exists(readingstats::kSessionsPath);
 }
 
 ScanResult Repository::next(Record& record) {
