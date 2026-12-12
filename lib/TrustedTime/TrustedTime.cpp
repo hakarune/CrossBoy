@@ -84,7 +84,9 @@ void init() {
   if (static_cast<int64_t>(time(nullptr)) < floor) {
     // Cold boot reset the clock; resume from the floor so time keeps moving
     // forward across power cycles instead of restarting at epoch 0.
-    timeval tv = {static_cast<time_t>(floor), 0};
+    timeval tv;
+    tv.tv_sec = static_cast<decltype(tv.tv_sec)>(floor);
+    tv.tv_usec = 0;
     settimeofday(&tv, nullptr);
     LOG_DBG("TIME", "Clock restored to persisted floor");
   }
@@ -113,7 +115,9 @@ void adopt(const int64_t epoch) {
   const int64_t candidate = nowPlausible && now > epoch ? now : epoch;
   if (candidate < raiseFloor(0)) return;  // never rewind below a time we already trust
   raiseFloor(candidate);
-  timeval tv = {static_cast<time_t>(candidate), 0};
+  timeval tv;
+  tv.tv_sec = static_cast<decltype(tv.tv_sec)>(candidate);
+  tv.tv_usec = 0;
   settimeofday(&tv, nullptr);
   if (candidate - readFloor() >= MIN_ADVANCE_SECS) writeFloor(candidate);
 }

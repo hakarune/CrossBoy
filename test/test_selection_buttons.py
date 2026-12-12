@@ -5,10 +5,10 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/activities/reader/ClipSelectionActivity.cpp").read_text()
-header = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text()
+source = (ROOT / "src/activities/reader/ClipSelectionActivity.cpp").read_text(encoding="utf-8")
+header = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text(encoding="utf-8")
 # Compile the production poller with a controllable render lock and button clock.
-shared = (ROOT / "src/util/WordSelectionInput.h").read_text()
+shared = (ROOT / "src/util/WordSelectionInput.h").read_text(encoding="utf-8")
 helpers = "class WordSelectionInput" + shared.split("class WordSelectionInput", 1)[1] + "\nusing Input = WordSelectionInput;\n"
 method = "void ClipSelectionActivity::loopButtons()" + source.split(
     "void ClipSelectionActivity::loopButtons()", 1
@@ -103,7 +103,7 @@ int main() {
 loop_prefix = "void ClipSelectionActivity::loop() {" + source.split(
     "void ClipSelectionActivity::loop() {", 1
 )[1].split("  int touchX = 0;", 1)[0] + "}\n"
-popup_source = (ROOT / "src/components/OptionPopup.h").read_text()
+popup_source = (ROOT / "src/components/OptionPopup.h").read_text(encoding="utf-8")
 popup_buttons = "  bool handleButtons(" + popup_source.split("  bool handleButtons(", 1)[1].split(
     "  bool processRender(", 1
 )[0]
@@ -179,10 +179,10 @@ int main() {
 with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "selection.cpp"
     executable = Path(directory) / "selection"
-    cpp.write_text(harness)
+    cpp.write_text(harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++20", str(cpp), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
-    cpp.write_text(popup_harness)
+    cpp.write_text(popup_harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
 print("Selection button and popup regression checks passed")

@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text()
+source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text(encoding="utf-8")
 fill = "const auto fillHighlight =" + source.split("const auto fillHighlight =", 1)[1].split("\n  uint16_t pageWordIndex", 1)[0]
 render = "auto renderGrayscalePass =" + source.split("auto renderGrayscalePass =", 1)[1].split("\n\n  if (pageHasImagesNeedingDecode)", 1)[0]
 harness = r"""
@@ -66,7 +66,7 @@ int main() {
 with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "highlight.cpp"
     executable = Path(directory) / "highlight"
-    cpp.write_text(harness)
+    cpp.write_text(harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
 print("Clipping highlight plane regression checks passed")

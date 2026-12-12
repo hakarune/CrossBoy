@@ -22,7 +22,7 @@ class StatsTest(unittest.TestCase):
             root = Path(directory)
             image = root / 'firmware.bin'
             log = root / 'pio.log'
-            log.write_text('Flash: used 100 bytes from 1000 bytes')
+            log.write_text('Flash: used 100 bytes from 1000 bytes', encoding="utf-8")
             image.write_bytes(b'x' * 100)
             def measure():
                 return json.loads(subprocess.check_output([

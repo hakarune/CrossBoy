@@ -80,9 +80,29 @@ COPY_NEW = """#ifdef ALLOWS_UNALIGNED
 """
 
 
-def _patch_header(header_path):
-    with open(header_path, "r", encoding="utf-8") as file:
+
+# The vendored files keep whatever line endings they were installed with (a
+# zip-installed library is LF, but a Windows checkout can hold CRLF). Read with
+# the endings intact, patch in LF-land where the snippet constants live, and
+# write back in the file's own style with no translation.
+def _read_patched(path):
+    with open(path, "r", encoding="utf-8", newline="") as file:
         text = file.read()
+    crlf = "\r\n" in text
+    if crlf:
+        text = text.replace("\r\n", "\n")
+    return text, crlf
+
+
+def _write_patched(path, text, crlf):
+    if crlf:
+        text = text.replace("\n", "\r\n")
+    with open(path, "w", encoding="utf-8", newline="") as file:
+        file.write(text)
+
+
+def _patch_header(header_path):
+    text, crlf = _read_patched(header_path)
 
     max_width_define = MAX_WIDTH_DEFINE_RE.search(text)
     max_width_guard = MAX_WIDTH_GUARD_RE.search(text)
@@ -106,16 +126,14 @@ def _patch_header(header_path):
         )
         raise SystemExit(1)
 
-    with open(header_path, "w", encoding="utf-8") as file:
-        file.write(text.replace(OLD_SNIPPET, NEW_SNIPPET, 1))
+    _write_patched(header_path, text.replace(OLD_SNIPPET, NEW_SNIPPET, 1), crlf)
 
     print("Patched AnimatedGIF MAX_WIDTH guard")
     return True
 
 
 def _patch_decoder(source_path):
-    with open(source_path, "r", encoding="utf-8") as file:
-        original = file.read()
+    original, crlf = _read_patched(source_path)
     text = original
     for name, before, after in (
         ("global palette", PALETTE_OLD, PALETTE_NEW),
@@ -127,8 +145,7 @@ def _patch_decoder(source_path):
             raise RuntimeError("AnimatedGIF %s patch does not match %s" % (name, source_path))
         text = text.replace(before, after, 1)
     if text != original:
-        with open(source_path, "w", encoding="utf-8") as file:
-            file.write(text)
+        _write_patched(source_path, text, crlf)
         print("Patched AnimatedGIF palette and scanline bounds")
     return True
 

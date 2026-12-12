@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/activities/settings/ButtonRemapActivity.cpp").read_text()
-header = (ROOT / "src/activities/settings/ButtonRemapActivity.h").read_text()
+source = (ROOT / "src/activities/settings/ButtonRemapActivity.cpp").read_text(encoding="utf-8")
+header = (ROOT / "src/activities/settings/ButtonRemapActivity.h").read_text(encoding="utf-8")
 exit_action = "enum class ExitAction" + header.split("enum class ExitAction", 1)[1].split(";", 1)[0] + ";"
 loop = "void ButtonRemapActivity::loop() {" + source.split(
     "void ButtonRemapActivity::loop() {", 1
@@ -185,7 +185,7 @@ int main() {
 
 with tempfile.TemporaryDirectory(prefix="button-remap-release-") as directory:
     path = Path(directory)
-    (path / "test.cpp").write_text(harness)
+    (path / "test.cpp").write_text(harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
                     str(path / "test.cpp"), "-o", str(path / "test")], check=True)
     subprocess.run([str(path / "test")], check=True)

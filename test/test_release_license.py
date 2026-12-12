@@ -22,7 +22,7 @@ class SourceReferenceTest(unittest.TestCase):
             (path / ".piopm").write_text(json.dumps({
                 "name": "Arduino-wolfSSL", "version": "5.7.2",
                 "spec": {"owner": "wolfssl", "uri": None},
-            }))
+            }, encoding="utf-8"))
             self.assertEqual(
                 release_license.source_reference(path),
                 "https://dl.registry.platformio.org/download/wolfssl/library/"
@@ -33,7 +33,7 @@ class SourceReferenceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
             source_url = "https://example.org/core-3.3.11.tar.xz"
-            (path / ".piopm").write_text(json.dumps({"spec": {"uri": source_url}}))
+            (path / ".piopm").write_text(json.dumps({"spec": {"uri": source_url}}, encoding="utf-8"))
             self.assertEqual(release_license.source_reference(path), source_url)
 
     def test_missing_metadata_does_not_silently_omit_source(self):
