@@ -262,7 +262,10 @@ TEST_F(CssParserTest, FailedPromotionRestoresTheOnlyBackupCache) {
   ASSERT_FALSE(fs::exists(cacheFile()));
   ASSERT_EQ(loadCss(writer, ".replacement { font-style: italic; }\n"), CssParser::ParseResult::Complete);
 
-  Storage.failNextRename(cacheTempFile().string(), cacheFile().string());
+  // Production concatenates "/" + name onto cachePath, so the injected
+  // failure must spell the paths the same way: on Windows a fs::path
+  // string() has backslashes and would never match.
+  Storage.failNextRename(cachePath() + "/css_rules.cache.tmp", cachePath() + "/css_rules.cache");
   EXPECT_FALSE(writer.saveToCache(true));
   EXPECT_TRUE(fs::exists(cacheFile()));
   EXPECT_FALSE(fs::exists(cacheTempFile()));

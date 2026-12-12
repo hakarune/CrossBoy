@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/MappedInputManager.cpp").read_text()
-settings_header = (ROOT / "src/CrossPointSettings.h").read_text()
+source = (ROOT / "src/MappedInputManager.cpp").read_text(encoding="utf-8")
+settings_header = (ROOT / "src/CrossPointSettings.h").read_text(encoding="utf-8")
 power_actions = "enum SHORT_PWRBTN {" + settings_header.split(
     "enum SHORT_PWRBTN {", 1
 )[1].split("};", 1)[0] + "};"
@@ -223,7 +223,7 @@ int main() {
 }
 """
 harness = harness.replace("POWER_ACTIONS", power_actions)
-manager_source = (ROOT / "src/activities/ActivityManager.cpp").read_text()
+manager_source = (ROOT / "src/activities/ActivityManager.cpp").read_text(encoding="utf-8")
 remote_turn = "bool ActivityManager::remoteTurn(" + manager_source.split(
     "bool ActivityManager::remoteTurn(", 1
 )[1].split("bool ActivityManager::handleForcedRefresh()", 1)[0]
@@ -279,7 +279,7 @@ int main() {
 harness = harness.replace("  using Button =", "  checkRouting(input);\n  using Button =")
 # Remote dispatch must work on both the button board and X4 Pro with click classification enabled.
 harness = harness.replace("int main() {", "void checkRemoteButtons() {")
-picker = (ROOT / "src/activities/reader/EpubReaderFootnoteSelectActivity.cpp").read_text()
+picker = (ROOT / "src/activities/reader/EpubReaderFootnoteSelectActivity.cpp").read_text(encoding="utf-8")
 picker_confirm = "  if ((mappedInput.wasReleased(" + picker.split(
     "  if ((mappedInput.wasReleased(", 1
 )[1].split(" {", 1)[0]
@@ -385,7 +385,7 @@ int main() {
 }
 """
 harness = harness.replace("PICKER_CONFIRM_CONDITION", picker_confirm)
-main_source = (ROOT / "src/main.cpp").read_text()
+main_source = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
 # Rejected wakes must return to sleep before any frontlight restoration.
 wake_validation = main_source.index("  switch (wakeupReason) {")
 wake_validation_end = main_source.index("\n  }\n", wake_validation) + len("\n  }\n")
@@ -431,10 +431,10 @@ void checkSleepDispatch(MappedInputManager& input, HalGPIO& gpio) {
 harness = harness.replace("void checkRemoteButtons() {", dispatch_harness + "void checkRemoteButtons() {")
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
-    (directory / "HalGPIO.h").write_text(stub)
+    (directory / "HalGPIO.h").write_text(stub, encoding="utf-8")
     cpp = directory / "remote_input.cpp"
     executable = directory / "remote_input"
-    cpp.write_text("#include <initializer_list>\n" + harness)
+    cpp.write_text("#include <initializer_list>\n" + harness, encoding="utf-8")
     for touch in (0, 1):
         subprocess.run([
             "c++", "-std=c++20", f"-DFREEINK_CAP_TOUCH={touch}", "-I", str(directory),

@@ -6,7 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 # Compile the production method without the activity's hardware dependencies.
-source = (ROOT / "src/activities/UiListActivity.cpp").read_text()
+source = (ROOT / "src/activities/UiListActivity.cpp").read_text(encoding="utf-8")
 method = source.split("void UiListActivity::syncListViewport(", 1)[1]
 method = "void UiListActivity::syncListViewport(" + method.split(
     "\nvoid UiListActivity::drawChrome", 1
@@ -62,7 +62,7 @@ int main() {
 with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "viewport.cpp"
     executable = Path(directory) / "viewport"
-    cpp.write_text("#include <initializer_list>\n" + harness)
+    cpp.write_text("#include <initializer_list>\n" + harness, encoding="utf-8")
     subprocess.run([
         "c++", "-std=c++17", "-I",
         str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/include"),

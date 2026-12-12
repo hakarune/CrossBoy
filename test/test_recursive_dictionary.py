@@ -8,9 +8,9 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-viewer = (ROOT / "src/activities/reader/DictionaryDefinitionActivity.cpp").read_text()
-header = (ROOT / "src/activities/reader/DictionaryDefinitionActivity.h").read_text()
-selector = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text()
+viewer = (ROOT / "src/activities/reader/DictionaryDefinitionActivity.cpp").read_text(encoding="utf-8")
+header = (ROOT / "src/activities/reader/DictionaryDefinitionActivity.h").read_text(encoding="utf-8")
+selector = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text(encoding="utf-8")
 
 
 def block(source, signature, semicolon=False):
@@ -40,10 +40,10 @@ methods = "\n".join(block(viewer, signature) for signature in (
 structs = "\n".join(block(header, f"struct {name} {{", True) for name in (
     "Line", "BodyArea", "Definition", "HistoryEntry", "LookupState"
 ))
-location = block((ROOT / "src/util/Dictionary.h").read_text(), "struct DictLocation {", True)
-entry = block((ROOT / "src/util/Dictionary.h").read_text(), "struct DictEntry {", True)
-entry_list = block((ROOT / "src/util/Dictionary.h").read_text(), "class DictEntryList {", True)
-marker = next(line for line in (ROOT / "src/util/Dictionary.h").read_text().splitlines()
+location = block((ROOT / "src/util/Dictionary.h").read_text(encoding="utf-8"), "struct DictLocation {", True)
+entry = block((ROOT / "src/util/Dictionary.h").read_text(encoding="utf-8"), "struct DictEntry {", True)
+entry_list = block((ROOT / "src/util/Dictionary.h").read_text(encoding="utf-8"), "class DictEntryList {", True)
+marker = next(line for line in (ROOT / "src/util/Dictionary.h").read_text(encoding="utf-8").splitlines()
               if "DICTIONARY_PLAIN_HEADWORD_MARKER =" in line)
 selection = block(selector, "struct Selection {", True)
 plain_scratch = block(viewer, "struct DictionaryDefinitionActivity::PlainSelectionLine {", True)
@@ -55,13 +55,13 @@ back_handler = viewer_loop.split("  int sx = 0;", 1)[1].split(
     "  if (lookup && mappedInput.wasReleased(MappedInputManager::Button::Confirm))", 1
 )[0]
 back_handler = "  int sx = 0;" + back_handler
-lookup_source = (ROOT / "src/activities/reader/DictionaryWordSelectActivity.cpp").read_text()
+lookup_source = (ROOT / "src/activities/reader/DictionaryWordSelectActivity.cpp").read_text(encoding="utf-8")
 definition_result = block(lookup_source, "[this](const ActivityResult& result)")
-reader_source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text()
+reader_source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text(encoding="utf-8")
 return_selection_for = block(reader_source, "ClipSelectionActivity::Selection lookupReturnSelectionFor")
 lookup_result = block(reader_source.split("startActivityForResult(std::move(lookup)", 1)[1],
                       "[this](const ActivityResult& result)")
-reader_constants = (ROOT / "src/activities/reader/ReaderUtils.h").read_text().split("namespace ReaderUtils {", 1)[1].split(
+reader_constants = (ROOT / "src/activities/reader/ReaderUtils.h").read_text(encoding="utf-8").split("namespace ReaderUtils {", 1)[1].split(
     "constexpr unsigned long SKIP_HOLD_MS", 1
 )[0]
 harness = r'''
@@ -523,7 +523,7 @@ int main() {
 }
 '''
 
-dictionary_source = (ROOT / "src/util/Dictionary.cpp").read_text()
+dictionary_source = (ROOT / "src/util/Dictionary.cpp").read_text(encoding="utf-8")
 lookup_methods = "\n".join(block(dictionary_source, name) for name in (
     "std::string Dictionary::cleanWord", "void Dictionary::stemVariants", "bool Dictionary::lookup"
 ))
@@ -641,7 +641,7 @@ harness = harness.replace('bool DictionaryDefinitionActivity::prepareDefinition'
                           plain_scratch + '\nbool DictionaryDefinitionActivity::prepareDefinition', 1)
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory)
-    (path / "navigation.cpp").write_text(harness)
+    (path / "navigation.cpp").write_text(harness, encoding="utf-8")
     subprocess.run(["cc", "-c", str(ROOT / "lib/MiniBidi/minibidi.c"), "-o", str(path / "minibidi.o")], check=True)
     subprocess.run([
         "c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
@@ -653,7 +653,7 @@ with tempfile.TemporaryDirectory() as directory:
         "-o", str(path / "navigation"),
     ], check=True)
     subprocess.run([str(path / "navigation")], check=True)
-    (path / "lookup.cpp").write_text(lookup_harness)
+    (path / "lookup.cpp").write_text(lookup_harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
                     "-I", str(ROOT / "lib/Epub/Epub"), "-I", str(ROOT / "lib/Utf8"),
                     str(path / "lookup.cpp"),

@@ -154,7 +154,10 @@ def check_cut_metrics():
 
 
 def main():
-    table = pathlib.Path(sys.argv[1]).read_text().splitlines()
+    # The table comes from the C++ test's stdout in UTF-8; without an explicit
+# encoding a cp1252 host decodes it as mojibake and every non-ASCII
+# label then reports a glyph it does not actually lack.
+    table = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
     checks, failed = check_cut_metrics()
     cell_w = display_w = 0
     rungs = []

@@ -5,19 +5,19 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/MappedInputManager.cpp").read_text()
+source = (ROOT / "src/MappedInputManager.cpp").read_text(encoding="utf-8")
 mapping = source[source.index("bool MappedInputManager::isNavDirectionSwapped()"):
                  source.index("namespace {", source.index("bool MappedInputManager::mapButton("))]
 mapping += source[source.index("MappedInputManager::Labels MappedInputManager::mapLabels("):
                   source.index("int MappedInputManager::getPressedFrontButton()")]
-settings = (ROOT / "src/CrossPointSettings.cpp").read_text()
+settings = (ROOT / "src/CrossPointSettings.cpp").read_text(encoding="utf-8")
 migration_start = settings.index('  if (doc["sideButtonFollowOrientation"].isNull())')
 migration = settings[migration_start:settings.index("\n  }", migration_start) + 4]
 
-panel = (ROOT / "src/activities/util/FrontlightPanelActivity.cpp").read_text()
+panel = (ROOT / "src/activities/util/FrontlightPanelActivity.cpp").read_text(encoding="utf-8")
 preview_setup = panel[panel.index("    static constexpr fui::Rotation rotations[]"):panel.index("    const fui::Rect row = screen.takeTop(kQuickControlSize)")]
 preview_draw = panel[panel.index("      screen.target().bitmap(iconRect"):panel.index("      // A tile whose function")]
-reader = (ROOT / "src/activities/reader/ReaderUtils.h").read_text()
+reader = (ROOT / "src/activities/reader/ReaderUtils.h").read_text(encoding="utf-8")
 detect_turn = reader[reader.index("struct FrontPageTurnButtons"):reader.index("struct TouchPageTurn")]
 
 stub = r"""
@@ -201,8 +201,8 @@ int main() {
 """
 with tempfile.TemporaryDirectory() as directory:
     tmp = Path(directory)
-    (tmp / "HalGPIO.h").write_text(stub)
-    (tmp / "orientation.cpp").write_text(harness)
+    (tmp / "HalGPIO.h").write_text(stub, encoding="utf-8")
+    (tmp / "orientation.cpp").write_text(harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I" + directory,
                     "-I" + str(ROOT / "src"), "-I" + str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/include"), str(tmp / "orientation.cpp"), "-o", str(tmp / "orientation")], check=True)
     subprocess.run([str(tmp / "orientation")], check=True)

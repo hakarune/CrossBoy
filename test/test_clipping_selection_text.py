@@ -5,9 +5,9 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/activities/reader/ClipSelectionActivity.cpp").read_text()
-reader_source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text()
-header = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text()
+source = (ROOT / "src/activities/reader/ClipSelectionActivity.cpp").read_text(encoding="utf-8")
+reader_source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text(encoding="utf-8")
+header = (ROOT / "src/activities/reader/ClipSelectionActivity.h").read_text(encoding="utf-8")
 word_box = "struct WordBox {" + header.split("struct WordBox {", 1)[1].split("  };", 1)[0] + "};"
 action_helpers = "\n".join(line for line in header.splitlines()
                            if "int firstAction() const" in line or "int actionCount() const" in line)
@@ -642,7 +642,7 @@ with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "selection.cpp"
     executable = Path(directory) / "selection"
     bidi_object = Path(directory) / "minibidi.o"
-    cpp.write_text(harness)
+    cpp.write_text(harness, encoding="utf-8")
     subprocess.run(["cc", "-c", str(ROOT / "lib/MiniBidi/minibidi.c"), "-o", str(bidi_object)], check=True)
     subprocess.run([
         "c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",

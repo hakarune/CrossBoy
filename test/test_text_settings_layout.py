@@ -6,14 +6,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-activity = (ROOT / "src/activities/settings/TextSettingsActivity.cpp").read_text()
-preview = (ROOT / "src/activities/settings/TextSettingsPreview.cpp").read_text()
-english = (ROOT / "lib/I18n/translations/english.yaml").read_text()
-tabs = (ROOT / "src/activities/UiTabListActivity.cpp").read_text()
-lists = (ROOT / "src/activities/UiListActivity.cpp").read_text()
-renderer = (ROOT / "lib/GfxRenderer/GfxRenderer.cpp").read_text()
-theme = (ROOT / "src/components/UITheme.cpp").read_text()
-tokens = (ROOT / "src/components/UIThemeTokens.h").read_text()
+activity = (ROOT / "src/activities/settings/TextSettingsActivity.cpp").read_text(encoding="utf-8")
+preview = (ROOT / "src/activities/settings/TextSettingsPreview.cpp").read_text(encoding="utf-8")
+english = (ROOT / "lib/I18n/translations/english.yaml").read_text(encoding="utf-8")
+tabs = (ROOT / "src/activities/UiTabListActivity.cpp").read_text(encoding="utf-8")
+lists = (ROOT / "src/activities/UiListActivity.cpp").read_text(encoding="utf-8")
+renderer = (ROOT / "lib/GfxRenderer/GfxRenderer.cpp").read_text(encoding="utf-8")
+theme = (ROOT / "src/components/UITheme.cpp").read_text(encoding="utf-8")
+tokens = (ROOT / "src/components/UIThemeTokens.h").read_text(encoding="utf-8")
 
 
 def method(source, signature):
@@ -48,7 +48,7 @@ preview_caption = preview_caption.replace(
     "  assert((renderer.clip == std::array<int, 4>{bounds.x, bounds.y, bounds.width, bounds.height}));\n",
     1,
 )
-orientation = (ROOT / "lib/GfxRenderer/GfxRenderer.h").read_text()
+orientation = (ROOT / "lib/GfxRenderer/GfxRenderer.h").read_text(encoding="utf-8")
 orientation = "enum Orientation {" + orientation.split("enum Orientation {", 1)[1].split("\n  };", 1)[0] + "\n  };"
 
 harness = r"""
@@ -409,7 +409,7 @@ int main() {
 with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "layout.cpp"
     executable = Path(directory) / "layout"
-    cpp.write_text(harness)
+    cpp.write_text(harness, encoding="utf-8")
     subprocess.run([
         "c++", "-std=c++17", "-DFREEINK_DEVICE_X3=1", "-DFREEINK_DEVICE_X4=1",
         "-DFREEINK_CAP_TOUCH=1", "-I", str(ROOT / "src"),

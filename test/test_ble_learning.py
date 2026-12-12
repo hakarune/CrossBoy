@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/activities/settings/BleSettingsActivity.cpp").read_text()
+source = (ROOT / "src/activities/settings/BleSettingsActivity.cpp").read_text(encoding="utf-8")
 method = "void BleSettingsActivity::stepLearning()" + source.split(
     "void BleSettingsActivity::stepLearning()", 1
 )[1].split("void BleSettingsActivity::keepLearned", 1)[0]
@@ -77,7 +77,7 @@ int main() {
 with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "learning.cpp"
     executable = Path(directory) / "learning"
-    cpp.write_text(harness)
+    cpp.write_text(harness, encoding="utf-8")
     subprocess.run(["c++", "-std=c++20", "-I", str(ROOT / "lib/BlePageTurner/include"),
                     "-I", str(ROOT / "freeink-sdk/libs/network/BleKeyboardHost/include"),
                     str(cpp), "-o", str(executable)], check=True)

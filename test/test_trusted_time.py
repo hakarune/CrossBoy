@@ -12,7 +12,16 @@ STUBS = {
 #pragma once
 #include <cstdlib>
 #include <ctime>
+#include <string>
 #include <sys/time.h>
+#ifdef _WIN32
+// mingw has no setenv/settimeofday; the code under test reaches timeval
+// through this header, so only the missing functions are shimmed here.
+inline int gettimeofday(timeval* tv, void*) { tv->tv_sec = static_cast<decltype(tv->tv_sec)>(time(nullptr)); tv->tv_usec = 0; return 0; }
+inline int settimeofday(const timeval*, const void*) { return 0; }
+inline int setenv(const char* name, const char* value, int) { return _putenv((std::string(name) + "=" + value).c_str()); }
+inline int unsetenv(const char* name) { return _putenv((std::string(name) + "=").c_str()); }
+#endif
 using portMUX_TYPE = int;
 #define portMUX_INITIALIZER_UNLOCKED 0
 #define portENTER_CRITICAL(lock) ((void)(lock))
@@ -147,8 +156,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="trusted-time-test-") as directory:
         work = Path(directory)
         for name, content in STUBS.items():
-            (work / name).write_text(content)
-        (work / "check.cpp").write_text(CHECK)
+            (work / name).write_text(content, encoding="utf-8")
+        (work / "check.cpp").write_text(CHECK, encoding="utf-8")
         subprocess.run([
             "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
             f"-I{work}", f"-I{ROOT / 'lib/TrustedTime'}",
