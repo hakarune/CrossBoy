@@ -278,8 +278,12 @@ inline SettingInfo buildDoublePowerButtonSetting() {
 
 inline std::vector<StrId> homeThemeValues() {
   static constexpr StrId VALUES[] = {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED,
-                                     StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID};
-  const size_t count = UITheme::supportsCoverGrid() ? std::size(VALUES) : std::size(VALUES) - 1;
+                                     StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID,
+                                     // fork-local: CrossNext appearances
+                                     StrId::STR_THEME_CAROUSEL, StrId::STR_THEME_FRAMED,
+                                     StrId::STR_THEME_CAROUSEL2, StrId::STR_THEME_BOOKSHELF};
+  // Every cover home needs PSRAM for its cover cache.
+  const size_t count = UITheme::supportsCoverGrid() ? std::size(VALUES) : 4;
   return {VALUES, VALUES + count};
 }
 

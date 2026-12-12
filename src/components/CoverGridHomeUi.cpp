@@ -30,7 +30,7 @@ constexpr int COVER_ROW_EXTRA_HEIGHT = 8;
 }  // namespace
 
 CoverGridHomeUi::CoverGridHomeUi(GfxRenderer& renderer)
-    : UiAppHost(renderer), coverCache(renderer), renderer(renderer) {}
+    : CoverHomeUi(renderer), coverCache(renderer), renderer(renderer) {}
 
 void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, const SlotTab slot, bool continuing) {
   books = &recent;

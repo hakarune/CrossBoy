@@ -9,13 +9,14 @@
 // the complete type wherever this header's implicit destructor instantiates,
 // and the host simulator build (libc++) instantiates it in every including TU.
 #include "RecentBooksStore.h"
-#include "components/CoverGridHomeUi.h"
+#include "components/CoverHomeUi.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
 
 class HomeActivity final : public Activity {
-  std::unique_ptr<CoverGridHomeUi> coverGridUi;
+  // Cover Grid or a CrossNext appearance; null for the list themes.
+  std::unique_ptr<CoverHomeUi> coverGridUi;
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
   bool recentsLoading = false;
