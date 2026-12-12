@@ -139,7 +139,7 @@ Image Pack::decodeRecord(const uint8_t* record) {
   result.format = grayPixels ? freeink::ui::BitmapFormat::Gray2 : freeink::ui::BitmapFormat::BW1;
   result.bytes = le32(record + 8);
   result.checksum = perImageChecksums ? le32(record + 12) : 0;
-  if (!result.width || result.width > MAX_WIDTH || !result.height || result.height > MAX_HEIGHT ||
+  if (!result.width || result.width > kMaxWidth || !result.height || result.height > kMaxHeight ||
       result.bytes != uint32_t((result.width * (grayPixels ? 2 : 1) + 7) / 8) * result.height ||
       result.offset < HEADER_BYTES + count * recordBytes || result.offset > fileBytes ||
       result.bytes > fileBytes - result.offset) {

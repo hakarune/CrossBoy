@@ -1,4 +1,5 @@
 #pragma once
+#include "kit/QuestSdk.h"
 #include "QuestWidgets.h"
 
 namespace questui {
@@ -30,6 +31,6 @@ inline void insufficientCoins(toybox::Screen& s, const Model& m, Work& w, freein
                 static_cast<unsigned long long>(needed - available));
   text(s, rect(box.x + 18, box.bottom() - 112, inner, 40), w.label, 0, true, fui::TextAlign::Center);
   button(s, w, rect(box.x + 18, box.bottom() - 62, inner, 48), tr(STR_OK_BUTTON), Back, 0, true);
-  s.frame().limitButtonActions({Back});
+  questsdk::limitButtonActions(s.frame(), {Back});
 }
 }  // namespace questui

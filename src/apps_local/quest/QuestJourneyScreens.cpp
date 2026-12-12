@@ -1,3 +1,4 @@
+#include "kit/QuestSdk.h"
 #include "QuestJourneyScreens.h"
 
 #include <algorithm>
@@ -684,7 +685,7 @@ void requestChange(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
          : pausing ? tr(STR_QUEST_HUNTS_PAUSE)
                    : tr(STR_QUEST_CAM_REQUEST_CANCEL),
          ConfirmRequestChange, m.selectedRequest, false, m.writable);
-  s.frame().limitButtonActions({KeepRequest, ConfirmRequestChange});
+  questsdk::limitButtonActions(s.frame(), {KeepRequest, ConfirmRequestChange});
 }
 
 }  // namespace

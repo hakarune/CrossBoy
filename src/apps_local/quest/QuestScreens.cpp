@@ -1,5 +1,6 @@
 #include "QuestScreens.h"
 
+#include "kit/QuestSdk.h"
 #include "QuestText.h"
 
 #include <algorithm>
@@ -159,7 +160,7 @@ void metrics(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     if (i) s.target().fill(rect(box.x, box.y + 10, 1, box.height - 20), ink);
     if (!i && m.view != View::Experience) {
       s.frame().hit(box, ShowExperience, 0, fui::InputDefault);
-      if (s.frame().buttonSelected(ShowExperience, 0, false)) s.target().stroke(box.inset({3, 3, 3, 3}), ink, 2, 8);
+      if (questsdk::buttonSelected(s.frame(), ShowExperience, 0, false)) s.target().stroke(box.inset({3, 3, 3, 3}), ink, 2, 8);
     }
     const char* caption = I18N.get(LABELS[i]);
     const int labelWidth = s.target().measureText(3, caption, {}).width;
@@ -283,9 +284,10 @@ void naming(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
        true, fui::TextAlign::Center);
   const auto controls = wide ? rect(left.right() + GAP, r.y, r.right() - left.right() - GAP, r.height) : r;
   const auto footer = rect(controls.x, r.bottom() - 54, controls.width, 54);
-  const auto space = rect(controls.x, footer.y - GAP - 44, controls.width, 44);
-  const int keysHeight = wide ? 140 : 200;
-  const auto keys = rect(controls.x, space.y - GAP - keysHeight, controls.width, keysHeight);
+  // CrossNext draws an on-screen keyboard here. CrossBoy opens its own
+  // keyboard screen instead (ReadingQuestActivity::editName), so this is one
+  // button where the keys were.
+  const auto keys = rect(controls.x, footer.y - GAP - 54, controls.width, 54);
   const auto field = rect(left.x, wide ? left.bottom() - 94 : keys.y - GAP - 94, left.width, 94);
   const auto picture = rect(left.x, left.y + 104, left.width, std::max(1, field.y - left.y - 116));
   if (m.assets) {
@@ -299,10 +301,7 @@ void naming(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   text(s, rect(field.right() - 100, field.y + 8, 88, 24), w.label, 3, false, fui::TextAlign::Right);
   text(s, rect(field.x + 12, field.y + 36, field.width - 24, 46),
        m.nameDraft[0] ? m.nameDraft : tr(STR_QUEST_NAME_PLACEHOLDER), 0, true, fui::TextAlign::Center);
-  w.keys = questkeys::keyboardLayout(keys, keys.y);
-  if (wide) w.keys.keyH = 44;
-  questkeys::draw(s, keys, w.keys, NameKey);
-  button(s, w, space, tr(STR_PET_NAME_SPACE), NameKey, ' ');
+  button(s, w, keys, tr(STR_QUEST_NAME_TITLE), NameKey, NAME_EDIT);
   button(s, w, footer, m.creating ? tr(STR_QUEST_CAM_START) : tr(STR_QUEST_SAVE_NAME), ConfirmName, 0, true,
          m.writable && m.nameDraft[0] != 0);
 }
@@ -782,7 +781,7 @@ void purchaseConfirm(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
          tr(STR_QUEST_COLLECTION_BUY_ACCEPT), ConfirmPurchase, item, false,
          m.writable && !quest::owns(*m.profile, item) && !quest::storyExclusive(item) &&
              quest::coins(*m.profile) >= quest::price(item) && quest::shopUnlocked(*m.profile, item));
-  s.frame().limitButtonActions({Back, ConfirmPurchase});
+  questsdk::limitButtonActions(s.frame(), {Back, ConfirmPurchase});
 }
 void completedShop(toybox::Screen& s, Work& w, fui::Rect body) {
   const bool wide = s.device().width > s.device().height;
@@ -934,7 +933,7 @@ void catalogue(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     }
     if (inventory && quest::isFavorite(p, item)) questicons::star(s.target(), rect(box.x + 8, box.y + 8, 24, 24));
     if (equipped && !compact && !unseen) icon(s, rect(box.right() - 26, box.y + 6, 18, 18), extra_checked_32);
-    if (equipped || s.frame().buttonSelected(Preview, item)) s.target().stroke(box, ink, 3, RADIUS);
+    if (equipped || questsdk::buttonSelected(s.frame(), Preview, item)) s.target().stroke(box, ink, 3, RADIUS);
   }
 }
 void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {

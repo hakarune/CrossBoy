@@ -1,8 +1,7 @@
 #pragma once
-#include <components/controls/header-clock.h>
 
+#include "kit/QuestSdk.h"
 #include "../ui/ToyboxScreen.h"
-#include "kit/WordleKeyboard.h"
 #include "QuestAssets.h"
 #include "QuestCore.h"
 #include "QuestReadingReturn.h"
@@ -10,8 +9,8 @@ namespace questui {
 inline constexpr freeink::ui::FontId NARRATIVE_FONT = freeink::ui::FONT_SLOT_SMALL;
 inline constexpr freeink::ui::FontId COIN_VALUE_FONT = 6;
 inline constexpr freeink::ui::FontId HUNT_LABEL_FONT = freeink::ui::FONT_SLOT_TITLE;
-static_assert(COIN_VALUE_FONT != freeink::ui::HEADER_CLOCK_FONT && COIN_VALUE_FONT != NARRATIVE_FONT);
-static_assert(NARRATIVE_FONT != freeink::ui::HEADER_CLOCK_FONT);
+static_assert(COIN_VALUE_FONT != questsdk::HEADER_CLOCK_FONT && COIN_VALUE_FONT != NARRATIVE_FONT);
+static_assert(NARRATIVE_FONT != questsdk::HEADER_CLOCK_FONT);
 enum class View : uint8_t {
   Hero,
   Missions,
@@ -75,7 +74,7 @@ enum : freeink::ui::ActionId {
   LevelContinue,
   OpenView,
   Start,
-  NameKey,
+  NameKey,  // value NAME_EDIT opens the keyboard screen
   ConfirmName,
   Rename,
   CampaignSection,
@@ -123,6 +122,7 @@ enum : freeink::ui::ActionId {
   TryOutStore,
   ShowExperience
 };
+inline constexpr int16_t NAME_EDIT = 1;
 inline bool isRequestConfirmation(View view) {
   return view == View::RequestCancelConfirm || view == View::RequestSwitchConfirm;
 }
@@ -131,7 +131,7 @@ inline void focusDecision(toybox::Interactions& interactions, freeink::ui::Actio
   const int current = interactions.focusedIndex();
   const auto action = current >= 0 && size_t(current) < interactions.count() ? interactions.data()[current].action
                                                                              : freeink::ui::NO_ACTION;
-  if (!interactions.hasButtonFocus() || (action != keep && action != confirm)) {
+  if (!questsdk::hasButtonFocus(interactions) || (action != keep && action != confirm)) {
     interactions.setFocusedIndex(-1);
     freeink::ui::InputSnapshot initial;
     initial.focusNext = true;
@@ -193,7 +193,6 @@ struct Model {
   questsd::Pack* celebrationAssets = nullptr;
 };
 struct Work {
-  questkeys::Layout keys;
   freeink::ui::ButtonProps button;
   freeink::ui::TabItem tabs[quest::kSlotCount]{};
   int page = 0, pages = 1;

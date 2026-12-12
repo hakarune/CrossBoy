@@ -1,5 +1,6 @@
 #pragma once
 #include <BidiUtils.h>
+#include "kit/QuestSdk.h"
 #include "QuestText.h"
 
 #include <cstdlib>
@@ -14,7 +15,7 @@ namespace questui::widget {
 namespace fui = freeink::ui;
 inline constexpr auto ink = fui::Paint::solid(fui::Color::Black);
 inline constexpr auto paper = fui::Paint::solid(fui::Color::White);
-inline constexpr int GAP = 12, INSET = 12, HEADER_HEIGHT = toybox::kMenuHeaderVisibleHeight, RADIUS = 12, SHADOW = 3;
+inline constexpr int GAP = 12, INSET = 12, HEADER_HEIGHT = toybox::kChromeHeight, RADIUS = 12, SHADOW = 3;
 inline fui::Rect rect(int x, int y, int width, int height) {
   return fui::makeRect(x, y, std::max(0, width), std::max(0, height));
 }
@@ -202,7 +203,7 @@ inline void statusPill(toybox::Screen& s, fui::Rect r, const char* label, bool a
 inline bool button(toybox::Screen& s, Work& w, fui::Rect r, const char* label, fui::ActionId id, int value = 0,
                    bool primary = false, bool enabled = true, uint16_t inputMask = fui::InputDefault) {
   panel(s, r);
-  const bool inverse = enabled && s.frame().buttonSelected(id, value, primary);
+  const bool inverse = enabled && questsdk::buttonSelected(s.frame(), id, value, primary);
   w.button = {};
   w.button.label = "";
   w.button.action = enabled ? id : fui::NO_ACTION;
@@ -249,53 +250,42 @@ inline void closeMark(toybox::Screen& s, fui::Rect r) {
   s.target().line({box.x, box.y}, {int16_t(box.right()), int16_t(box.bottom())}, 2, ink);
   s.target().line({box.x, int16_t(box.bottom())}, {int16_t(box.right()), box.y}, 2, ink);
 }
+// CrossBoy's toybox band, not CrossNext's pixel header: the black band from row
+// 0 with the back chevron every CrossBoy app wears (GameBoyScreens'
+// toyboxChrome), so the Quest reads as one of the shelf's apps. Content starts
+// under the band, its gap and its rule (toybox::kChromeHeight).
 inline fui::Rect content(toybox::Screen& s) {
   const auto r = s.device().safeRect();
-  return rect(r.x + 10, r.y + HEADER_HEIGHT + 10, r.width - 20, r.height - HEADER_HEIGHT - 20);
+  const int top = std::max<int>(r.y, HEADER_HEIGHT) + 10;
+  return rect(r.x + 10, top, r.width - 20, std::max(0, r.bottom() - top - 10));
 }
 inline void navigation(toybox::Screen& s, const Model& m, Work& w) {
-  chrome::recordPaintedHeader(0, false);
-  const auto safe = s.device().safeRect();
-  const bool dark = !chrome::headerIsLight();
-  const auto foreground = dark ? paper : ink;
-  s.target().fill(rect(0, 0, s.device().width, safe.y + HEADER_HEIGHT), dark ? ink : paper);
-  const auto back = questpixel::geometry(s.device()).back;
-  const int rowY = safe.y + 12;
-  questbackui::publish(s.device().hasTouch, back);
-  questbackui::paint(s.target(), back, dark ? fui::Color::White : fui::Color::Black);
-  const bool actions = m.view != View::Setup && m.view != View::Name && m.view != View::Ending &&
-                       m.view != View::ReadingReturn && m.view != View::Celebration;
-  if (actions) {
-    const auto box = rect(safe.right() - 62, rowY, 48, 48);
-    w.button = {};
-    w.button.label = "";
-    w.button.action = m.view == View::Experience ? fui::NO_ACTION : OpenView;
-    w.button.value = int(View::Settings);
-    w.button.styles = questpixel::buttonStyles();
-    for (auto* style : {&w.button.styles.normal, &w.button.styles.selected, &w.button.styles.focused,
-                        &w.button.styles.active, &w.button.styles.disabled}) {
-      style->background = foreground;
-      style->foreground = dark ? ink : paper;
-      style->border = foreground;
-      style->borderWidth = 2;
-      style->radius = RADIUS;
-    }
-    fui::button(s.frame(), box, w.button);
-    icon(s, box.inset({10, 10, 10, 10}), icon_go_settings_32, !dark);
-  }
-  const auto& status = s.headerStatus();
-  fui::TextStyle clock;
-  clock.font = fui::HEADER_CLOCK_FONT;
-  clock.bold = true;
-  clock.align = fui::TextAlign::Right;
-  clock.color = dark ? fui::Color::White : fui::Color::Black;
-  const int right = safe.right() - (actions ? 72 : 14), titleX = back.right() + 4;
-  const auto clockBox =
-      fui::headerClockRect(s.target(), rect(titleX + 140, rowY, right - titleX - 148, 48), status.clock, clock);
-  if (!clockBox.empty()) s.target().text(clockBox, status.clock, clock);
   questpixel::copyNatural(w.label, sizeof(w.label), tr(STR_READING_QUEST));
-  text(s, rect(titleX, rowY, (clockBox.empty() ? right - 8 : clockBox.x - 12) - titleX, 48), w.label,
-       questpixel::uppercaseLabels ? fui::HEADER_CLOCK_FONT : 0, true, fui::TextAlign::Left, dark);
-  chrome::recordPaintedHeader(safe.y + HEADER_HEIGHT, !dark);
+  fui::HeaderProps header;
+  header.title = w.label;
+  header.borderEdges = fui::EdgesNone;
+  fui::StyleSet onBand;
+  onBand.explicitlySet = true;
+  onBand.normal.background = fui::Paint::solid(fui::Color::Black);
+  onBand.normal.foreground = fui::Paint::solid(fui::Color::White);
+  onBand.normal.border = fui::Paint::solid(fui::Color::White);
+  onBand.normal.borderWidth = toybox::kHairline;
+  onBand.selected = onBand.focused = onBand.active = onBand.normal;
+  header.leadingIcon = fui::bitmapFromIcon(icon_wiki_back_32);
+  header.leadingAction = Back;
+  header.leadingStyles = onBand;
+  header.leadingRadius = toybox::kPillRadius / 2;
+  const bool actions = m.view != View::Setup && m.view != View::Name && m.view != View::Ending &&
+                       m.view != View::ReadingReturn && m.view != View::Celebration && m.view != View::Experience;
+  w.button = {};
+  if (actions) {
+    header.trailingIcon = fui::bitmapFromIcon(icon_go_settings_32);
+    header.trailingAction = OpenView;
+    header.trailingValue = int16_t(View::Settings);
+    header.trailingStyles = onBand;
+    header.trailingRadius = toybox::kPillRadius / 2;
+  }
+  toybox::headerBand(s, header);
+  questchrome::recordPaintedHeader(HEADER_HEIGHT, false);
 }
 }  // namespace questui::widget

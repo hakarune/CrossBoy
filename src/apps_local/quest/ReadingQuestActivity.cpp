@@ -1,6 +1,7 @@
 #include "ReadingQuestActivity.h"
 
 #include <ChromeRegion.h>
+#include "kit/QuestSdk.h"
 #include "QuestText.h"
 #include <Logging.h>
 #include <Memory.h>
@@ -17,7 +18,6 @@
 #endif
 
 #include "../Shelf.h"
-#include "kit/PixelMenuTheme.h"
 #include "QuestAvatar.h"
 #include "QuestCampaign.h"
 #include "QuestJourney.h"
@@ -1106,9 +1106,9 @@ void ReadingQuestActivity::loop() {
         case questnav::Input::Kind::Step: {
           const int previous = interactions.focusedIndex();
           fui::Rect before, after;
-          const bool hadFocus = interactions.buttonFocusRect(before);
+          const bool hadFocus = questsdk::buttonFocusRect(interactions, before);
           questui::focusConfirmation(interactions, view, nav.amount);
-          if (interactions.focusedIndex() != previous && interactions.buttonFocusRect(after)) {
+          if (interactions.focusedIndex() != previous && questsdk::buttonFocusRect(interactions, after)) {
             const int left = hadFocus ? std::min(before.x, after.x) : after.x;
             const int top = hadFocus ? std::min(before.y, after.y) : after.y;
             const int right = hadFocus ? std::max(before.right(), after.right()) : after.right();
@@ -1222,7 +1222,7 @@ void ReadingQuestActivity::render(RenderLock&&) {
   target.setFont(4, UI_10_FONT_ID);
   target.setFont(questui::COIN_VALUE_FONT, toybox::kDisplayFontId);
   target.setFont(questui::NARRATIVE_FONT, UI_12_FONT_ID);
-  target.setFont(fui::HEADER_CLOCK_FONT, toybox::kUiFontId);
+  target.setFont(questsdk::HEADER_CLOCK_FONT, toybox::kUiFontId);
   const fui::InputSnapshot input{};
   const auto status = toybox::headerStatus(renderer);
   if (view == questui::View::Name) {
@@ -1247,7 +1247,7 @@ void ReadingQuestActivity::render(RenderLock&&) {
     };
     name.enabled = writable && historyComplete;
     nameKeyboard.drawName(screen, tr(STR_READING_QUEST), name);
-    chrome::framebufferLightHeader = chrome::lightHeader;
+    questchrome::framebufferLightHeader = questchrome::lightHeader;
     ready = true;
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     nameKeyboard.didPaint();

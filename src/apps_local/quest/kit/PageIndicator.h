@@ -27,7 +27,7 @@ inline Geometry drawLabel(fui::DrawTarget& target, fui::Rect band, const char* l
   const auto g = layout(band, maxHeight);
   const int h = g.before.height;
   const auto ink = fui::Paint::solid(fui::Color::Black);
-  if (chrome::lightHeader) {
+  if (questchrome::lightHeader) {
     questlight::outline(target, fui::makeRect(g.before.x, g.before.y, g.after.right() - g.before.x, g.before.height), ink);
     for (const int x : {int(g.before.right()), int(g.after.x)})
       target.line({int16_t(x), int16_t(g.before.y + 1)}, {int16_t(x), int16_t(g.before.bottom() - 1)}, 1, ink);
