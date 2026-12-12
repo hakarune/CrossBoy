@@ -87,6 +87,9 @@ struct Folder {
   // bar is the only way into PLAYER, where it is changed. False elsewhere,
   // where it would be a face with no job.
   bool showsDeviceName;
+  // Draw the folder as a grid of icon tiles instead of a list. GAMES does, so a
+  // child who cannot read the names yet can still pick one by its picture.
+  bool grid = false;
 };
 
 const Folder* folders();

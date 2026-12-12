@@ -254,6 +254,11 @@ void ShelfFolderActivity::loop() {
     if (item >= 0) shelf::openItem(folder, item, renderer, mappedInput);
     return;
   }
+  if (event.action == shelfui::ActionBack) {
+    // The chevron: the same route out as the Back key above.
+    shelf::leave(renderer, mappedInput);
+    return;
+  }
   if (event.action == shelfui::ActionChoose) {
     setChoosing(!choosing);
     return;
@@ -309,7 +314,10 @@ void ShelfFolderActivity::render(RenderLock&&) {
   // while browsing and the chooser's caption in it while choosing, so the two
   // modes fit the same games on the same page and entering the chooser adds
   // boxes to the list rather than reshuffling it.
-  const shelfui::Paging paging = shelfui::pagingFor(device, tokens, self.showsDeviceName, itemCount);
+  // The grid pages twelve at a time and the chooser's list pages by rows, so
+  // which one is showing decides the page size.
+  const bool grid = self.grid && !choosing;
+  const shelfui::Paging paging = shelfui::pagingFor(device, tokens, self.showsDeviceName, itemCount, grid);
   rowsPerPage = paging.rowsPerPage;
   const int page = shelfui::pageFor(selected, rowsPerPage);
   const int first = shelfui::rowForPage(page, rowsPerPage);
@@ -339,6 +347,7 @@ void ShelfFolderActivity::render(RenderLock&&) {
   model.playerName = self.showsDeviceName ? player::name() : nullptr;
   model.page = page;
   model.pageCount = paging.pageCount;
+  model.grid = grid;
   shelfui::buildMenu(screen, model);
 
   interactionsReady = true;
