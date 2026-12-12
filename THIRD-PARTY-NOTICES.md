@@ -203,3 +203,24 @@ silently, and being incomplete is the one way this notice can do harm.
 
 If your work is here and this notice is wrong, or your work is here and this
 notice does not mention it, open an issue and I will fix it in the next release.
+
+## PET (from CrossNext)
+
+**PET**, the reading companion in Apps, is ported from
+[CrossNext](https://github.com/manuelx900/CrossNext) (branch `xteink`, release
+2.1.0) by manuelx900, under the MIT License. CrossNext's LICENSE carries:
+
+    Copyright (c) 2025 CrossPoint Reader organization
+    Copyright (c) 2026 Mario Ruiz (CrossPlay)
+
+The code is in `src/apps_local/pet/`, with its UI helpers in
+`src/apps_local/pet/kit/` and its English text in `PetStrings.cpp`, generated
+from CrossNext's `english.yaml`. The flash-resident art arrays are CrossNext's
+and, per its README, were made for that fork. The art packs PET reads from
+`/apps/pet-v2/` on the card come from CrossNext's `CrossNext-Resources.zip`
+and are not in this repository.
+
+The 21 `pet_extra_*` icons in `kit/ExtraIcons.h` are raster derivatives of
+[Lucide](https://github.com/lucide-icons/lucide) icons (ISC License,
+Copyright (c) 2026 Lucide Icons and Contributors) and of CrossNext's own MIT
+interface symbols.

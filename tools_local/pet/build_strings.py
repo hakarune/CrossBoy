@@ -41,7 +41,7 @@ def load_yaml(path):
 
 def c_string(text):
     # Typographic dashes become ASCII: the fork's no-em-dash rule covers strings too.
-    text = text.replace("—", " - ").replace("–", "-")
+    text = text.replace("\u2014", " - ").replace("\u2013", "-")
     out = []
     for ch in text:
         if ch in '"\\':

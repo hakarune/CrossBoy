@@ -307,6 +307,7 @@ leaving this page.
 | **Pomodoro** | A focus timer: 15, 25 or 60 minutes, or type your own. Counts down inside a ring that empties as time passes, and rings the buzzer where the device has one. |
 | **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
 | **BASIC** | A 1970s-style BASIC interpreter: line numbers, GOSUB, FOR/NEXT and the rest, running your own .bas programs from `/Games/BASIC/` or the built-in demos, on a 40-column terminal. |
+| **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext; only in the PET build (see below), and needs its `/apps/pet-v2/` art pack on the card. |
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
