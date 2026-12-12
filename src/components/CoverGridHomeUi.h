@@ -6,31 +6,31 @@
 
 #include "HomeCoverCache.h"
 #include "RecentBooksStore.h"
-#include "UiAppHost.h"
+#include "CoverHomeUi.h"
 #include "components/bars/tab-bar.h"
 #include "components/media/book-card.h"
 #include "components/media/cover-grid.h"
 
-class CoverGridHomeUi final : public UiAppHost {
+class CoverGridHomeUi final : public CoverHomeUi {
  public:
   static constexpr int THUMB_HEIGHT = 400;
   static constexpr int GRID_COLUMNS = 3;
   static constexpr int GRID_ROWS = 2;
   static constexpr int MAX_BOOKS = 1 + GRID_COLUMNS * GRID_ROWS;
   static_assert(MAX_BOOKS <= HomeCoverCache::MAX_COVERS);
-  // What the third tab opens; NONE hides it.
-  enum class SlotTab : uint8_t { NONE, PLUGINS, OPDS };
 
   explicit CoverGridHomeUi(GfxRenderer& renderer);
-  void begin(const std::vector<RecentBook>& books, SlotTab slotTab, bool hasContinueReading);
-  void refreshCoverPaths();
-  void setSelection(int selection) { selected = selection; }
-  int selectedAction(const MappedInputManager& input);
+  void begin(const std::vector<RecentBook>& books, SlotTab slotTab, bool hasContinueReading) override;
+  void refreshCoverPaths() override;
+  void setSelection(int selection) override { selected = selection; }
+  int selectedAction(const MappedInputManager& input) override;
+  int maxBooks() const override { return MAX_BOOKS; }
+  bool fillsFromLibrary() const override { return true; }
   // Exact generation height, shared by every slot and recorded during draw.
   // Thumbs must be generated at the drawn size: rescaling a dithered 1-bit
   // image aliases badly.
-  int thumbHeightFor() const;
-  bool takeThumbHeightChanged();
+  int thumbHeightFor() const override;
+  bool takeThumbHeightChanged() override;
 
  private:
   static void screenFn(UiScreen& screen, void* user);

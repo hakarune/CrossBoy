@@ -60,7 +60,11 @@ byte. Full text at `assets_local/go/LICENSE-ardugo`, with the derivation in
 from CrossPlay that carries this repository's own LICENSE. Study's long-card
 paging adapts its design: the page arithmetic in
 `src/apps_local/study/StudyText.h` (`TextPages`) and the page-turn rule in
-`src/apps_local/study/StudyPaging.h`.
+`src/apps_local/study/StudyPaging.h`. Home's Carousel, Framed, Carousel 2 and Bookshelf
+appearances adapt the layouts of its Home (`src/apps_local/home/HomeScreen.cpp`):
+the builder in `src/apps_local/homestyles/` and its device host
+`src/components/CrossNextHomeUi.cpp`, reimplemented on this tree's cover
+cache and icons.
 
 **Peanut-GB**, MIT, Copyright (c) 2018-2023 Mahyar Koshkouei, from
 [deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB). The Game Boy

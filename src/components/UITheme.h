@@ -8,7 +8,7 @@
 #include "CrossPointSettings.h"
 #include "components/themes/BaseTheme.h"
 
-class CoverGridHomeUi;
+class UiAppHost;
 
 class UITheme {
   // Static instance
@@ -43,7 +43,9 @@ class UITheme {
                                       TextVerticalAlignment verticalAlignment = TextVerticalAlignment::CENTER);
   static bool supportsCoverGrid();
   static bool hasCoverGridHome();
-  static void drawCoverGridHome(CoverGridHomeUi& home);
+  static void drawCoverGridHome(UiAppHost& home);
+  // fork-local: the CrossNext appearance in force (homestyles::Style), or -1.
+  static int crossNextHomeStyle();
   void reload();
   void setTheme(CrossPointSettings::UI_THEME type);
   static std::string getCoverThumbPath(std::string coverBmpPath, int coverHeight);

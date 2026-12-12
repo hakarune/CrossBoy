@@ -26,6 +26,8 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "components/CoverGridHomeUi.h"
+#include "components/CrossNextHomeUi.h"  // fork-local
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -72,7 +74,8 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
 }
 
 void HomeActivity::fillCoverGridFromLibrary() {
-  if (recentBooks.size() >= CoverGridHomeUi::MAX_BOOKS) return;
+  const size_t maxBooks = coverGridUi->maxBooks();
+  if (recentBooks.size() >= maxBooks) return;
   // Keep the index and record together off the task stack; reuse for every row.
   struct LibraryReader {
     library::LibraryIndexFile index;
@@ -95,7 +98,7 @@ void HomeActivity::fillCoverGridFromLibrary() {
       return;
     }
   }
-  for (uint16_t row = 0; row < index.bookCount() && recentBooks.size() < CoverGridHomeUi::MAX_BOOKS; ++row) {
+  for (uint16_t row = 0; row < index.bookCount() && recentBooks.size() < maxBooks; ++row) {
     RecentBook book;
     if (!index.readRecord(index.ordinalForRow(library::SortOrder::RecentDesc, row), record) ||
         !index.readPath(record, book.path))
@@ -262,17 +265,21 @@ void HomeActivity::onEnter() {
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
     if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
+  } else if (const int style = UITheme::crossNextHomeStyle(); style >= 0) {
+    // fork-local: CrossNext appearances (Carousel, Framed, Carousel 2, Bookshelf).
+    coverGridUi = makeUniqueNoThrow<CrossNextHomeUi>(renderer, static_cast<homestyles::Style>(style));
+    if (!coverGridUi) LOG_ERR("HOME", "OOM: CrossNext home UI; using standard home");
   }
-  loadRecentBooks(coverGridUi ? CoverGridHomeUi::MAX_BOOKS : metrics.homeRecentBooksCount);
+  loadRecentBooks(coverGridUi ? coverGridUi->maxBooks() : metrics.homeRecentBooksCount);
   hasContinueReading = !recentBooks.empty();
   if (coverGridUi) {
-    fillCoverGridFromLibrary();
+    if (coverGridUi->fillsFromLibrary()) fillCoverGridFromLibrary();
     resolveGridCoverPaths();
     const HomeMenuItem slot = slotItem();
     coverGridUi->begin(recentBooks,
-                       slot == HomeMenuItem::PLUGINS        ? CoverGridHomeUi::SlotTab::PLUGINS
-                       : slot == HomeMenuItem::OPDS_BROWSER ? CoverGridHomeUi::SlotTab::OPDS
-                                                            : CoverGridHomeUi::SlotTab::NONE,
+                       slot == HomeMenuItem::PLUGINS        ? CoverHomeUi::SlotTab::PLUGINS
+                       : slot == HomeMenuItem::OPDS_BROWSER ? CoverHomeUi::SlotTab::OPDS
+                                                            : CoverHomeUi::SlotTab::NONE,
                        hasContinueReading);
   }
 
@@ -420,6 +427,16 @@ void HomeActivity::loop() {
 
   if (coverGridUi) {
     const int touched = coverGridUi->selectedAction(mappedInput);
+    // fork-local: the carousel arrows and side covers step the book on the card.
+    if (touched == CoverHomeUi::kPreviousBook || touched == CoverHomeUi::kNextBook) {
+      const int books = static_cast<int>(recentBooks.size());
+      if (books > 0) {
+        const int dir = touched == CoverHomeUi::kNextBook ? 1 : -1;
+        selectorIndex = ((coverGridUi->focusedBook() + dir) % books + books) % books;
+        requestUpdate();
+      }
+      return;
+    }
     if (touched >= 0 && touched < menuCount) {
       selectorIndex = touched;
       activateSelection();
@@ -555,7 +572,7 @@ void HomeActivity::render(RenderLock&&) {
       recentsLoaded = false;
     }
     if (!recentsLoaded && !recentsLoading) {
-      loadRecentCovers(CoverGridHomeUi::THUMB_HEIGHT);
+      loadRecentCovers(coverGridUi->thumbHeightFor());
       coverGridUi->refreshCoverPaths();
       drawGrid();
       if (coverGridUi->takeThumbHeightChanged()) {

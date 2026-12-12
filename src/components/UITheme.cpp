@@ -35,10 +35,15 @@ bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes 
 
 bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid(); }
 
-void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
+void UITheme::drawCoverGridHome(UiAppHost& home) { home.renderUi(); }
+
+int UITheme::crossNextHomeStyle() {
+  if (SETTINGS.uiTheme < CrossPointSettings::CAROUSEL || SETTINGS.uiTheme > CrossPointSettings::BOOKSHELF) return -1;
+  return supportsCoverGrid() ? SETTINGS.uiTheme - CrossPointSettings::CAROUSEL : -1;
+}
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
+  if (type >= CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
 
   switch (type) {
     case CrossPointSettings::UI_THEME::CLASSIC:
@@ -47,6 +52,11 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentMetrics = &BaseMetrics::values;
       break;
     case CrossPointSettings::UI_THEME::COVER_GRID:
+    // fork-local: the CrossNext homes own their screen; other screens stay Lyra.
+    case CrossPointSettings::UI_THEME::CAROUSEL:
+    case CrossPointSettings::UI_THEME::FRAMED:
+    case CrossPointSettings::UI_THEME::CAROUSEL2:
+    case CrossPointSettings::UI_THEME::BOOKSHELF:
     case CrossPointSettings::UI_THEME::LYRA: {
       // The cover home owns its screen-lifetime UI state; other screens retain Lyra styling.
       auto theme = makeUniqueNoThrow<LyraTheme>();
