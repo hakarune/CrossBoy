@@ -101,6 +101,12 @@ if not body:
 else:
     ids = [n for n in re.findall(r"^\s*([A-Za-z]+)\s*=", body.group(1), re.M) if n != "Test"]
 
+# A game taken off the shelf keeps its GameId (an id is a wire protocol and must
+# never be reused), but the README cannot list a game nobody can open. So only
+# ids whose game is on the shelf count. Toy Battle is the first such id.
+_on_shelf = {flat(t).strip() for t in titles("kGames")}
+ids = [n for n in ids if flat(re.sub(r"(?<!^)(?=[A-Z])", " ", n)).strip() in _on_shelf]
+
 # ConnectFour -> "Connect Four". flat() then makes the spacing and casing moot.
 spaced = [re.sub(r"(?<!^)(?=[A-Z])", " ", name) for name in ids]
 

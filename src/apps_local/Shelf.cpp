@@ -50,7 +50,6 @@
 #include "flashcards/FlashcardsIcon.h"
 #include "sudoku/SudokuActivity.h"
 #include "tictactoe/TicTacToeActivity.h"
-#include "toybattle/ToyBattleActivity.h"
 #include "trivia/TriviaActivity.h"
 #include "ui/ToyboxIcons.h"
 #include "wallpapers/WallpapersActivity.h"
@@ -88,7 +87,10 @@ constexpr shelf::Item kGames[] = {
     {"MINESWEEPER", &icon_minesweeper_32, &MinesweeperActivity::create},
     {"SUDOKU", &icon_sudoku_32, &SudokuActivity::create},
     {"PICROSS", &icon_picross_32, &PicrossActivity::create},
-    {"TOY BATTLE", &icon_toybattle_32, &ToyBattleActivity::create},
+    // TOY BATTLE (2025 board game) is left off the shelf by request, like
+    // UNDERHAND below: little known, and the second-largest game in flash.
+    // Its code, tests and GameId stay; restoring it is this row plus its
+    // #include.
     {"FOREHEAD", &icon_forehead_32, &ForeheadActivity::create},
     {"TRIVIA", &icon_trivia_32, &TriviaActivity::create},
     {"WAVELENGTH", &icon_wavelength_32, &WavelengthActivity::create},

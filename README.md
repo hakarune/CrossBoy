@@ -24,7 +24,7 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, comics, a read-later queue, and two devices that play together |
 | **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and two more games |
 
-Between them the shelf holds **30 games and 13 apps**, three of the games
+Between them the shelf holds **29 games and 13 apps**, three of the games
 CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, and all of it is listed below -- you do not have to go and read
 their feature lists to find out what this firmware does.
@@ -193,7 +193,6 @@ leaving this page.
 | **Sudoku**       | Generated on the device and graded by the technique it needs, not the clues. |
 | **Picross**     | Fill the grid from the clues and a picture appears. Wrong fills lock in.     |
 | **Sea Salt**     | Sea Salt & Paper: collect duos, bet on STOP or LAST CHANCE.                  |
-| **Toy Battle**   | Nine boards of bases and paths. Hold regions, take medals, solo or nearby.   |
 | **Forehead**     | Screen against your forehead, the room shouts clues, sixty seconds.          |
 | **Trivia**       | 50,000 questions off 42 years of Jeopardy. Read them out, or play alone.     |
 | **Wavelength**   | A hidden point on a spectrum, one clue, and the whole table arguing.         |
@@ -241,8 +240,8 @@ way to see what the shelf is like without a device.
 
 ### Two devices, nothing to type
 
-Eleven of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
-Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Toy Battle, Go and Hex. Put
+Ten of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
+Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Go and Hex. Put
 two devices next to each other and they find one another. No pairing screen, no
 room code, no account, no router, no internet.
 

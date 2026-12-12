@@ -158,6 +158,14 @@ for entry in sorted(os.listdir(apps_local)):
                 nearby_dirs.add(key(entry))
                 break
 
+# Only apps on the shelf: a game taken off it (Toy Battle) keeps its link code
+# but nobody can open it, so the README must not list it. Shelf.cpp includes
+# each shelved app as "<dir>/<Name>Activity.h".
+with open(os.path.join(apps_local, "Shelf.cpp"), encoding="utf-8") as f:
+    shelved = {key(d) for d in re.findall(r'^#include "(\w+)/\w+Activity\.h"', f.read(), re.M)}
+check(len(shelved) >= 20, "Shelf.cpp's app includes were not found", f"found {len(shelved)}")
+nearby_dirs &= shelved
+
 m = re.search(r"(\w+) of the games play over \*\*PLAY NEARBY\*\*:\s*(.+?)\.",
               readme, re.S)
 check(bool(m), "README.md has no PLAY NEARBY sentence to check")

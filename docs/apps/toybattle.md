@@ -1,5 +1,10 @@
 # Toy Battle
 
+> **Not on CrossBoy's shelf.** CrossBoy leaves Toy Battle out of every build:
+> it is little known, and it is the second-largest game in flash. Its code,
+> host tests and PLAY NEARBY GameId stay in the tree; restoring it is its row
+> and `#include` in `src/apps_local/Shelf.cpp`.
+
 Paolo Mori & Alessandro Zucchini, Repos Production, 2025. Two players, 15
 minutes. AS d'or 2026 nominee.
 
