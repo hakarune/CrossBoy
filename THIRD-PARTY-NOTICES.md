@@ -62,6 +62,13 @@ paging adapts its design: the page arithmetic in
 `src/apps_local/study/StudyText.h` (`TextPages`) and the page-turn rule in
 `src/apps_local/study/StudyPaging.h`.
 
+The Flashcards app (`src/apps_local/flashcards/`) is ported from CrossNext's
+Flashcards, also MIT. `AnkiSqlite.h`/`.cpp`, CrossNext's read-only SQLite
+reader for Anki collections (written without the SQLite runtime), is copied
+unchanged. `FlashCore.cpp` and `FlashImport.cpp` adapt CrossNext's importer,
+HTML-to-text and cloze code. Scheduling, the deck format, ZipFile and zstd are
+CrossBoy's existing Study, Epub and zstd code, under their own notices.
+
 **Peanut-GB**, MIT, Copyright (c) 2018-2023 Mahyar Koshkouei, from
 [deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB). The Game Boy
 app's emulator core, vendored unmodified at `lib/PeanutGB/src/peanut_gb.h`. It

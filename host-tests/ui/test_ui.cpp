@@ -19187,6 +19187,8 @@ void testReadingStatsTitlesFitTheirBox() {
   }
 }
 
+#include "flashcards_ui.inc"
+
 int main() {
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
   weathertest::mainSaysWhatTheRadioDidAndWhenInFull();
@@ -19600,6 +19602,7 @@ int main() {
   testReadingStatsWithoutAClockShowsOnlyHowToSetIt();
   testReadingStatsBooksPageThroughTheYear();
   testReadingStatsTitlesFitTheirBox();
+  flashtest::run();
 
   std::printf("chrome probe: %d header renders measured, %d renders had no band\n", chromeScreensMeasured,
               chromeScreensSkipped);
