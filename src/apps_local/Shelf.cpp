@@ -31,6 +31,8 @@
 #include "hex/HexActivity.h"
 #include "insider/InsiderActivity.h"
 #include "intercept/InterceptActivity.h"
+#include "mahjong/MahjongActivity.h"
+#include "mahjong/MahjongSolitaireActivity.h"
 #include "instapaper/InstapaperActivity.h"
 #include "jaipur/JaipurActivity.h"
 #include "knucklebones/KnucklebonesActivity.h"
@@ -109,6 +111,9 @@ constexpr shelf::Item kGames[] = {
     {"2048", &icon_g2048_32, &Game2048Activity::create},
     {"OTHELLO", &icon_othello_32, &OthelloActivity::create},
     {"THE INTERCEPT", &icon_intercept_32, &InterceptActivity::create},
+    // CrossBoy's own. Appended.
+    {"MAHJONG", &icon_mahjong_32, &MahjongActivity::create},
+    {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

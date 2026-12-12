@@ -116,6 +116,13 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/intercept/InterceptStory.cpp \
   ../../src/apps_local/intercept/InterceptScreens.cpp \
   ../../src/apps_local/flashcards/FlashScreens.cpp \
+  ../../src/apps_local/mahjong/MahjongTiles.cpp \
+  ../../src/apps_local/mahjong/MahjongSolitaireCore.cpp \
+  ../../src/apps_local/mahjong/MahjongSolitaireScreens.cpp \
+  ../../src/apps_local/mahjong/MahjongCore.cpp \
+  ../../src/apps_local/mahjong/MahjongScreens.cpp \
+  ../../src/apps_local/freecell/FreeCellCore.cpp \
+  ../../src/apps_local/freecell/FreeCellScreens.cpp \
   ../../src/apps_local/homestyles/HomeStylesScreen.cpp \
   test_ui.cpp -o "$BUILD_DIR/test_ui"
 "$BUILD_DIR/test_ui"

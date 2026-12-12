@@ -515,3 +515,10 @@ othello = contrast
 # THE INTERCEPT: a scroll of text, because the game is a story you read.
 # `mail-open` read as an email client. Spliced by hand per the warning above.
 intercept = scroll-text
+# MAHJONG SOLITAIRE: stacked layers, because the board is tiles stacked in
+# layers and only the top ones move. Spliced by hand per the warning above,
+# rendered with ImageMagick and packed by gen_icons.py's rules.
+mahjongsol = layers
+# MAHJONG: the wall the tiles are dealt from, which every table builds first.
+# Spliced by hand the same way.
+mahjong = brick-wall

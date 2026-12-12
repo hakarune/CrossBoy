@@ -19478,6 +19478,8 @@ void interceptChoicesCarryTheirIndex() {
 
 }  // namespace crossnexttest
 #include "flashcards_ui.inc"
+#include "mahjong_ui.inc"
+#include "freecell_ui.inc"
 
 // --- Home's CrossNext appearances -------------------------------------------
 //
@@ -20087,6 +20089,8 @@ int main() {
   testReadingStatsBooksPageThroughTheYear();
   testReadingStatsTitlesFitTheirBox();
   flashtest::run();
+  mahjongtest::run();
+  freecelltest::run();
 
   crossnexttest::g2048EveryScreenHasItsChevron();
   crossnexttest::g2048ArrowsRouteTheirDirection();
