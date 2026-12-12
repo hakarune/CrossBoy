@@ -42,8 +42,10 @@
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "othello/OthelloActivity.h"
+#if CROSSBOY_APP_PET
 #include "pet/PetActivity.h"
 #include "pet/PetShelfIcon.h"
+#endif
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
 #include "pomodoro/PomodoroActivity.h"
@@ -150,8 +152,12 @@ constexpr shelf::Item kApps[] = {
     {"SIGN", &icon_sign_32, &SignActivity::create},
     // Appended so no row above it moves.
     {"BASIC", &icon_basic_32, &BasicActivity::create},
-    // CrossNext's PET, which grows with reading time. Appended, like RSS.
+#if CROSSBOY_APP_PET
+    // CrossNext's PET, which grows with reading time. Appended, like RSS. Only
+    // in builds that set CROSSBOY_APP_PET ([env:x4pro_pet]): it costs about
+    // 280 KB of flash, more than the main image can spare.
     {"PET", &icon_pet_40, &PetActivity::create},
+#endif
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

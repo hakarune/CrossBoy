@@ -29,4 +29,6 @@ for t in state provisions games animation rest_transition companion clock_budget
   catalog_retirement; do
   run "$t" "test_$t.cpp" $PET/PetState.cpp $PET/PetStrings.cpp ../../lib/Utf8/Utf8.cpp
 done
+# Skips itself unless PET_ART_DIR names a copy of /apps/pet-v2.
+run art_pack test_art_pack.cpp
 echo "pet: all suites passed"
