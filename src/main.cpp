@@ -104,6 +104,7 @@ static constexpr uint64_t kTimerWakeMicros = static_cast<uint64_t>(CROSSPLAY_TIM
 #include "util/SlideSwitch.h"
 #include "util/Timezones.h"
 #include "util/WakePolicy.h"
+#include "apps_local/gameboy/GameBoyLibrary.h"
 
 #if CROSSPOINT_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
@@ -874,6 +875,9 @@ void setup() {
   // silently vanished until a store write happened to run first. Create it at
   // mount, idempotently, so no writer depends on which save ran first.
   Storage.mkdir("/.crosspoint");
+  // The Game Boy ROM folder, so it shows in the file browser and the web
+  // portal before the app has ever been opened. mkdir makes /Games as well.
+  Storage.mkdir(gameboy::kRomDir);
 
   // Prices the sleep we just came out of, if there was one. Reads the gauge,
   // appends a line, clears the mark; silent when there is nothing to price.

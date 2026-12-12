@@ -6545,6 +6545,36 @@ gameboy::Library threeRoms() {
   return lib;
 }
 
+// Every Game Boy screen has a back chevron in its band. Without it the only
+// way out was the Back key or a left-edge swipe, and in the emulator (or with a
+// hand on a pad) neither is there: the library could not be left at all.
+void testEveryGameBoyScreenHasABackChevron() {
+  const gameboy::Library lib = threeRoms();
+  gbui::LibraryModel library;
+  library.library = &lib;
+  Rendered a;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(a, library);
+  CHECK(a.has(gbui::ActionBack));
+
+  gameboy::Library empty;
+  gbui::LibraryModel none;
+  none.library = &empty;
+  none.empty = true;
+  Rendered b;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(b, none);
+  CHECK(b.has(gbui::ActionBack));
+
+  gbui::MenuModel menu;
+  Rendered c;
+  buildGb<gbui::MenuModel, gbui::buildMenu>(c, menu);
+  CHECK(c.has(gbui::ActionBack));
+
+  gbui::SaveChoiceModel choice;
+  Rendered d;
+  buildGb<gbui::SaveChoiceModel, gbui::buildSaveChoice>(d, choice);
+  CHECK(d.has(gbui::ActionBack));
+}
+
 // An empty /Games/GB/ must say where to put a ROM rather than drawing an empty
 // list: a blank screen with a header is indistinguishable from a broken scan.
 void testAnEmptyRomFolderSaysWhereToPutOne() {
@@ -19328,6 +19358,7 @@ int main() {
   testTheConnectFourResultNamesTheOutcomeFromYourSeat();
   testTheTicTacToeCellYouTapIsTheCellTheRulesGet();
   testAnEmptyRomFolderSaysWhereToPutOne();
+  testEveryGameBoyScreenHasABackChevron();
   testEveryLibraryRowCarriesItsAbsoluteIndex();
   testTheContinueRowOpensTheRememberedGame();
   testALongCardPagesWithoutRepeatingItself();

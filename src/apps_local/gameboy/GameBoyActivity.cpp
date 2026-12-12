@@ -30,9 +30,7 @@ namespace gb = gameboy;
 namespace {
 
 constexpr char TAG[] = "GAMEBOY";
-// PLAN.md names this folder. The web portal's file manager already reaches
-// `/Games/`, so a ROM can be uploaded from a phone with no new server code.
-constexpr char kRomDir[] = "/Games/GB";
+using gb::kRomDir;
 // Which ROM was last played, for the Continue row. A name, never an index: see
 // GameBoyLibrary.h.
 constexpr char kLastPlayedPath[] = "/.crosspoint/gameboy-last.txt";
@@ -1334,6 +1332,13 @@ void GameBoyActivity::handleGameInput() {
       touchJoypadMask = 0;
       applyJoypad();
     }
+    // With the on-screen pad hidden there is no MENU button to press, and a
+    // player with no Back key (or a swipe that the emulator cannot make) was
+    // stuck in the game. Any tap opens the menu instead; nothing else on this
+    // screen takes a tap.
+    int tx = 0;
+    int ty = 0;
+    if (mappedInput.wasScreenTapped(tx, ty)) menuRequested = true;
     return;
   }
 
@@ -1662,68 +1667,73 @@ void GameBoyActivity::closeControllers() {
 
 // --- the loop --------------------------------------------------------------
 
+// Back: out of the app from the library, out of the game to the menu, and
+// back up the menus otherwise. The first Back means stop playing, the second
+// means leave -- Connect Four's rule, and the one docs/shelf.md expects. The
+// Back key, the left-edge swipe and the header chevron all land here.
+void GameBoyActivity::goBack() {
+  switch (screen) {
+    case Screen::Library:
+      shelf::leave(renderer, mappedInput);
+      return;
+    case Screen::Playing:
+      goTo(Screen::Menu);
+      return;
+    case Screen::Menu:
+      goTo(Screen::Playing);
+      return;
+    case Screen::Settings:
+      goTo(Screen::Menu);
+      return;
+    case Screen::Controllers:
+      // Back walks the screen's inner views out first.
+      if (learner.running()) {
+        learner.cancel();
+        controllersSignature = 0;
+        requestUpdate();
+        return;
+      }
+      if (controllersView == gbui::ControllerView::Scan) {
+        bleturner::scan(0);
+        controllersView = gbui::ControllerView::Menu;
+        controllersSelected = -1;
+        controllersSignature = 0;
+        requestUpdate();
+        return;
+      }
+      if (controllersView == gbui::ControllerView::Map) {
+        controllersView = gbui::ControllerView::Menu;
+        controllersSelected = -1;
+        controllersSignature = 0;
+        requestUpdate();
+        return;
+      }
+      closeControllers();
+      return;
+    case Screen::TurboConfirm:
+      // Back out of the warning is a CANCEL, not a dismissal: the player saw
+      // it either way, and leaving the setting on would be the one outcome
+      // nobody asked for.
+      turbo.cancel();
+      settings.refresh = 1;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+      (void)gb::save(settings, settingsAreColour);
+#endif
+      goTo(Screen::Settings);
+      return;
+    case Screen::ChooseSave:
+      // Not a pick: nothing loaded, nothing written, back to the list.
+      stopGame();
+      goTo(Screen::Library);
+      return;
+  }
+}
+
 void GameBoyActivity::loop() {
   namespace fui = freeink::ui;
 
-  // Back: out of the app from the library, out of the game to the menu, and
-  // back up the menus otherwise. The first Back means stop playing, the second
-  // means leave -- Connect Four's rule, and the one docs/shelf.md expects.
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    switch (screen) {
-      case Screen::Library:
-        shelf::leave(renderer, mappedInput);
-        return;
-      case Screen::Playing:
-        goTo(Screen::Menu);
-        return;
-      case Screen::Menu:
-        goTo(Screen::Playing);
-        return;
-      case Screen::Settings:
-        goTo(Screen::Menu);
-        return;
-      case Screen::Controllers:
-        // Back walks the screen's inner views out first.
-        if (learner.running()) {
-          learner.cancel();
-          controllersSignature = 0;
-          requestUpdate();
-          return;
-        }
-        if (controllersView == gbui::ControllerView::Scan) {
-          bleturner::scan(0);
-          controllersView = gbui::ControllerView::Menu;
-          controllersSelected = -1;
-          controllersSignature = 0;
-          requestUpdate();
-          return;
-        }
-        if (controllersView == gbui::ControllerView::Map) {
-          controllersView = gbui::ControllerView::Menu;
-          controllersSelected = -1;
-          controllersSignature = 0;
-          requestUpdate();
-          return;
-        }
-        closeControllers();
-        return;
-      case Screen::TurboConfirm:
-        // Back out of the warning is a CANCEL, not a dismissal: the player saw
-        // it either way, and leaving the setting on would be the one outcome
-        // nobody asked for.
-        turbo.cancel();
-        settings.refresh = 1;
-#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
-        (void)gb::save(settings, settingsAreColour);
-#endif
-        goTo(Screen::Settings);
-        return;
-      case Screen::ChooseSave:
-        // Not a pick: nothing loaded, nothing written, back to the list.
-        stopGame();
-        goTo(Screen::Library);
-        return;
-    }
+    goBack();
     return;
   }
 
@@ -1912,6 +1922,11 @@ void GameBoyActivity::loop() {
       (void)gb::save(settings, settingsAreColour);
 #endif
       goTo(Screen::Settings);
+      return;
+
+    case gbui::ActionBack:
+      // The chevron in the band: the same route out as the Back key.
+      goBack();
       return;
 
     case gbui::ActionBackToMenu:

@@ -20,6 +20,10 @@ namespace gameboy {
 // framebuffer, and a card with more games than this still plays the first
 // kMaxRoms of them.
 constexpr int kMaxRoms = 64;
+// Where ROMs live. The web portal's file manager already reaches `/Games/`, so
+// a ROM can be uploaded from a phone with no new server code. Boot creates it
+// (main.cpp) so the folder is there before the app has ever been opened.
+inline constexpr char kRomDir[] = "/Games/GB";
 // A FAT long name can run to 255, but the list draws the stem and the save
 // paths are bounded at kMaxPathLength, so this is the practical ceiling.
 constexpr size_t kMaxRomName = 64;
