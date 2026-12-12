@@ -110,8 +110,8 @@ void CrossNextHomeUi::draw(UiScreen& screen) {
   const auto& theme = screen.theme();
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
-  const int side = std::max(safe.x, BoardConfig::ACTIVE.cornerRadius) + 8;
-  const int right = std::min(safe.x + safe.width, renderer.getScreenWidth() - BoardConfig::ACTIVE.cornerRadius) - 8;
+  const int side = std::max<int>(safe.x, BoardConfig::ACTIVE.cornerRadius) + 8;
+  const int right = std::min(safe.x + safe.width, renderer.getScreenWidth() - static_cast<int>(BoardConfig::ACTIVE.cornerRadius)) - 8;
   const int top = metrics.topPadding + metrics.batteryBarHeight + theme.spaceSm;
   const fui::Rect body = fui::makeRect(side, top, right - side, safe.y + safe.height - 8 - top);
 
