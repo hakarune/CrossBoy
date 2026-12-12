@@ -11,6 +11,7 @@
 // session straight after, so a session is handed over once.
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 class ReaderSession;
@@ -18,6 +19,7 @@ class ReaderSession;
 namespace readingstats {
 
 class Tally;
+struct Session;
 
 constexpr const char* kSessionsPath = "/.crosspoint/reading-sessions.dat";
 constexpr const char* kFinishedPath = "/.crosspoint/reading-finished.dat";
@@ -36,5 +38,38 @@ bool localToday(int32_t& day);
 
 // Both files into `tally`. Missing files are an empty history, not an error.
 void loadTally(Tally& tally);
+
+// --- Reading time for other apps ---------------------------------------------
+// Apps that grow with reading (PET, Reading Quest) earn from the records the
+// stats screen already reads, not from a second hook in the reader: one writer,
+// one file, and every app agrees about how long was read. A cursor walks
+// reading-sessions.dat OLDEST first, one record per call, so an app can fold it
+// into its own loop without stalling a frame on a long history.
+//
+// open() is false with no file (an empty history, not an error). next() is 1
+// with a session in `out`, 0 at the end, -1 when the card stops reading. A
+// record that fails its CRC is skipped and flagged by damaged(), like the core
+// scan does.
+class SessionCursor {
+ public:
+  SessionCursor();
+  ~SessionCursor();
+  SessionCursor(const SessionCursor&) = delete;
+  SessionCursor& operator=(const SessionCursor&) = delete;
+  bool open();
+  int next(Session& out);
+  void close();
+  bool damaged() const { return damaged_; }
+
+ private:
+  struct File;
+  std::unique_ptr<File> file_;
+  size_t offset_ = 0, end_ = 0;
+  bool damaged_ = false;
+};
+
+// Seconds east of UTC in force now, under the zone the reader stamps sessions
+// with. Lets a reader of Session recover the local time of day it started.
+int32_t utcOffsetNow();
 
 }  // namespace readingstats
