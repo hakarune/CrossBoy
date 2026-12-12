@@ -237,6 +237,7 @@ simulator, no sanitizers.
 | Suite | Result |
 |---|---|
 | ctest (`cmake -S test`, Ninja, w64devkit GCC) | 941/941 passed (34 s) |
+| shipping builds (`gh_release_x4pro`, `gh_release_sticky`) | SUCCESS. x4pro RAM 49.3%, flash 89.9%; sticky RAM 59.3%, flash 91.1% |
 | brand | 47/0 |
 | docsclaims | 135/0 |
 | site | 297 checks, 3 failed (missing cards) |
