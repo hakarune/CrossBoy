@@ -36,6 +36,7 @@
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
 #include "readingstats/ReadingStatsActivity.h"
+#include "quest/ReadingQuestActivity.h"
 #include "rss/RssActivity.h"
 #include "seasalt/SeaSaltActivity.h"
 #include "solitaire/SolitaireActivity.h"
@@ -112,6 +113,8 @@ constexpr shelf::Item kApps[] = {
     {"WEATHER", &icon_weather_32, &WeatherActivity::create},
     // Card #762. Appended, for the same reason RSS was.
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
+    // CrossNext's Reading Quest (MIT). Appended, like the rows above it.
+    {"READING QUEST", &kReadingQuestIcon, &ReadingQuestActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

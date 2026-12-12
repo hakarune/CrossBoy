@@ -1,6 +1,5 @@
 #include "ReadingQuestActivity.h"
 
-#include <ChromeRegion.h>
 #include "kit/QuestSdk.h"
 #include "QuestText.h"
 #include <Logging.h>
@@ -23,13 +22,18 @@
 #include "QuestJourney.h"
 #include "QuestMilestones.h"
 #include "QuestRequests.h"
-#include "components/SideButtonNavigation.h"
+#include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxTheme.h"
+#include "kit/ExtraIcons.h"
+#include "kit/QuestButtons.h"
+#include "../../activities/util/KeyboardEntryActivity.h"
 #include "fontIds.h"
 #ifdef SIMULATOR
 #include "kit/PetGrayTarget.h"
 #endif
 
 namespace fui = freeink::ui;
+const freeink::Icon kReadingQuestIcon = extra_trophy_32;
 #ifdef __EMSCRIPTEN__
 namespace {
 questsim::ReadingMailbox simulatorReading;
@@ -94,7 +98,7 @@ bool ReadingQuestActivity::processSimulatorReading() {
   preview = -1;
   ready = historyComplete = false;
   navigation.clear();
-  loading = repository.begin(false, historyReadAhead, sizeof(historyReadAhead));
+  loading = repository.begin();
   if (!loading) {
     failed = true;
     LOG_ERR("QUEST", "Cannot rescan simulated reading history");
@@ -166,12 +170,37 @@ void ReadingQuestActivity::showCampaign(questui::CampaignTab tab) {
 }
 void ReadingQuestActivity::enterName() {
   navigation.clear();
-  if (!nameKeyboard.begin(I18N.getLanguage(), quest::NAME_BYTES - 1, quest::NAME_LIMIT, true, nameDraft)) {
-    LOG_ERR("QUEST", "Cannot open inline name keyboard");
-    view = questui::View::Setup;
-  }
   ready = false;
   requestUpdate();
+  // Straight to the keyboard: the name screen is where it lands afterwards,
+  // with the name filled in, a picture of the hero and the confirm button.
+  editName();
+}
+void ReadingQuestActivity::editName() {
+  if (keyboardOpen) return;
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_QUEST_NAME_TITLE),
+                                                           nameDraft, quest::NAME_BYTES - 1);
+  if (!keyboard) {
+    LOG_ERR("QUEST", "No memory for the name keyboard");
+    return;
+  }
+  keyboardOpen = true;
+  startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
+    keyboardOpen = false;
+    navigation.clear();
+    pendingTouch.clear();
+    if (!result.isCancelled) {
+      // Through CrossNext's own name rules: typeName() keeps what a name may
+      // hold and stops at NAME_LIMIT characters.
+      const auto& entered = std::get<KeyboardResult>(result.data);
+      char typed[quest::NAME_BYTES]{};
+      for (const char ch : entered.text)
+        if (!quest::typeName(typed, ch)) break;
+      std::memcpy(nameDraft, typed, sizeof(nameDraft));
+    }
+    ready = false;
+    requestUpdate();
+  });
 }
 
 namespace {
@@ -195,7 +224,10 @@ void ReadingQuestActivity::onEnter() {
   navigation.begin(mappedInput.isPressed(MappedInputManager::Button::NavNext) ||
                    mappedInput.isPressed(MappedInputManager::Button::NavPrevious));
   toybox::ensureFonts(renderer);
-  if (!assets.openGrayscale(questassets::PATH, questassets::COUNT, ART_CACHE) ||
+  // The art and words CrossNext keeps in flash, read whole into PSRAM.
+  questcard::loadArt();
+  questtext::load();
+  if (!cardReady() || !assets.openGrayscale(questassets::PATH, questassets::COUNT, ART_CACHE) ||
       !storyAssets.openGrayscale(questassets::STORY_PATH, questassets::STORY_COUNT, STORY_CACHE) ||
       !rewardAssets.openGrayscale(questassets::REWARDS_PATH, questassets::REWARDS_COUNT, MONSTER_CACHE) ||
       !enemyAssets.openGrayscale(questassets::GUARDIANS_PATH, questassets::GUARDIANS_COUNT, MONSTER_CACHE) ||
@@ -221,7 +253,7 @@ void ReadingQuestActivity::onEnter() {
     view = questui::View::Setup;
   }
   if (!failed && questreturn::pendingEnding(profile)) view = questui::View::Ending;
-  loading = repository.begin(false, historyReadAhead, sizeof(historyReadAhead));
+  loading = repository.begin();
   if (!loading) failed = true;
   requestUpdate();
 }
@@ -232,8 +264,9 @@ void ReadingQuestActivity::onExit() {
   rememberStoryPosition();
   savePendingChanges();
   readingClock.cancel();
-  nameKeyboard.close();
   repository.close();
+  questcard::releaseArt();
+  questtext::release();
   celebrationAssets.close();
   outfitAssets.close();
   enemyAssets.close();
@@ -268,9 +301,6 @@ void ReadingQuestActivity::rememberStoryPosition() {
 void ReadingQuestActivity::markProfileDirty() {
   profileDirty = true;
   profileChangedAt = millis();
-}
-void ReadingQuestActivity::runIdleWork() {
-  if (profileDirty && uint32_t(millis() - profileChangedAt) >= 1500) savePendingChanges();
 }
 void ReadingQuestActivity::prepareForSleep() {
   rememberStoryPosition();
@@ -576,7 +606,6 @@ void ReadingQuestActivity::action(fui::ActionId event, int value) {
           if (view == View::Ending) view = View::Hero;
           break;
         case View::Name:
-          nameKeyboard.close();
           view = creating ? View::Setup : View::Profile;
           break;
         case View::EndConfirm:
@@ -628,12 +657,8 @@ void ReadingQuestActivity::action(fui::ActionId event, int value) {
       break;
     case questui::NameKey:
       if (view != View::Name) return;
-      if (value != questkeys::kEnter) {
-        if (!(value == questkeys::kErase ? quest::eraseName(nameDraft) : quest::typeName(nameDraft, char(value))))
-          return;
-        break;
-      }
-      [[fallthrough]];
+      if (value == questui::NAME_EDIT) editName();
+      return;
     case questui::ConfirmName:
       if (view != View::Name || !quest::finishName(nameDraft)) return;
       draft = profile;
@@ -995,9 +1020,8 @@ void ReadingQuestActivity::action(fui::ActionId event, int value) {
   requestUpdate();
 }
 void ReadingQuestActivity::loop() {
-  if (view == questui::View::Name)
-    nameKeyboard.capture(mappedInput);
-  else if (!navigation.capture(mappedInput, millis()))
+  if (keyboardOpen) return;
+  if (!navigation.capture(mappedInput, millis()))
     LOG_ERR("APP-NAV", "Navigation queue full");
   int touchedX = 0, touchedY = 0;
   if (mappedInput.wasScreenTouchPressed(touchedX, touchedY)) pendingTouch.pressed();
@@ -1008,26 +1032,11 @@ void ReadingQuestActivity::loop() {
   rememberStoryPosition();
   if (profileDirty && !failed && !navigation.hasPending() && !pendingTouch.hasPending() &&
       uint32_t(millis() - profileChangedAt) >= 1500)
-    activityManager.requestIdleWork(*this);
+    savePendingChanges();  // CrossNext defers this to idle work; CrossBoy has none.
 #ifdef __EMSCRIPTEN__
   if (processSimulatorReading()) return;
   if (simulatorReading.result() == questsim::ReadingResult::Scanning) navigation.clear();
 #endif
-  if (view == questui::View::Name && ready) {
-    const auto key = nameKeyboard.poll(mappedInput, false);
-    if (key != EmbeddedKeyboard::Event::None) {
-      if (key == EmbeddedKeyboard::Event::Cancel) action(questui::Back, 0);
-      if (key == EmbeddedKeyboard::Event::Changed) requestUpdate();
-      if (key == EmbeddedKeyboard::Event::Submit) {
-        std::snprintf(nameDraft, sizeof(nameDraft), "%s", nameKeyboard.text());
-        action(questui::ConfirmName, 0);
-        if (view != questui::View::Name) nameKeyboard.close();
-      }
-      return;
-    }
-    return;
-  }
-
   questnav::Input::Event nav{};
   const bool hasNavigation = ((!loading && ready) || navigation.backPending()) && navigation.pop(nav);
   if (hasNavigation) pendingTouch.clear();
@@ -1145,7 +1154,7 @@ void ReadingQuestActivity::loop() {
                          (campaignTab == questui::CampaignTab::Saga || campaignTab == questui::CampaignTab::Path) &&
                          !quest::needsPrologue(profile) && !questui::showsSagaOpening(profile, campaignTab)));
     if (pageable) {
-      const auto event = sidebuttons::pageSwipe(interactions, mappedInput);
+      const auto event = questbuttons::pageSwipe(interactions, mappedInput);
       if (event.action) {
         action(event.action, event.value);
         return;
@@ -1191,16 +1200,14 @@ void ReadingQuestActivity::loop() {
   if (pendingTouch.hasPending()) {
     if (!pendingTouch.take(x, y)) return;
     interactions.setFocusedIndex(-1);
-  } else if (touchThisFrame || !sidebuttons::poll(interactions, mappedInput, x, y)) {
+  } else if (touchThisFrame || !questbuttons::poll(interactions, mappedInput, x, y)) {
     return;
   }
   fui::InputSnapshot input;
   input.touchReleased = true;
   input.touchX = x;
   input.touchY = y;
-  auto event = sidebuttons::route(interactions, input, mappedInput, *this);
-  if (view == questui::View::Name && event.action == questui::NameKey && event.value == 0)
-    event.value = questkeys::keyAt(work.keys, x, y);
+  auto event = questbuttons::route(interactions, input, mappedInput, *this);
   action(event.action, event.value);
 }
 void ReadingQuestActivity::render(RenderLock&&) {
@@ -1217,44 +1224,13 @@ void ReadingQuestActivity::render(RenderLock&&) {
   }
   target.setFont(0, UI_12_FONT_ID);
   target.setFont(1, UI_12_FONT_ID);
-  target.setFont(questui::HUNT_LABEL_FONT, toybox::kProseFontId);
+  target.setFont(questui::HUNT_LABEL_FONT, toybox::kUiFontId);
   target.setFont(3, SMALL_FONT_ID);
   target.setFont(4, UI_10_FONT_ID);
   target.setFont(questui::COIN_VALUE_FONT, toybox::kDisplayFontId);
   target.setFont(questui::NARRATIVE_FONT, UI_12_FONT_ID);
   target.setFont(questsdk::HEADER_CLOCK_FONT, toybox::kUiFontId);
   const fui::InputSnapshot input{};
-  const auto status = toybox::headerStatus(renderer);
-  if (view == questui::View::Name) {
-    toybox::Frame frame(target, target.deviceContext(), input, interactions, nullptr, status);
-    toybox::Screen screen(frame);
-    EmbeddedKeyboard::NamePresentation name;
-    name.prompt = tr(STR_QUEST_NAME_TITLE);
-    name.subtitle = tr(STR_QUEST_NAME_INTRO);
-    name.cardTitle = questui::rankTitle(quest::level(profile.xp));
-    name.cardText = tr(STR_PET_NAME_COMPANION);
-    name.fieldLabel = tr(STR_QUEST_NAME_LABEL);
-    name.placeholder = tr(STR_QUEST_NAME_PLACEHOLDER);
-    name.confirmLabel = creating ? tr(STR_PET_NAME_CONFIRM) : tr(STR_QUEST_SAVE_NAME);
-    name.artContext = this;
-    name.artId = profile.equipped[0];
-    name.drawArt = [](void* context, fui::DrawTarget& surface, fui::Rect box, uint32_t id, bool) {
-      auto& app = *static_cast<ReadingQuestActivity*>(context);
-      const auto gender = app.creating ? quest::Gender(std::clamp(app.chosenGender, 0, 1)) : app.profile.gender;
-      const auto art = questextra::figure(app.assets, &app.rewardAssets, id, gender, &app.outfitAssets);
-      questextra::paint(surface, box, art);
-      return art.pack && art.pack->ready();
-    };
-    name.enabled = writable && historyComplete;
-    nameKeyboard.drawName(screen, tr(STR_READING_QUEST), name);
-    questchrome::framebufferLightHeader = questchrome::lightHeader;
-    ready = true;
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-    nameKeyboard.didPaint();
-    pendingTouch.painted();
-    return;
-  }
-
   questui::Model model;
   model.profile = &profile;
   model.summary = &summary;
@@ -1294,7 +1270,7 @@ void ReadingQuestActivity::render(RenderLock&&) {
   model.celebrationAssets = &celebrationAssets;
   model.attackPhase = readingClock.phase();
   const auto draw = [&](fui::DrawTarget& surface) {
-    toybox::Frame frame(surface, target.deviceContext(), input, interactions, nullptr, status);
+    toybox::Frame frame(surface, target.deviceContext(), input, interactions);
     toybox::Screen screen(frame);
     questui::build(screen, model, work);
   };
@@ -1337,11 +1313,11 @@ void ReadingQuestActivity::render(RenderLock&&) {
   }
 #endif
   ready = true;
-  toybox::reportOverflow(interactions, "ReadingQuest", &renderer);
+  if (interactions.overflowed()) LOG_ERR("QUEST", "Interaction table overflowed");
   target.setClipRect(fui::makeRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()));
   if (!grayShown) {
     if (partial)
-      renderer.displayWindow(focusArea.x, focusArea.y, focusArea.width, focusArea.height);
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);  // CrossBoy has no windowed refresh
     else if (view == questui::View::ReadingReturn)
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     else

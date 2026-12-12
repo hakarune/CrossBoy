@@ -1,10 +1,14 @@
 #pragma once
 #include "../../activities/Activity.h"
-#include "../../activities/util/EmbeddedKeyboard.h"
 #include "QuestReading.h"
 #include "kit/SectionNavigation.h"
 #include "QuestPendingTouch.h"
+#include "QuestCard.h"
 #include "QuestScreens.h"
+#include "QuestText.h"
+// The shelf row's icon (a trophy from the Quest's own icon set), declared here
+// so Shelf.cpp does not include the Quest's whole icon table.
+extern const freeink::Icon kReadingQuestIcon;
 class ReadingQuestActivity final : public Activity {
  public:
   ReadingQuestActivity(GfxRenderer& r, MappedInputManager& i) : Activity("ReadingQuest", r, i) {}
@@ -12,7 +16,6 @@ class ReadingQuestActivity final : public Activity {
   void onEnter() override;
   void onExit() override;
   void loop() override;
-  void runIdleWork() override;
   void prepareForSleep() override;
   void requestUpdate(bool immediate = false) override;
   void render(RenderLock&&) override;
@@ -31,8 +34,6 @@ class ReadingQuestActivity final : public Activity {
   questreading::Repository repository;
   questreading::Record record;
   uint64_t firstDayTotal = 0;
-  // Eight sequential history records; activity-owned and reused during startup.
-  uint8_t historyReadAhead[8 * questreading::kRecordBytes]{};
   questui::Work work;
   toybox::Interactions interactions;
   freeink::ui::Rect focusArea{};
@@ -63,10 +64,16 @@ class ReadingQuestActivity final : public Activity {
   bool commitDraft();
   void enterName();
   void showCampaign(questui::CampaignTab);
+  // CrossNext's six packs plus the two CrossBoy reads instead of flash.
+  bool cardReady() const { return questcard::artLoaded() && questtext::loaded(); }
   bool artReady() const {
-    return assets.ready() && storyAssets.ready() && rewardAssets.ready() && enemyAssets.ready() &&
+    return cardReady() && assets.ready() && storyAssets.ready() && rewardAssets.ready() && enemyAssets.ready() &&
            outfitAssets.ready() && celebrationAssets.ready();
   }
+  // Opens CrossBoy's keyboard screen for the hero's name (CrossNext embeds
+  // its own keyboard in the name view).
+  void editName();
+  bool keyboardOpen = false;
   void leaveEnding(int reward);
   void dismissReadingReport();
   void returnToMenu();
@@ -80,5 +87,4 @@ class ReadingQuestActivity final : public Activity {
   bool processSimulatorReading();
   void applySimulatorPreview();
 #endif
-  EmbeddedKeyboard nameKeyboard;
 };
