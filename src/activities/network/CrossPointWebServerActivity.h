@@ -10,9 +10,7 @@
 
 // FORK CHANGE (CrossBoy): LocalSend receives beside the portal. See
 // src/apps_local/localsend/.
-namespace localsend {
-class Receiver;
-}
+#include "apps_local/localsend/LocalSendReceiver.h"
 
 // Web server activity states
 enum class WebServerActivityState {
@@ -79,7 +77,6 @@ class CrossPointWebServerActivity final : public Activity {
   explicit CrossPointWebServerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                        bool startInJoinNetwork = false)
       : Activity("CrossPointWebServer", renderer, mappedInput), startInJoinNetwork(startInJoinNetwork) {}
-  ~CrossPointWebServerActivity() override;
   void onEnter() override;
   void onExit() override;
   void loop() override;

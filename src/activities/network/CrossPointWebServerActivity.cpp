@@ -16,7 +16,6 @@
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
-#include "apps_local/localsend/LocalSendReceiver.h"  // FORK CHANGE (CrossBoy)
 #include "apps_local/localsend/LocalSendScreen.h"    // FORK CHANGE (CrossBoy)
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -70,9 +69,6 @@ int barsForRssi(int rssi, int currentBars) {
   return bars;
 }
 }  // namespace
-
-// Out of line so the header can forward-declare localsend::Receiver.
-CrossPointWebServerActivity::~CrossPointWebServerActivity() = default;
 
 void CrossPointWebServerActivity::onEnter() {
   Activity::onEnter();
