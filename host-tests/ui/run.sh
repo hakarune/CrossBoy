@@ -115,5 +115,6 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/intercept/InterceptCore.cpp \
   ../../src/apps_local/intercept/InterceptStory.cpp \
   ../../src/apps_local/intercept/InterceptScreens.cpp \
+  ../../src/apps_local/flashcards/FlashScreens.cpp \
   test_ui.cpp -o "$BUILD_DIR/test_ui"
 "$BUILD_DIR/test_ui"

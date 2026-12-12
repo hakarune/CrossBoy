@@ -19475,6 +19475,7 @@ void interceptChoicesCarryTheirIndex() {
 }
 
 }  // namespace crossnexttest
+#include "flashcards_ui.inc"
 
 int main() {
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
@@ -19889,6 +19890,7 @@ int main() {
   testReadingStatsWithoutAClockShowsOnlyHowToSetIt();
   testReadingStatsBooksPageThroughTheYear();
   testReadingStatsTitlesFitTheirBox();
+  flashtest::run();
 
   crossnexttest::g2048EveryScreenHasItsChevron();
   crossnexttest::g2048ArrowsRouteTheirDirection();

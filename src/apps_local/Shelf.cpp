@@ -45,6 +45,8 @@
 #include "seasalt/SeaSaltActivity.h"
 #include "solitaire/SolitaireActivity.h"
 #include "study/StudyActivity.h"
+#include "flashcards/FlashcardsActivity.h"
+#include "flashcards/FlashcardsIcon.h"
 #include "sudoku/SudokuActivity.h"
 #include "tictactoe/TicTacToeActivity.h"
 #include "toybattle/ToyBattleActivity.h"
@@ -121,6 +123,8 @@ constexpr shelf::Item kApps[] = {
     {"WEATHER", &icon_weather_32, &WeatherActivity::create},
     // Card #762. Appended, for the same reason RSS was.
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
+    // Ported from CrossNext. Appended, so no row above it moves.
+    {"FLASHCARDS", &icon_flashcards_32, &FlashcardsActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because
