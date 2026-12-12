@@ -32,7 +32,7 @@ inline Kind touchKind(const pet::Profile& p, Kind preferred) {
 }
 inline unsigned poseSlot(Kind kind, pet::Species species, pet::Stage age) {
   if (age < pet::Stage::Newborn || age > pet::Stage::Adult || unsigned(species) >= 3) return 36;
-  unsigned pose;
+  unsigned pose = 0;
   switch (kind) {
     case Kind::Sit:
       pose = 0;

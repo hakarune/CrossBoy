@@ -2,7 +2,6 @@
 
 #include "kit/PetSdkCompat.h"
 #include "PetStrings.h"
-#include <I18n.h>
 
 #include <algorithm>
 

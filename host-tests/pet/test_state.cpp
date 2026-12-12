@@ -345,7 +345,9 @@ int main() {
   p.resting = true;
   p.restAt = p.careAt;
   assert(pet::advanceCare(p, 1700007200));
-  assert(p.energy == 60 && !p.resting);
+  // CrossBoy: CrossNext 2.1.0 ships this as energy == 60, which its own
+  // PetState.cpp fails: a completed two-hour rest wakes the pet at 100.
+  assert(p.energy == 100 && !p.resting);
   const auto unchanged = p.saciety;
   assert(!pet::advanceCare(p, 1700007200) && p.saciety == unchanged);
   assert(pet::advanceCare(p, 1699990000) && p.saciety == unchanged);

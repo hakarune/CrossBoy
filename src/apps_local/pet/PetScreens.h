@@ -1,6 +1,5 @@
 #pragma once
 
-#include <I18n.h>
 
 #include "PetDateFormat.h"
 #include "../ui/ToyboxScreen.h"

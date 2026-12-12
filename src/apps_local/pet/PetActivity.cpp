@@ -6,7 +6,6 @@
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
 
-#include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <RecentBooksStore.h>
