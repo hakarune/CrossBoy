@@ -53,7 +53,6 @@
 #include "toybattle/ToyBattleActivity.h"
 #include "trivia/TriviaActivity.h"
 #include "ui/ToyboxIcons.h"
-#include "underhand/UnderhandActivity.h"
 #include "wallpapers/WallpapersActivity.h"
 #include "wavelength/WavelengthActivity.h"
 #include "weather/WeatherActivity.h"
@@ -95,7 +94,10 @@ constexpr shelf::Item kGames[] = {
     {"WAVELENGTH", &icon_wavelength_32, &WavelengthActivity::create},
     {"GO", &icon_go_32, &GoActivity::create},
     {"HEX", &icon_hex_32, &HexActivity::create},
-    {"UNDERHAND", &icon_underhand_32, &UnderhandActivity::create},
+    // UNDERHAND (2017 indie card game, from upstream) is left off the shelf
+    // by request: niche, and its card data is the biggest single item in
+    // flash (~268 KB). Its code and host tests stay, so upstream merges
+    // stay clean; restoring it is this row plus its #include.
     {"WORDLE", &icon_wordle_32, &WordleActivity::create},
     // Appended, like RSS and WEATHER in kApps: a row inserted above others
     // moves every one of them under a thumb that knows where they were.

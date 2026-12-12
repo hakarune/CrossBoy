@@ -1,5 +1,10 @@
 # Underhand
 
+> **Not on CrossBoy's shelf.** CrossBoy leaves Underhand out of every build: it
+> is niche, and its card files are the largest single item in flash (~268 KB).
+> The code and its host tests stay in the tree so upstream merges stay clean;
+> restoring it is its row and `#include` in `src/apps_local/Shelf.cpp`.
+
 A port of **Underhand** (Spoopy Squad, Cornell GDIAC, 2017), the cult card
 game. The rules are written from scratch against the original's compiled code;
 the screens are designed fresh for e-ink, with none of the original's art,

@@ -24,8 +24,8 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, comics, a read-later queue, and two devices that play together |
 | **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and two more games |
 
-Between them the shelf holds **28 games and 11 apps**, three of the games
-CrossBoy's own. Everything from the two projects underneath is still here and
+Between them the shelf holds **30 games and 13 apps**, three of the games
+CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, and all of it is listed below -- you do not have to go and read
 their feature lists to find out what this firmware does.
 
@@ -199,11 +199,13 @@ leaving this page.
 | **Wavelength**   | A hidden point on a spectrum, one clue, and the whole table arguing.         |
 | **Go**           | 9x9, 13x13 or 19x19, against the device or someone next to you. It counts.   |
 | **Hex**          | Join your two edges before they join theirs. No captures, and no draws.      |
-| **Underhand**    | The 2017 cult card game: bribe, sacrifice, dodge the police, summon a god.   |
 | **Wordle**       | Six guesses for the day's word, with every past day in an archive.           |
 | **Tic Tac Toe**  | Against the device at two strengths, or two of you passing it across.        |
 | **Hangman**      | Six lives and a word, from your own lists on the card or the built-in one.   |
 | **Game Boy**     | Your own .gb and .gbc dumps from `/Games/GB/`, saves beside them.            |
+| **2048**         | Slide the tiles, merge the pairs, by swipe or by arrow.                      |
+| **Othello**      | Flip the line you outflank, against the device at two strengths.             |
+| **The Intercept** | inkle's short interrogation story: what you say decides how it ends.       |
 
 ### Apps
 
@@ -220,6 +222,8 @@ leaving this page.
 | **RSS**         | The sites you read, newest first, as text. Feeds are added from a phone. |
 | **Weather**     | Today and the next six days for your city, read only when you open it.   |
 | **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. |
+| **Flashcards**  | Anki and CSV decks imported from the card, reviewed with Study's scheduler. |
+| **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card. |
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
