@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <ctime>
+#include <new>
 
 #include "../../activities/reader/ReaderSession.h"
 #include "ReadingStatsCore.h"
@@ -156,6 +157,50 @@ void loadTally(Tally& tally) {
   LOG_INF(kTag, "loaded today=%ld sessions=%s finished=%s records=%d streak=%d week=%lus books=%u",
           static_cast<long>(tally.today()), haveSessions ? "yes" : "none", haveFinished ? "yes" : "none", read,
           tally.streak(), static_cast<unsigned long>(tally.weekSeconds()), static_cast<unsigned>(tally.books().size()));
+}
+
+struct SessionCursor::File {
+  HalFile file;
+};
+
+SessionCursor::SessionCursor() = default;
+SessionCursor::~SessionCursor() { close(); }
+
+bool SessionCursor::open() {
+  close();
+  damaged_ = false;
+  offset_ = end_ = 0;
+  if (!Storage.exists(kSessionsPath)) return false;
+  file_.reset(new (std::nothrow) File());
+  if (!file_ || !Storage.openFileForRead(kTag, kSessionsPath, file_->file)) {
+    file_.reset();
+    return false;
+  }
+  end_ = wholeLength(file_->file.size(), kSessionSize);
+  return true;
+}
+
+int SessionCursor::next(Session& out) {
+  if (!file_) return 0;
+  uint8_t bytes[kSessionSize];
+  while (offset_ + kSessionSize <= end_) {
+    const size_t at = offset_;
+    offset_ += kSessionSize;
+    if (!file_->file.seek(at) || file_->file.read(bytes, kSessionSize) != static_cast<int>(kSessionSize)) return -1;
+    if (decode(bytes, out)) return 1;
+    damaged_ = true;
+  }
+  return 0;
+}
+
+void SessionCursor::close() {
+  if (file_) file_->file.close();
+  file_.reset();
+}
+
+int32_t utcOffsetNow() {
+  const int64_t now = trustedtime::trustedNow();
+  return utcOffsetAt(now > 0 ? now : static_cast<int64_t>(std::time(nullptr)));
 }
 
 }  // namespace readingstats

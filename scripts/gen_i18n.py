@@ -44,6 +44,7 @@ I18N_NAMESPACE_CLOSE = "}  // namespace i18n_strings"
 YAML_KEY_RE = re.compile(r'^([A-Za-z_]\w*)\s*:\s*"(.*)"$', flags=re.ASCII)
 CPP_IDENTIFIER_RE = re.compile(r"^[A-Za-z_]\w*$", flags=re.ASCII)
 STR_KEY_RE = re.compile(r"\bSTR_\w+\b", flags=re.ASCII)
+OWN_STRINGS_MARKER = ".own-strings"
 
 
 # ---------------------------------------------------------------------------
@@ -285,8 +286,14 @@ def find_used_string_keys(
         p = Path(src_dir)
         if not p.is_dir():
             continue
+        # A folder holding an OWN_STRINGS_MARKER file keeps its own string table
+        # (Reading Quest reads its 2,834 strings from the SD card), so its STR_*
+        # names are not firmware keys and must not be counted as missing here.
+        own_tables = {m.parent for m in p.rglob(OWN_STRINGS_MARKER)}
         for f in p.rglob("*"):
             if f.suffix not in {".cpp", ".h", ".c"}:
+                continue
+            if own_tables and any(parent in own_tables for parent in f.parents):
                 continue
             if f.name in skip_filenames:
                 continue

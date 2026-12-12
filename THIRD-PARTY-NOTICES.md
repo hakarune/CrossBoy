@@ -73,6 +73,12 @@ unchanged. `FlashCore.cpp` and `FlashImport.cpp` adapt CrossNext's importer,
 HTML-to-text and cloze code. Scheduling, the deck format, ZipFile and zstd are
 CrossBoy's existing Study, Epub and zstd code, under their own notices.
 
+Reading Quest is a port of CrossNext's: the game under
+`src/apps_local/quest/`, its host tests under `host-tests/quest/`, and the
+artwork and translations that `tools_local/quest/pack_sd.py` builds onto the
+SD card from a CrossNext checkout
+([docs/apps/reading-quest.md](docs/apps/reading-quest.md)).
+
 **Peanut-GB**, MIT, Copyright (c) 2018-2023 Mahyar Koshkouei, from
 [deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB). The Game Boy
 app's emulator core, vendored unmodified at `lib/PeanutGB/src/peanut_gb.h`. It

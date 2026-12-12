@@ -1,0 +1,2 @@
+Reading Quest keeps its own string table on the SD card (QuestText.h, QuestTextIds.h).
+scripts/gen_i18n.py skips this folder's STR_* names: they are not firmware I18n keys.
