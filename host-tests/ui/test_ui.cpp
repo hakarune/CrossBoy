@@ -26,6 +26,8 @@
 #include "../../src/apps_local/dungeon/DungeonScreens.h"
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
 #include "../../src/apps_local/gameboy/GameBoyScreens.h"
+#include "../../src/activities/home/HomeShelfRows.h"
+#include "../../src/apps_local/homestyles/HomeStylesScreen.h"
 #include "../../src/apps_local/go/GoScreens.h"
 #include "../../src/apps_local/hackernews/HackerNewsScreens.h"
 #include "../../src/apps_local/hangman/HangmanScreens.h"
@@ -19187,7 +19189,201 @@ void testReadingStatsTitlesFitTheirBox() {
   }
 }
 
+// --- Home's CrossNext appearances -------------------------------------------
+//
+// Carousel, Framed, Carousel 2 and Bookshelf (src/apps_local/homestyles). The
+// dock is the only way to Games and Apps on these homes, so every item has to
+// be tappable and has to carry the selector index HomeActivity dispatches.
+
+namespace homestylestest {
+
+namespace hs = homestyles;
+
+struct Painted {
+  std::vector<std::pair<fui::Rect, int>> covers;
+  std::vector<hs::DockIcon> icons;
+};
+
+const hs::Book kBooks[] = {{"Frankenstein", "Mary Shelley", 42}, {"Moby Dick", "Herman Melville", -1},
+                           {"Dracula", "Bram Stoker", 100}, {"Emma", "Jane Austen", 7},
+                           {"Ulysses", "James Joyce", 0}, {"Middlemarch", "George Eliot", 55},
+                           {"Persuasion", "Jane Austen", 12}};
+
+// Home's menu order with the library slot: Files, Library, Plugins, Transfer,
+// Settings, then the shelf's folders.
+const hs::DockItem kDock[] = {{"Browse Files", "Files", hs::DockIcon::Files},
+                              {"Library", "Library", hs::DockIcon::Library},
+                              {"Plugins", "Plugins", hs::DockIcon::Plugins},
+                              {"File Transfer", "Transfer", hs::DockIcon::Transfer},
+                              {"Settings", "Settings", hs::DockIcon::Settings},
+                              {"Games", "Games", hs::DockIcon::Games},
+                              {"Apps", "Apps", hs::DockIcon::Apps}};
+constexpr int kDockCount = 7;
+
+const fui::Rect kBody{8, 60, 464, 732};
+
+struct Home {
+  FakeTarget target;
+  toybox::Interactions interactions;
+  Painted painted;
+  hs::Layout g;
+
+  void build(hs::Model model) {
+    model.user = &painted;
+    model.cover = [](fui::DrawTarget&, const fui::Rect r, const int book, void* user) {
+      static_cast<Painted*>(user)->covers.emplace_back(r, book);
+    };
+    model.icon = [](fui::DrawTarget&, fui::Rect, const hs::DockIcon icon, bool, void* user) {
+      static_cast<Painted*>(user)->icons.push_back(icon);
+    };
+    const fui::InputSnapshot noInput{};
+    toybox::Frame frame(target, device(), noInput, interactions);
+    g = hs::layout(target, kBody, model);
+    hs::build(frame, model, g);
+  }
+  fui::ActionEvent tap(const fui::Rect r) {
+    fui::InputSnapshot input;
+    input.touchReleased = true;
+    input.touchX = static_cast<int16_t>(r.x + r.width / 2);
+    input.touchY = static_cast<int16_t>(r.y + r.height / 2);
+    return interactions.route(input);
+  }
+};
+
+hs::Model model(const hs::Style style, const int books) {
+  hs::Model m;
+  m.style = style;
+  m.books = kBooks;
+  m.bookCount = books;
+  m.dock = kDock;
+  m.dockCount = kDockCount;
+  m.continueLabel = "Continue Reading";
+  m.emptyTitle = "No open book";
+  m.emptyHelp = "Start reading below";
+  m.shelfTitle = "Bookshelf";
+  return m;
+}
+
+bool inside(const fui::Rect inner, const fui::Rect outer) {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.right() <= outer.right() &&
+         inner.bottom() <= outer.bottom();
+}
+
+bool overlaps(const fui::Rect a, const fui::Rect b) {
+  return a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom();
+}
+
+constexpr hs::Style kStyles[] = {hs::Style::Carousel, hs::Style::Framed, hs::Style::Carousel2, hs::Style::Bookshelf};
+
+void everyDockItemOpensItsMenuIndexInEveryStyle() {
+  for (const hs::Style style : kStyles) {
+    for (const int books : {0, 1, 3}) {
+      Home home;
+      home.build(model(style, books));
+      CHECK(!home.interactions.overflowed());
+      CHECK(home.g.dockCount == kDockCount);
+      CHECK(home.painted.icons.size() == static_cast<size_t>(kDockCount));
+      for (int n = 0; n < home.g.dockCount; ++n) {
+        const fui::Rect cell = home.g.dock[n];
+        CHECK(inside(cell, kBody));
+        CHECK(cell.width >= 44 && cell.height >= 44);
+        for (int k = 0; k < n; ++k) CHECK(!overlaps(cell, home.g.dock[k]));
+        const fui::ActionEvent hit = home.tap(cell);
+        CHECK(hit.action == hs::kSelect);
+        CHECK(hit.value == books + n);
+      }
+      // Games and Apps, through the same arithmetic HomeActivity uses.
+      CHECK(homeshelf::folderAt(home.tap(home.g.dock[5]).value, books, true, 2) == 0);
+      CHECK(homeshelf::folderAt(home.tap(home.g.dock[6]).value, books, true, 2) == 1);
+    }
+  }
+}
+
+void theCardOpensTheBookOnItAndTheArrowsStep() {
+  for (const hs::Style style : {hs::Style::Carousel, hs::Style::Framed, hs::Style::Carousel2}) {
+    hs::Model m = model(style, 3);
+    m.selected = 1;
+    m.focus = 1;
+    Home home;
+    home.build(m);
+    CHECK(inside(home.g.cover, kBody));
+    CHECK(home.g.coverHeight == home.g.cover.height);
+    CHECK(home.g.cover.height >= 150);
+    CHECK(home.tap(home.g.cover).value == 1);
+    CHECK(home.target.drew("Moby Dick"));
+    for (int n = 0; n < home.g.dockCount; ++n) CHECK(!overlaps(home.g.cover, home.g.dock[n]));
+    if (style != hs::Style::Carousel2) {
+      CHECK(home.target.drew("Continue Reading"));
+      CHECK(home.tap(home.g.previous).value == hs::kPreviousBook);
+      CHECK(home.tap(home.g.next).value == hs::kNextBook);
+    }
+    if (style != hs::Style::Framed) {
+      CHECK(!home.g.sides[0].empty() && !home.g.sides[1].empty());
+      CHECK(!overlaps(home.g.sides[0], home.g.cover) && !overlaps(home.g.sides[1], home.g.cover));
+      CHECK(home.tap(home.g.sides[0]).value == hs::kPreviousBook);
+      CHECK(home.tap(home.g.sides[1]).value == hs::kNextBook);
+      // The neighbours peek out either side of the book on the card.
+      bool left = false, right = false;
+      for (const auto& c : home.painted.covers) {
+        left = left || c.second == 0;
+        right = right || c.second == 2;
+      }
+      CHECK(left && right);
+    }
+  }
+  // One book: nothing to step to, so no arrows to tap.
+  Home single;
+  single.build(model(hs::Style::Carousel, 1));
+  CHECK(single.tap(single.g.next).value != hs::kNextBook);
+  CHECK(single.tap(single.g.cover).value == 0);
+}
+
+void theBookshelfShowsSixCoversWithTheirProgress() {
+  Home home;
+  home.build(model(hs::Style::Bookshelf, 7));
+  CHECK(home.g.shelfCount == hs::kShelfBooks);
+  CHECK(home.target.drew("Bookshelf"));
+  CHECK(home.target.drew("42%"));
+  CHECK(home.target.drew("100%"));
+  CHECK(home.target.drew("Middlemarch"));
+  CHECK(!home.target.drew("Persuasion"));
+  for (int n = 0; n < home.g.shelfCount; ++n) {
+    CHECK(inside(home.g.shelf[n], kBody));
+    CHECK(home.tap(home.g.shelf[n]).value == n);
+    CHECK(!overlaps(home.g.shelf[n], home.g.strip));
+  }
+  CHECK(home.g.coverHeight >= 150);
+  CHECK(home.tap(home.g.strip).value == 0);
+}
+
+void anEmptyHomeSaysSoAndStillHasItsDock() {
+  for (const hs::Style style : kStyles) {
+    Home home;
+    home.build(model(style, 0));
+    CHECK(home.target.drew("No open book"));
+    CHECK(home.painted.covers.empty());
+    CHECK(home.tap(home.g.dock[0]).value == 0);
+  }
+}
+
+void theCardFollowsTheSelection() {
+  CHECK(hs::focusFor(2, 3, 0) == 2);
+  CHECK(hs::focusFor(5, 3, 1) == 1);  // in the dock: the card keeps its book
+  CHECK(hs::focusFor(5, 3, 9) == 2);
+  CHECK(hs::focusFor(0, 0, 4) == 0);
+  CHECK(hs::stepBook(0, 3, -1) == 2);
+  CHECK(hs::stepBook(2, 3, +1) == 0);
+  CHECK(hs::stepBook(0, 0, +1) == 0);
+}
+
+}  // namespace homestylestest
+
 int main() {
+  homestylestest::everyDockItemOpensItsMenuIndexInEveryStyle();
+  homestylestest::theCardOpensTheBookOnItAndTheArrowsStep();
+  homestylestest::theBookshelfShowsSixCoversWithTheirProgress();
+  homestylestest::anEmptyHomeSaysSoAndStillHasItsDock();
+  homestylestest::theCardFollowsTheSelection();
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
   weathertest::mainSaysWhatTheRadioDidAndWhenInFull();
   weathertest::mainDrawsOnlyTheDaysItHas();
