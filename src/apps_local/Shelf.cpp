@@ -42,6 +42,8 @@
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "othello/OthelloActivity.h"
+#include "pet/PetActivity.h"
+#include "pet/PetShelfIcon.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
 #include "pomodoro/PomodoroActivity.h"
@@ -148,6 +150,8 @@ constexpr shelf::Item kApps[] = {
     {"SIGN", &icon_sign_32, &SignActivity::create},
     // Appended so no row above it moves.
     {"BASIC", &icon_basic_32, &BasicActivity::create},
+    // CrossNext's PET, which grows with reading time. Appended, like RSS.
+    {"PET", &icon_pet_40, &PetActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because
