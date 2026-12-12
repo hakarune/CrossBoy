@@ -16,6 +16,7 @@
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
+#include "apps_local/localsend/LocalSendScreen.h"    // FORK CHANGE (CrossBoy)
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/DeviceHostname.h"
@@ -123,6 +124,7 @@ void CrossPointWebServerActivity::onExit() {
   LOG_DBG("WEBACT", "Free heap at onExit start: %d bytes", ESP.getFreeHeap());
 
   state = WebServerActivityState::SHUTTING_DOWN;
+  localSend.reset();  // FORK CHANGE (CrossBoy): drops a partial file, closes its sockets
   // Closes the listening socket and any queued client connections; they must go
   // before the radio teardown below frees the netif they hang off.
   webServer.reset();
@@ -360,6 +362,9 @@ void CrossPointWebServerActivity::startWebServer() {
   if (webServer->isRunning()) {
     state = WebServerActivityState::SERVER_RUNNING;
     LOG_DBG("WEBACT", "Web server started successfully");
+    // FORK CHANGE (CrossBoy): LocalSend on 53317 for as long as the portal is up.
+    localSend.reset(new localsend::Receiver());
+    if (!localSend->begin()) localSend.reset();
     lastWifiBars = isApMode ? 0 : barsForRssi(WiFi.RSSI(), 0);
 
     // The device is online: deliver queued plugin events through their
@@ -383,6 +388,8 @@ void CrossPointWebServerActivity::startWebServer() {
 void CrossPointWebServerActivity::loop() {
   // Handle different states
   if (state == WebServerActivityState::SERVER_RUNNING) {
+    if (pumpLocalSend()) return;  // FORK CHANGE (CrossBoy)
+
     // Handle DNS requests for captive portal (AP mode only)
     if (isApMode && dnsServer) {
       dnsServer->processNextRequest();
@@ -463,6 +470,7 @@ void CrossPointWebServerActivity::loop() {
           yield();
           // Pump input inside this blocking loop so exit events remain responsive.
           mappedInput.update(true);
+          if (pumpLocalSend()) return;  // FORK CHANGE (CrossBoy)
           // Home remains available now; other configured actions are deferred
           // to the next main-loop pass.
           if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
@@ -497,7 +505,14 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
     if (state == WebServerActivityState::SERVER_RUNNING) {
       GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
                         connectedSSID.c_str());
-      renderServerRunning();
+      // FORK CHANGE (CrossBoy): an incoming LocalSend offer takes the body.
+      if (localSend && localsend::wantsScreen(*localSend)) {
+        localsend::drawScreen(renderer, mappedInput, *localSend,
+                              metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight);
+      } else {
+        renderServerRunning();
+        if (localSend) localsend::drawIdleLine(renderer, *localSend);
+      }
     } else {
       const auto height = renderer.getLineHeight(UI_10_FONT_ID);
       const auto top = (pageHeight - height) / 2;
@@ -611,4 +626,15 @@ void CrossPointWebServerActivity::renderWifiIndicator(int subHeaderTop) const {
     renderer.drawLine(x0, y0, x0 + xSize, y0 + xSize, 2, true);
     renderer.drawLine(x0, y0 + xSize, x0 + xSize, y0, 2, true);
   }
+}
+
+// FORK CHANGE (CrossBoy): serves LocalSend and routes the buttons its prompt
+// needs. True when it consumed this pass's input, so Back on the prompt
+// declines rather than leaving File Transfer.
+bool CrossPointWebServerActivity::pumpLocalSend() {
+  if (!localSend) return false;
+  localSend->poll();
+  const bool took = localsend::handleInput(mappedInput, *localSend);
+  if (localSend->takeRepaint() || took) requestUpdate();
+  return took;
 }
