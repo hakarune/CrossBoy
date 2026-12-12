@@ -60,7 +60,6 @@ seed_clone() {
 # Add a commit to the remote and make the clone AWARE of it without merging --
 # which is exactly the state the armed watcher gated in.
 advance_remote() {  # path, content
-  echo "$2" > "$WORK/seed/$1"
   mkdir -p "$(dirname "$WORK/seed/$1")"
   echo "$2" > "$WORK/seed/$1"
   git -C "$WORK/seed" add -A

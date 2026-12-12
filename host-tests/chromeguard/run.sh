@@ -137,7 +137,7 @@ def scan(top, fn):
             p = os.path.join(base, n)
             text = open(p, encoding='utf-8', errors='replace').read()
             for ln, line in fn(text):
-                out.append((os.path.relpath(p, top), ln, line))
+                out.append((os.path.relpath(p, top).replace(os.sep, '/'), ln, line))
     return out
 
 

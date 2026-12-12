@@ -10,11 +10,23 @@
 // Paths are mapped under a temporary directory the test chooses.
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(_WIN32)
+#include <direct.h>
+#endif
 
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <string>
+
+// Windows has the one-argument _mkdir; POSIX has mkdir(path, mode).
+inline int makeDirectory(const char* path) {
+#if defined(_WIN32)
+  return _mkdir(path);
+#else
+  return ::mkdir(path, 0777);
+#endif
+}
 
 class HalFile {
  public:
@@ -47,7 +59,7 @@ class HalStorage {
   bool ensureDirectoryExists(const char* path) {
     struct stat st;
     if (::stat(real(path).c_str(), &st) == 0) return S_ISDIR(st.st_mode);
-    return ::mkdir(real(path).c_str(), 0777) == 0;
+    return makeDirectory(real(path).c_str()) == 0;
   }
   // O_RDWR | O_CREAT | O_TRUNC on SdFat: no parent, no file.
   bool openFileForWrite(const char*, const char* path, HalFile& file) {
