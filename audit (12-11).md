@@ -326,6 +326,13 @@ simulator, no sanitizers.
   still need the device.
 - **Simulator** still does not build on Windows; no screenshots or rendered
   checks were produced.
+- **Browser emulator artifact** is stale against this branch: the last publish
+  predates `7379eb04`. The gate prints it as a warning off `xteink`; rebuilding
+  it needs the emsdk/WASM toolchain, which was not available. Rebuild before
+  landing on the deploy branch.
+- **Study installer suite** remains skipped: no `.venv-study` on this host, so
+  the page's Anki-side Python tests did not run. The rest of the study tools
+  (converttext, inspectdeck, trivia, manifest, collect, assemble) ran green.
 
 ## Bottom line for this pass
 
