@@ -80,6 +80,22 @@ the CGB dithering and the host smoke tests are adapted from it, and the two
 emulator cores above came into this tree through it. Reference only, never a
 merge source; the credit also appears in the app's About text and the README.
 
+**2048**, MIT, Copyright (c) 2014 Gabriele Cirulli, from
+[gabrielecirulli/2048](https://github.com/gabrielecirulli/2048). The 2048
+game's rules, by way of CrossNext's port, adapted in
+`src/apps_local/game2048/`. Full text at `src/apps_local/game2048/LICENSE-2048.txt`.
+
+**The Intercept**, MIT, Copyright (c) 2016 inkle Ltd., from
+[inkle/the-intercept](https://github.com/inkle/the-intercept). The story played
+by THE INTERCEPT, in CrossNext's 46-scene adaptation, compiled into
+`src/apps_local/intercept/InterceptStory.cpp`. Licence, original script and
+upstream README in `assets_local/intercept/`.
+
+**CrossNext games**, MIT, by manuelx900 (see CrossNext above). 2048, OTHELLO and
+THE INTERCEPT are ported from CrossNext's `game2048`, `pocketgames` and
+`intercept` apps: their rules, opponent, save formats and story data, on new
+screens. See `docs/apps/crossnext-ports.md`.
+
 **Libraries linked into the build**, each under its own licence as published:
 
 | Library               | Author          |

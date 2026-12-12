@@ -108,5 +108,12 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/weather/WeatherScreens.cpp \
   ../../src/apps_local/readingstats/ReadingStatsScreens.cpp \
   ../../src/apps_local/readingstats/ReadingStatsTitles.cpp \
+  ../../src/apps_local/game2048/Game2048Core.cpp \
+  ../../src/apps_local/game2048/Game2048Screens.cpp \
+  ../../src/apps_local/othello/OthelloCore.cpp \
+  ../../src/apps_local/othello/OthelloScreens.cpp \
+  ../../src/apps_local/intercept/InterceptCore.cpp \
+  ../../src/apps_local/intercept/InterceptStory.cpp \
+  ../../src/apps_local/intercept/InterceptScreens.cpp \
   test_ui.cpp -o "$BUILD_DIR/test_ui"
 "$BUILD_DIR/test_ui"

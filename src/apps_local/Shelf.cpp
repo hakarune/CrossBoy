@@ -22,6 +22,7 @@
 #include "connections/ConnectionsActivity.h"
 #include "dungeon/DungeonActivity.h"
 #include "forehead/ForeheadActivity.h"
+#include "game2048/Game2048Activity.h"
 #include "gameboy/GameBoyActivity.h"
 #include "go/GoActivity.h"
 #include "hackernews/HackerNewsActivity.h"
@@ -29,12 +30,14 @@
 #include "hearts/HeartsActivity.h"
 #include "hex/HexActivity.h"
 #include "insider/InsiderActivity.h"
+#include "intercept/InterceptActivity.h"
 #include "instapaper/InstapaperActivity.h"
 #include "jaipur/JaipurActivity.h"
 #include "knucklebones/KnucklebonesActivity.h"
 #include "minesweeper/MinesweeperActivity.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
+#include "othello/OthelloActivity.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
 #include "readingstats/ReadingStatsActivity.h"
@@ -95,6 +98,10 @@ constexpr shelf::Item kGames[] = {
     // moves every one of them under a thumb that knows where they were.
     {"TIC TAC TOE", &icon_tictactoe_32, &TicTacToeActivity::create},
     {"HANGMAN", &icon_hangman_32, &HangmanActivity::create},
+    // Ported from CrossNext (MIT); see docs/apps/crossnext-ports.md. Appended.
+    {"2048", &icon_g2048_32, &Game2048Activity::create},
+    {"OTHELLO", &icon_othello_32, &OthelloActivity::create},
+    {"THE INTERCEPT", &icon_intercept_32, &InterceptActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
