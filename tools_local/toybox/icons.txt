@@ -522,3 +522,6 @@ mahjongsol = layers
 # MAHJONG: the wall the tiles are dealt from, which every table builds first.
 # Spliced by hand the same way.
 mahjong = brick-wall
+# FREECELL: a club, the suit Solitaire and Hearts leave free, so the three
+# card games on the shelf read as three suits. Spliced by hand the same way.
+freecell = club

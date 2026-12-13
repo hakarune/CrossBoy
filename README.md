@@ -22,9 +22,9 @@ link added one thing:
 | --- | --- |
 | [**CrossPoint**](https://crosspointreader.com/) | made these devices good at **reading**: the EPUB engine, sync, the file browser |
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, comics, a read-later queue, and two devices that play together |
-| **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and two more games |
+| **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **29 games and 13 apps**, three of the games
+Between them the shelf holds **32 games and 13 apps**, six of the games
 CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, and all of it is listed below -- you do not have to go and read
 their feature lists to find out what this firmware does.
@@ -205,6 +205,9 @@ leaving this page.
 | **2048**         | Slide the tiles, merge the pairs, by swipe or by arrow.                      |
 | **Othello**      | Flip the line you outflank, against the device at two strengths.             |
 | **The Intercept** | inkle's short interrogation story: what you say decides how it ends.       |
+| **Mahjong**      | Four sets and a pair, against three device players. Hong Kong scoring.       |
+| **Mahjong Solitaire** | Match free pairs off a stacked layout. Every deal can be cleared.       |
+| **FreeCell**     | The Windows patience, with its numbered deals: deal 1 is deal 1.             |
 
 ### Apps
 

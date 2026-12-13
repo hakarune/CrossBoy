@@ -31,6 +31,7 @@
 #include "hex/HexActivity.h"
 #include "insider/InsiderActivity.h"
 #include "intercept/InterceptActivity.h"
+#include "freecell/FreeCellActivity.h"
 #include "mahjong/MahjongActivity.h"
 #include "mahjong/MahjongSolitaireActivity.h"
 #include "instapaper/InstapaperActivity.h"
@@ -114,6 +115,7 @@ constexpr shelf::Item kGames[] = {
     // CrossBoy's own. Appended.
     {"MAHJONG", &icon_mahjong_32, &MahjongActivity::create},
     {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
+    {"FREECELL", &icon_freecell_32, &FreeCellActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
