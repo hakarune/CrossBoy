@@ -248,4 +248,19 @@ bool parseRead(std::string_view text, ReadSet& out);
 // Tabs and line breaks out of a field, so it cannot swallow the next one.
 std::string flatField(std::string_view text);
 
+// --- Reading a web page on the device ---------------------------------------
+//
+// The private way to open a post a feed only links to: fetch the page itself
+// and keep the part that is the article. No service in the middle learns what
+// is being read. Crude next to a real readability engine, and the prose gate
+// still decides whether the result is worth showing.
+//
+// The region: the first <article> to the last </article>, else <main>, else
+// <body>, else the whole page. Inside it, <nav>, <header>, <footer>, <aside>
+// and <form> are dropped with their contents, which is where menus, share
+// buttons and comment boxes live.
+std::vector<std::string> articleFromPage(std::string_view html, size_t maxBytes = kMaxContentBytes);
+// The page's own headline: og:title when it has one, else <title>. Plain text.
+std::string pageTitle(std::string_view html);
+
 }  // namespace rss

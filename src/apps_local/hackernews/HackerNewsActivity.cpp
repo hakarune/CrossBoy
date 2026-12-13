@@ -13,8 +13,10 @@
 #include "../../activities/network/WifiSelectionActivity.h"
 #include "../../components/UITheme.h"
 #include "../../network/HttpDownloader.h"
+#include "../ReaderService.h"
 #include "../Shelf.h"
 #include "../ShelfScreen.h"
+#include "../rss/RssCore.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxIcons.h"
@@ -30,9 +32,8 @@ constexpr const char* kFrontPageUrl = "https://hn.algolia.com/api/v1/search?tags
 // One request for a whole thread, already nested.
 constexpr const char* kItemUrlPrefix = "https://hn.algolia.com/api/v1/items/";
 
-// The text extractor and its cap, kExtractorPrefix and kMaxArticleBytes, live
-// in HackerNewsCore.h now: RSS reads the pages its feeds only link to through
-// the same one, and two copies of a third party's address drift.
+// Articles: read on the device, or through the owner's reader service when
+// they named one. See ../ReaderService.h.
 
 // The front page JSON is ~22KB. It goes to the card first so the TLS buffers
 // are freed before ArduinoJson allocates, which is the same order the font
@@ -498,24 +499,38 @@ bool HackerNewsActivity::fetchArticle() {
     return true;
   }
 
+  // The page itself by default; the owner's chosen reader service only when
+  // they named one (ReaderService.h).
+  const std::string service = reader_service::prefix();
+  const bool direct = service.empty();
+  const size_t cap = direct ? reader_service::kMaxPageBytes : hn::kMaxArticleBytes;
   std::string response;
-  std::string url = hn::kExtractorPrefix;
-  url += story->url;
+  const std::string url = direct ? story->url : service + story->url;
   bool overLimit = false;
-  const bool ok = HttpDownloader::fetchUrl(url, [&response, &overLimit](const uint8_t* data, const size_t len) {
-    if (response.size() + len > hn::kMaxArticleBytes) {
+  const bool ok = HttpDownloader::fetchUrl(url, [&response, &overLimit, cap](const uint8_t* data, const size_t len) {
+    if (response.size() + len > cap) {
       overLimit = true;
       return false;
     }
     response.append(reinterpret_cast<const char*>(data), len);
     return true;
   });
-  if (!ok && !overLimit) {
+  if (!ok && !(overLimit && direct && !response.empty())) {
     LOG_ERR("HN", "article fetch failed");
     return false;
   }
 
-  const hn::Extracted extracted = hn::splitExtractorResponse(response);
+  hn::Extracted extracted;
+  std::vector<std::string> paragraphs;
+  if (direct) {
+    extracted.title = rss::pageTitle(response);
+    paragraphs = rss::articleFromPage(response, hn::kMaxArticleBytes);
+    std::string().swap(response);
+    extracted.body = rss::joinParagraphs(paragraphs);
+  } else {
+    extracted = hn::splitExtractorResponse(response);
+    paragraphs = hn::paragraphsFromMarkdown(extracted.body);
+  }
 
   // The paid half of the gate, and the whole reason this app can promise an
   // article rather than a blank page. Both interesting failures arrive as HTTP
@@ -532,7 +547,7 @@ bool HackerNewsActivity::fetchArticle() {
 
   document_ = extracted.title.empty() ? story->title : extracted.title;
   document_ += "\n\n";
-  for (const std::string& paragraph : hn::paragraphsFromMarkdown(extracted.body)) {
+  for (const std::string& paragraph : paragraphs) {
     document_ += paragraph;
     document_ += "\n\n";
   }

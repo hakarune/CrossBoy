@@ -10,13 +10,13 @@ namespace {
 // pointing at any other kosync server (e.g. https://sync.koreader.rocks:443)
 // still works via the custom server URL setting.
 //
-// FORK NOTE: this is upstream's server, running on upstream's infrastructure,
-// and CrossPlay inherits it so that flashing this over CrossPoint does not
-// silently orphan someone's existing sync. It is left alone rather than
-// repointed for that reason, but it means reading positions leave this device
-// for a host neither the user nor upstream chose on our behalf, so the site and
-// the README say so out loud rather than leaving it to be discovered here.
-constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
+// CROSSBOY: there is NO default server. Reading positions, the book's title,
+// author and file name go to whatever host is set here, so the device sends
+// nothing until the owner types one in (their own kosync, or a public one they
+// chose). An empty URL means sync is off. This is upstream's old default, kept
+// only so an upgrade can still tell a config that named it explicitly apart
+// from one that named its own server.
+constexpr char UPSTREAM_SERVER_URL[] = "https://sync.crosspointreader.com";
 
 // Default before config version 2. Configs saved without a version stamp and an
 // empty serverUrl were implicitly syncing here — they get pinned on upgrade.
@@ -71,7 +71,7 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   // CrossPoint URL was enhanced, while every custom URL was strict KOSync.
   const JsonVariantConst serverTypeValue = doc["serverType"];
   if (cfgVersion < CONFIG_VERSION || serverTypeValue.isNull()) {
-    setServerType(getBaseUrl() == DEFAULT_SERVER_URL ? KOReaderServerType::CROSSPOINT : KOReaderServerType::KOSYNC);
+    setServerType(getBaseUrl() == UPSTREAM_SERVER_URL ? KOReaderServerType::CROSSPOINT : KOReaderServerType::KOSYNC);
     needsResave = true;
   } else {
     const uint8_t type = serverTypeValue.as<uint8_t>();
@@ -147,7 +147,11 @@ std::string KOReaderCredentialStore::getBasicAuthorization() const {
   return std::string("Basic ") + base64::encode(credentials.c_str()).c_str();
 }
 
-bool KOReaderCredentialStore::hasCredentials() const { return !username.empty() && !password.empty(); }
+// A server counts as part of the credentials: with no default host, a name and
+// password alone have nowhere to go, and every sync path gates on this.
+bool KOReaderCredentialStore::hasCredentials() const {
+  return !username.empty() && !password.empty() && !serverUrl.empty();
+}
 
 void KOReaderCredentialStore::clearCredentials() {
   username.clear();
@@ -164,7 +168,7 @@ void KOReaderCredentialStore::setServerUrl(const std::string& url) {
 std::string KOReaderCredentialStore::getBaseUrl() const {
   std::string url;
   if (serverUrl.empty()) {
-    url = DEFAULT_SERVER_URL;
+    return url;  // sync is off until the owner names a server
   } else if (serverUrl.find("://") == std::string::npos) {
     // Normalize URL: add http:// if no protocol specified (local servers typically don't have SSL)
     url = "http://" + serverUrl;

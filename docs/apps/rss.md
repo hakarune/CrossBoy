@@ -29,15 +29,28 @@ tell a reader.
 - **Reading** is Hacker News's reader with no second view: the band carries the
   headline, the page and SAVE; the footer is two page arrows. A post the feed
   carried whole (`content:encoded`, Atom `<content>`) is read off the card. Any
-  other post is fetched through the extractor Hacker News uses (r.jina.ai) and
-  judged by Hacker News's readability gate.
+  other post's page is fetched by the device itself and the article pulled out
+  of it (`rss::articleFromPage`), then judged by Hacker News's readability gate.
+  An outside reader service is used only if you name one (see below).
 - **Read posts are marked read** the moment they are opened, whether or not the
   words then arrive: the dot answers "have I looked at this".
 - **SAVE** keeps the post on the card exactly as it was shown, in the same
   shelf format Hacker News's saved articles use, in a folder of its own.
-- **No server of ours and no account.** The reader fetches each feed from its
-  own site. The only third party is the extractor, and only for posts whose feed
-  did not carry the whole text.
+- **No server of ours and no account.** The reader fetches each feed and each
+  linked page from its own site. Nobody else is involved unless you opt in.
+
+## An outside reader service (opt-in)
+
+The on-device extraction is simple: it keeps the page's `<article>` (or
+`<main>`, or `<body>`) and drops menus, headers, footers and forms. Some sites
+come out better through a real readability engine. To use one, put its URL
+prefix on the first line of `/.crosspoint/reader-service.txt`, for example
+`https://r.jina.ai/` or your own self-hosted copy of it. The article's address
+is appended to the prefix. Delete the file to go back to on-device reading.
+
+> **Privacy:** Jina AI / Elastic sees your real public IP address alongside the
+> exact URL of every article you open. The same goes for whoever runs any
+> service you put in that file.
 
 ## Where it lives
 
@@ -57,7 +70,7 @@ Shared with Hacker News rather than copied: the reader (`hnui::buildReader`
 with `hasSwap = false`), the notice (`hnui::buildNotice` with `band = "RSS"`),
 the empty-list block (`hnui::emptyBlock`), the saved shelf (`hn::Library`, which
 now takes its directory), the extractor's address and size cap
-(`hn::kExtractorPrefix`, `hn::kMaxArticleBytes`) and the readability gate. Each
+(`reader_service::prefix()`, `hn::kMaxArticleBytes`) and the readability gate. Each
 change to Hacker News is a defaulted parameter or a moved constant; its screens
 and behaviour are unchanged, and its suites say so.
 

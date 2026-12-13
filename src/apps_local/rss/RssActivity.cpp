@@ -20,6 +20,7 @@
 #include "../../util/DeviceHostname.h"
 #include "../../util/QrUtils.h"
 #include "../ClockFloor.h"
+#include "../ReaderService.h"
 #include "../Shelf.h"
 #include "../ShelfScreen.h"
 #include "../hackernews/HackerNewsCore.h"
@@ -759,18 +760,24 @@ bool RssActivity::fetchArticle() {
   const bool haveSummary =
       post.body == rss::Body::Summary && readText(bodyPath(post.id, post.body).c_str(), kMaxBodyBytes, summary);
 
+  // The page itself by default, so only its own site sees it opened; through
+  // the owner's chosen reader service only when they named one (ReaderService.h).
+  const std::string service = reader_service::prefix();
+  const bool direct = service.empty();
+  const size_t cap = direct ? reader_service::kMaxPageBytes : hn::kMaxArticleBytes;
   std::string response;
   bool overLimit = false;
-  const bool ok = HttpDownloader::fetchUrl(hn::kExtractorPrefix + post.link,
-                                           [&response, &overLimit](const uint8_t* data, const size_t len) {
-                                             if (response.size() + len > hn::kMaxArticleBytes) {
+  const bool ok = HttpDownloader::fetchUrl(direct ? post.link : service + post.link,
+                                           [&response, &overLimit, cap](const uint8_t* data, const size_t len) {
+                                             if (response.size() + len > cap) {
                                                overLimit = true;
                                                return false;
                                              }
                                              response.append(reinterpret_cast<const char*>(data), len);
                                              return true;
                                            });
-  if (!ok && !overLimit) {
+  // A page cut off at the cap still holds its opening, which is the article.
+  if (!ok && !(overLimit && direct && !response.empty())) {
     LOG_ERR("RSS", "article fetch failed for %s", post.link.c_str());
     if (haveSummary) {
       showDocument(post, summary, kNoteOffline);
@@ -778,7 +785,17 @@ bool RssActivity::fetchArticle() {
     }
     return false;
   }
-  const hn::Extracted extracted = hn::splitExtractorResponse(response);
+  hn::Extracted extracted;
+  std::vector<std::string> paragraphs;
+  if (direct) {
+    paragraphs = rss::articleFromPage(response, hn::kMaxArticleBytes);
+    std::string().swap(response);
+    // The gate counts prose in markdown-ish text; paragraphs joined by blank
+    // lines read the same way to it.
+    extracted.body = rss::joinParagraphs(paragraphs);
+  } else {
+    extracted = hn::splitExtractorResponse(response);
+  }
   // The paid half of the gate, Hacker News's own: only counting the prose tells
   // a page from the error sentence a browser-only site answers with.
   if (!hn::readsAsProse(extracted.body)) {
@@ -792,7 +809,8 @@ bool RssActivity::fetchArticle() {
     return true;
   }
   std::string words;
-  for (const std::string& paragraph : hn::paragraphsFromMarkdown(extracted.body)) {
+  if (!direct) paragraphs = hn::paragraphsFromMarkdown(extracted.body);
+  for (const std::string& paragraph : paragraphs) {
     if (!words.empty()) words += "\n\n";
     words += paragraph;
   }

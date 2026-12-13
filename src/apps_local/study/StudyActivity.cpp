@@ -19,6 +19,7 @@
 #include "../../util/QrUtils.h"
 #include "../ClockFloor.h"
 #include "../Shelf.h"
+#include "../SiteUrls.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxFormat.h"
@@ -2004,7 +2005,7 @@ void StudyActivity::render(RenderLock&&) {
     // is to put that page one phone-camera-scan away. QR-dominant layout,
     // chosen from three rendered variants (the numbered-steps arrangement
     // collapsed into overlaps on screen; the prose-first one buried the code).
-    constexpr const char* kInstallerUrl = "https://crossplay.ma-r-s.com/study";
+    constexpr const char* kInstallerUrl = crossboy_site::kStudyUrl;
     // Two ways in, and the screen has to hold both without either crowding the
     // other: the installer QR for a computer, and the sync door for a reader
     // that only has wi-fi. The door is anchored to the bottom and the QR block
@@ -2032,7 +2033,7 @@ void StudyActivity::render(RenderLock&&) {
       // Height 40, not 32: drawCenteredWrappedText draws nothing at all when
       // the box is shorter than the font's line box, and it fails silently.
       UITheme::drawCenteredWrappedText(renderer, Rect{0, static_cast<int16_t>(qrTop + qrSide + 8), width, 40},
-                                       kSmallFontId, "crossplay.ma-r-s.com/study", 1);
+                                       kSmallFontId, crossboy_site::kStudyShown, 1);
     }
     // Paired, the words are all there is, so they get the QR's room: at 96px
     // this box fitted two lines of a three-line sentence and dropped the rest
@@ -2114,6 +2115,18 @@ void StudyActivity::beginSync() {
   // unconditionally, this flag made every sync tear down a connection it did
   // not own -- which on a dev-mode device drops the flashing route mid-session
   // and looks like a crash. ClockSyncActivity is the same shape.
+  // No built-in server: until the owner names their own bridge, sync is off,
+  // and saying so beats raising the radio to fail at the first request.
+  if (!study::bridgeConfigured()) {
+    wifiActivated_ = false;
+    flow_ = studyui::SyncFlowModel{};
+    view_ = View::SyncFlow;
+    endSyncSession(studyui::SyncVerdictKind::Neutral, studyui::SyncSafety::NothingSent, "SYNC IS OFF",
+                   "Study has no sync server. Run server/study-bridge yourself, then put its address in "
+                   "/study/bridge.txt on the card.",
+                   "Decks copied to the card still work without it.", false);
+    return;
+  }
   const bool alreadyUp = WiFi.status() == WL_CONNECTED;
   if (!alreadyUp) WiFi.mode(WIFI_STA);
   wifiActivated_ = !alreadyUp;

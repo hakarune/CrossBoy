@@ -49,7 +49,6 @@
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "apps_local/Shelf.h"
-#include "apps_local/live/LiveEngine.h"
 #include "apps_local/powerprobe/PowerProbe.h"
 
 // How long the device sleeps before waking itself, in microseconds. 0 means
@@ -92,7 +91,6 @@ static constexpr uint64_t kTimerWakeMicros = static_cast<uint64_t>(CROSSPLAY_TIM
 
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "network/DeviceReport.h"
 #if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
 #include "network/WolfsslPsramAllocators.h"
 #endif
@@ -476,16 +474,9 @@ CROSSPLAY_SLEEP_NORETURN static void startDeepSleepArmed(const uint64_t timerMic
 // instant it slept (the shape HalPowerManager::startDeepSleep deletes too).
 static void startDeepSleepArmed(bool) = delete;
 
-// THE ALARM FOR A SLEEP THAT SKIPS enterDeepSleep. A bump that did not hold the
-// power button, and a USB-power cold boot, both go straight back down from
-// setup() -- and both used to arm kTimerWakeMicros, which is 0 on every release
-// env, so one bump disarmed Live and a fridge slept until a person woke it
-// (card #620). Live's own number when it has one, the build's otherwise: the
-// same choice enterDeepSleep makes.
-[[maybe_unused]] static uint64_t resleepTimerMicros() {
-  const uint32_t liveSeconds = live::engine::resleepSeconds();
-  return liveSeconds > 0 ? static_cast<uint64_t>(liveSeconds) * 1000000ULL : kTimerWakeMicros;
-}
+// THE ALARM FOR A SLEEP THAT SKIPS enterDeepSleep: the build's own timer wake
+// (0, so none, on every release env), the same choice enterDeepSleep makes.
+[[maybe_unused]] static uint64_t resleepTimerMicros() { return kTimerWakeMicros; }
 
 // Plugin-event delivery on the way into deep sleep. sleep.enter is delivered
 // now — over the live connection, or by bringing WiFi up when a plugin
@@ -635,24 +626,6 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
 
   activityManager.goToSleep(fromTimeout);
 
-  // LIVE, and this is the whole wake rule in three lines: the sleep screen is
-  // already on the glass, so a refresh that is due is fetched BEHIND it and
-  // pressing power never makes anyone wait on the radio. onSleep() returns the
-  // seconds to arm the RTC timer for, or 0 when Live is off -- in which case
-  // this device costs exactly what it cost before Live existed.
-  //
-  // The repaint happens ONLY when an image actually arrived. A failed or empty
-  // check falls through with repaintNeeded false and the panel is never
-  // touched, which is what leaves yesterday's message up: the correct failure
-  // state, and the only one that looks like a working device from across a
-  // kitchen.
-  bool liveRepaintNeeded = false;
-  const uint32_t liveTimerSeconds = live::engine::onSleep(liveRepaintNeeded);
-  if (liveRepaintNeeded) {
-    LOG_INF("MAIN", "Live brought a new message; repainting the sleep screen");
-    activityManager.goToSleep(fromTimeout);
-  }
-
   if (isQuickResumeSleep) {
     saveSleepFrameBuffer();
   } else if (!unattended && Storage.exists(SLEEP_FRAME_FILE)) {
@@ -684,12 +657,9 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   Storage.prepareForDeepSleep();
   LOG_DBG("MAIN", "Entering deep sleep");
 
-  // Live's number wins over the build-time one when Live has an opinion. The
-  // build-time constant stays as the power probe's own wake: it exists so a
-  // sleeping board can be measured at all, and a device with Live off is still
-  // the device that measurement describes.
-  const uint64_t timerMicros =
-      liveTimerSeconds > 0 ? static_cast<uint64_t>(liveTimerSeconds) * 1000000ULL : kTimerWakeMicros;
+  // The build-time timer exists for the power probe: it lets a sleeping board
+  // be measured at all.
+  const uint64_t timerMicros = kTimerWakeMicros;
   startDeepSleepArmed(timerMicros, wakeOnHeldButton);
 }
 
@@ -902,12 +872,6 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
-  // After checkPanic() so the panic record is still there to read, and after
-  // the settings so the toggle is known; reads one card file, never the radio.
-  // Upstream moved SETTINGS.loadFromFile()
-  // below the touch readerMenuStyle seeding, so this moved with it rather than
-  // reading settings that were not loaded yet.
-  devreport::begin(rebootedFromPanic, panicReasonRecorded);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();
@@ -1013,32 +977,17 @@ void setup() {
 #endif
 #if CROSSPLAY_CAN_ARM_TIMER
     case HalGPIO::WakeupReason::Timer: {
-      // The device woke itself, which is the wake Live exists for: nobody is
-      // looking, so no UI is booted and the panel keeps its retained image
-      // throughout.
+      // The device woke itself (the power probe's timer): nobody is looking,
+      // so no UI is booted and the panel keeps its retained image throughout.
       //
       // Stamped before anything can go wrong, so that a sleep entry the SoC
-      // refuses, or a panic in the Live check below, still reboots knowing
+      // refuses, or a panic below, still reboots knowing
       // nobody is in the room. Cleared at the top of the next setup().
       unattendedWakeMagic = UNATTENDED_WAKE_MAGIC;
-      LOG_DBG("MAIN", "Timer wake: checking Live");
-      bool timerBroughtSomething = false;
-      const uint32_t nextWake = live::engine::onSleep(timerBroughtSomething, /*timerFired=*/true);
-      if (timerBroughtSomething) {
-        // A new message arrived, and drawing it needs the display and the fonts
-        // that this path deliberately skipped. Breaking out of the switch lets
-        // setup() finish, which paints and then sleeps again through
-        // enterDeepSleep -- the same path every other sleep takes, so the image
-        // reaches the glass through one piece of code rather than two.
-        LOG_INF("MAIN", "Timer wake brought a new message; booting far enough to draw it");
-        break;
-      }
-      // Nothing new. Straight back down, with Live's own number when it has one
-      // so the next wake lands when the service asked for it rather than on the
-      // probe's fixed interval.
+      LOG_DBG("MAIN", "Timer wake: nothing scheduled, sleeping again");
       powerprobe::beforeSleep();
       Storage.prepareForDeepSleep();
-      startDeepSleepArmed(nextWake > 0 ? static_cast<uint64_t>(nextWake) * 1000000ULL : kTimerWakeMicros);
+      startDeepSleepArmed(kTimerWakeMicros);
       break;
     }
 #endif

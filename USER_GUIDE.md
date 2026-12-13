@@ -30,7 +30,7 @@ Welcome to the **CrossPlay** firmware, a fork of CrossPoint for the Xteink X4 Pr
       - [3.6.5 OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries)
       - [3.6.6 Web Settings (Wi-Fi + OPDS)](#366-web-settings-wi-fi--opds)
       - [3.6.7 KOReader Sync Quick Setup](#367-koreader-sync-quick-setup)
-        - [Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)](#option-a-crosspoint-sync-server-synccrosspointreadercom-default)
+        - [Option A: CrossPoint Sync Server (`sync.crosspointreader.com`)](#option-a-crosspoint-sync-server-synccrosspointreadercom)
         - [Option B: Legacy Public KOReader Server (`sync.koreader.rocks`)](#option-b-legacy-public-koreader-server-synckoreaderrocks)
         - [Option C: Self-Hosted Server (Docker Compose)](#option-c-self-hosted-server-docker-compose)
         - [Syncing While Reading](#syncing-while-reading)
@@ -469,9 +469,11 @@ It also interoperates with KOReader apps/devices when they use the same server a
 
 **Send Metadata** remains the privacy switch for bibliographic data. Turn it off if you want to sync progress without sending title, author, ISBN/ASIN, or series information.
 
-##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
+> **There is no default server.** Sync stays off until you type a **Sync Server URL**. Whoever runs that server sees your username, which book you are reading (a hash of the file, plus its title, author and file name when **Send Metadata** is on), how far through it you are, and your public IP address. Option C keeps all of that on your own machine. Options A and B send it to someone else's server; pick one only if you trust whoever runs it.
 
-When **Sync Server URL** is left empty, CrossPlay uses the free CrossPoint sync server at `https://sync.crosspointreader.com`. It speaks the standard KOReader sync protocol (so KOReader apps can use it too). CrossPlay records page starts as chapter-content offsets and sends the corresponding standard KOReader XPath, so devices with different fonts or layouts can return to the same text.
+##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`)
+
+This is the free server run by the upstream project at crosspointreader.com, a third party. It speaks the standard KOReader sync protocol (so KOReader apps can use it too). CrossPlay records page starts as chapter-content offsets and sends the corresponding standard KOReader XPath, so devices with different fonts or layouts can return to the same text.
 
 1. On each CrossPlay device:
 
@@ -479,7 +481,7 @@ When **Sync Server URL** is left empty, CrossPlay uses the free CrossPoint sync 
 
    - Set **Username** and **Password** (enter the plain password; CrossPlay computes MD5 internally, and use the same values on all devices).
 
-   - Leave **Sync Server URL** empty (or set it to `https://sync.crosspointreader.com`).
+   - Set **Sync Server URL** to `https://sync.crosspointreader.com`.
 
    - Set **Server Type** to **CrossPoint**.
 
@@ -495,7 +497,7 @@ Use this if you already sync KOReader devices against the official public server
 
    - Go to **Settings -> Connectivity -> CrossPoint Sync**.
 
-   - Set **Sync Server URL** to `https://sync.koreader.rocks` (required; an empty URL now points at the CrossPoint server instead).
+   - Set **Sync Server URL** to `https://sync.koreader.rocks`.
 
    - Set **Server Type** to **KoSync**.
 

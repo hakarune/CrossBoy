@@ -30,18 +30,8 @@ ALLOWED = {
     # non-ASCII. Rewriting either deletes the thing being tested.
     "host-tests/autorelease/run.sh",
     "host-tests/trivia/run.sh",
-    # A FOLDS table, same shape as build_pack.py's: the em-dash is a key, and
-    # this is the code that folds it to ASCII before an article reaches the
-    # device. Two of these existed and only one was obvious.
-    "server/read-bridge/bridge/article.py",
     # This file. It has to name the character to look for it.
     "host-tests/nodash/check_nodash.py",
-    # article.py's test. A fold table and the test that feeds it the character
-    # are always a pair, and rewriting the input silently turns the assertion
-    # into one that proves nothing. This was missed twice: once when the table
-    # was restored without its test, and once by a mechanical rewrite that
-    # touched both.
-    "server/read-bridge/tests/test_api.py",
     # CrossBoy's brief, carried verbatim as the record of what was asked for.
     # Its one em-dash is in the H1, and that heading is a CHECKED CONSTANT: the
     # run that applies this plan verifies the first line reads

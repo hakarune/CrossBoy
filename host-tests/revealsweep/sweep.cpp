@@ -52,7 +52,6 @@
 #include "../../src/apps_local/battleship/BattleshipScreens.h"
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
 #include "../../src/apps_local/insider/InsiderScreens.h"
-#include "../../src/apps_local/instapaper/InstapaperScreens.h"
 #include "../../src/apps_local/link/LinkScreens.h"
 #include "../../src/apps_local/minesweeper/MinesweeperScreens.h"
 #include "../../src/apps_local/study/StudyScreens.h"
@@ -481,20 +480,6 @@ void studySyncVerdict(Built& out) {
   build(out, false, [&](toybox::Screen& s) { studyui::buildSyncFlow(s, model); });
 }
 
-void instapaperQueue(Built& out) {
-  instapaperui::QueueModel model;
-  model.count = 0;
-  build(out, false, [&](toybox::Screen& s) { instapaperui::buildQueue(s, model); });
-}
-
-void instapaperNotice(Built& out) {
-  instapaperui::NoticeModel model;
-  model.headline = "SYNCED";
-  model.message = "3 did not arrive; sync again.";
-  model.actionLabel = "BACK TO THE LIST";
-  build(out, false, [&](toybox::Screen& s) { instapaperui::buildNotice(s, model); });
-}
-
 void insiderQuestions(Built& out) {
   insiderui::QuestionsModel model;
   model.secondsLeft = 3;
@@ -588,7 +573,6 @@ const char* const kInsiderVoteKnown[] = {"6/-1->8/0", "7/0->9/0", nullptr};
 const char* const kForeheadKnown[] = {"13/0->7/0", "13/0->8/0", nullptr};
 const char* const kTriviaKnown[] = {"2/0->3/0", "2/0->4/0", nullptr};
 const char* const kStudyKnown[] = {"1/2->7/1", nullptr};
-const char* const kInstapaperKnown[] = {"321/0->325/0", nullptr};
 
 const Probe kProbes[] = {
     {"wavelength: DIAL (hold to lock) -> REVEAL (the score)", false, wavelengthDial, wavelengthReveal,
@@ -631,9 +615,6 @@ const Probe kProbes[] = {
     // question.
     {"study: DECK (SYNC door) -> SYNC VERDICT", false, studyDeck, studySyncVerdict, studyui::ActionStudy, 2,
      kProducerProbePoints, kStudyKnown, "genuine same-rect overlap, still open per REVEAL-FINDINGS.md"},
-    {"instapaper: QUEUE (SYNC) -> NOTICE (the sync verdict)", false, instapaperQueue, instapaperNotice,
-     instapaperui::ActionSync, kAnyValue, kProducerProbePoints, kInstapaperKnown,
-     "genuine same-rect overlap, still open per REVEAL-FINDINGS.md"},
 };
 
 }  // namespace

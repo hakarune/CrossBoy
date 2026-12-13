@@ -20,9 +20,6 @@
 //   * The factory eFuse MAC. Immutable, needs no radio, survives an NVS wipe,
 //     and is already visible to anyone on the LAN at layer 2 -- so putting 24
 //     bits of it in a broadcast name leaks nothing that was not already there.
-//   * NOT DeviceReport's device id. That one is hashed with a per-device NVS
-//     secret specifically so it cannot be linked back to a unit; broadcasting
-//     it on the LAN would undo exactly what that hashing is for.
 //   * NOT PlayerName. The player can reroll it, and an mDNS name has to be
 //     stable or a bookmark rots.
 //

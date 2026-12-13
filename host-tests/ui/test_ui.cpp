@@ -37,7 +37,6 @@
 #include "../../src/apps_local/hex/HexScreens.h"
 #include "../../src/apps_local/homestyles/HomeStylesScreen.h"
 #include "../../src/apps_local/insider/InsiderScreens.h"
-#include "../../src/apps_local/instapaper/InstapaperScreens.h"
 #include "../../src/apps_local/intercept/InterceptScreens.h"
 #include "../../src/apps_local/jaipur/JaipurScreens.h"
 #include "../../src/apps_local/knucklebones/KnucklebonesScreens.h"
@@ -433,7 +432,7 @@ const toybattle::Draft kFreshDraft{};
 // SMALL slot -- so a SMALL-slot run in reader chrome is measured against
 // kTileCut when kUiCut drew it, and the probe puts its ink about five pixels
 // LOWER than the truth. Nothing is close enough for that to matter today
-// (Hacker News and Instapaper start 24px clear of the floor), but the margin is
+// (Hacker News starts 24px clear of the floor), but the margin is
 // what protects them, not this check. A probe that resolved the cut from the
 // theme actually in force would close it.
 
@@ -3343,7 +3342,7 @@ void testShelfFolderMarksNoRow() {
   constexpr int kCount = 5;
   const freeink::Icon* const palette[kCount] = {&icon_study_32, &icon_hackernews_32, &icon_xkcd_32, &icon_games_32,
                                                 &icon_apps_32};
-  const char* titles[kCount] = {"STUDY", "HACKER NEWS", "XKCD", "WALLPAPERS", "INSTAPAPER"};
+  const char* titles[kCount] = {"STUDY", "HACKER NEWS", "XKCD", "WALLPAPERS", "NOTES"};
   fui::ListItem items[kCount] = {};
   for (int i = 0; i < kCount; ++i) {
     items[i].label = titles[i];
@@ -4792,7 +4791,7 @@ void buildHnNotice(Rendered& out, const hnui::NoticeModel& model) {
 hnui::ReaderModel articleModel() {
   hnui::ReaderModel model;
   model.title = "A tiny e-ink game console";
-  // set on the Rendered by the caller; see buildInstaReader/buildHnReader
+  // set on the Rendered by the caller; see buildHnReader
   model.pageLabel = "1/3";
   model.showingComments = false;
   model.swapAvailable = true;
@@ -11169,37 +11168,9 @@ void testTheForeheadResultsMarkTheUnansweredCardApart() {
   CHECK(out.target.find("WORD") != nullptr);
 }
 
-// --- Instapaper ------------------------------------------------------------
-
-void buildInstaQueue(Rendered& out, const instapaperui::QueueModel& model) {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  instapaperui::buildQueue(screen, model);
-}
-
-void buildInstaReader(Rendered& out, const instapaperui::ReaderModel& model) {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  instapaperui::ReaderBody body;
-  body.text = out.bodyText;
-  body.style = toybox::themeTokens().bodyText;
-  body.wrap = &out.wrap;
-  instapaperui::buildReader(screen, model, body);
-}
-
-instapaperui::ReaderModel instaArticleModel() {
-  instapaperui::ReaderModel model;
-  model.title = "What the panel does with a long article";
-  // set on the Rendered by the caller; see buildInstaReader/buildHnReader
-  model.pageLabel = "1 / 3";
-  model.canPagePrev = false;
-  model.canPageNext = true;
-  return model;
-}
+// --- The article reader's wrap ---------------------------------------------
+// These were written against Instapaper's reader, which had the same body as
+// the Hacker News and RSS reader; they now run against that one.
 
 // --- What a paint of the reader costs -------------------------------------
 //
@@ -11266,14 +11237,14 @@ long readerPaintCost(Rendered& out, const std::string& doc, const uint32_t topLi
   // at all -- which is exactly what this instrument reported when the two were
   // briefly allowed to differ.
   out.bodyText = doc.c_str();
-  instapaperui::ReaderBody counted;
+  hnui::ReaderBody counted;
   counted.text = out.bodyText;
   counted.style = tokens.bodyText;
   counted.wrap = &out.wrap;
-  const uint32_t lines = instapaperui::readerLineCount(out.target, ctx, counted);
+  const uint32_t lines = hnui::readerLineCount(out.target, ctx, counted);
   if (lineCountOut != nullptr) *lineCountOut = lines;
 
-  instapaperui::ReaderModel model;
+  hnui::ReaderModel model;
   model.title = "A long article";
 
   model.topLine = topLine;
@@ -11283,11 +11254,11 @@ long readerPaintCost(Rendered& out, const std::string& doc, const uint32_t topLi
   const fui::InputSnapshot noInput{};
   toybox::Frame frame(out.target, ctx, noInput, out.interactions);
   toybox::Screen screen(frame, tokens);
-  instapaperui::ReaderBody body;
+  hnui::ReaderBody body;
   body.text = out.bodyText;
   body.style = toybox::themeTokens().bodyText;
   body.wrap = &out.wrap;
-  instapaperui::buildReader(screen, model, body);
+  hnui::buildReader(screen, model, body);
   return out.target.measureCalls;
 }
 
@@ -11348,7 +11319,7 @@ std::vector<std::string> linesFromWrap(FakeTarget& target, toybox::WrappedText& 
 void testTheWindowDrawsWhatTheWholeDocumentWouldHave() {
   const std::string doc = longArticle(24u * 1024u);
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
 
   FakeTarget slow;
   FakeTarget fast;
@@ -11409,7 +11380,7 @@ void testAPageTurnDoesNotCostTheWholeArticle() {
 void testAnArticleIsWrappedOnceHoweverManyPagesAreTurned() {
   const std::string doc = longArticle(32u * 1024u);
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
   FakeTarget target;
   toybox::WrappedText wrap;
 
@@ -11457,7 +11428,7 @@ void testANarrowerPanelIsNotDrawnFromTheWiderPanelsWrap() {
 void testABiggerReadingSizeIsNotDrawnFromTheSmallerOnesWrap() {
   const std::string doc = longArticle(16u * 1024u);
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
   FakeTarget target;
   toybox::WrappedText wrap;
 
@@ -11484,7 +11455,7 @@ void testABiggerReadingSizeIsNotDrawnFromTheSmallerOnesWrap() {
 // previous one's line breaks.
 void testAnotherArticleOfTheSameLengthIsNotDrawnFromTheFirstsWrap() {
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
   FakeTarget target;
   toybox::WrappedText wrap;
 
@@ -11529,7 +11500,7 @@ void testAKernPairTheKeyCannotSeeIsCaughtByTheWindow() {
     doc[at + 2] = 'x';
   }
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
 
   FakeTarget target;
   toybox::WrappedText wrap;
@@ -11588,7 +11559,7 @@ std::string everyPageConcatenated(FakeTarget& target, toybox::WrappedText& wrap,
 void testEveryPageTogetherIsTheWholeArticle() {
   const std::string doc = longArticle(24u * 1024u);
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
   FakeTarget target;
   toybox::WrappedText wrap;
 
@@ -11656,7 +11627,7 @@ void testABreakThatMovesWithoutChangingTheCountIsStillCaught() {
   doc.replace(b + std::strlen(kb), 3, "wjv");
 
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
 
   // A wrap taken before the cut changed.
   FakeTarget stale;
@@ -11756,33 +11727,33 @@ void testTheCountBuildReaderReturnsIsTheOneItDrew() {
   const fui::DeviceContext ctx = device();
   const fui::ThemeTokens& tokens = toybox::themeTokens();
 
-  instapaperui::ReaderBody bodyText;
+  hnui::ReaderBody bodyText;
   bodyText.text = out.bodyText;
   bodyText.style = tokens.bodyText;
   bodyText.wrap = &out.wrap;
 
   // A wrap taken before the cut changed, then the cut changes.
-  const uint32_t before = instapaperui::readerLineCount(out.target, ctx, bodyText);
+  const uint32_t before = hnui::readerLineCount(out.target, ctx, bodyText);
   out.target.kerns = cut;
   // The count taken BEFORE the drawing still believes the old wrap: neither
   // the width nor the text moved, and the fingerprint cannot see a pair.
-  const uint32_t taken = instapaperui::readerLineCount(out.target, ctx, bodyText);
+  const uint32_t taken = hnui::readerLineCount(out.target, ctx, bodyText);
   CHECK(taken == before);
 
-  instapaperui::ReaderModel model;
+  hnui::ReaderModel model;
   model.title = "A long article";
   model.topLine = 120;
   model.pageLabel = "2 / 40";
   const fui::InputSnapshot noInput{};
   toybox::Frame frame(out.target, ctx, noInput, out.interactions);
   toybox::Screen screen(frame, tokens);
-  const uint32_t drawn = instapaperui::buildReader(screen, model, bodyText);
+  const uint32_t drawn = hnui::buildReader(screen, model, bodyText);
 
   // What a fresh wrap of the same document under the same cut says.
   FakeTarget clean;
   clean.kerns = cut;
   toybox::WrappedText fresh;
-  const uint32_t honest = fresh.lineCount(clean, instapaperui::readerBody(ctx).width, doc.c_str(), tokens.bodyText);
+  const uint32_t honest = fresh.lineCount(clean, hnui::readerBody(ctx).width, doc.c_str(), tokens.bodyText);
 
   CHECK(drawn == honest);
   // And it really was a different number from the one taken beforehand, or
@@ -11793,7 +11764,7 @@ void testTheCountBuildReaderReturnsIsTheOneItDrew() {
 void testTheFingerprintReadsTheStyleAndNotJustTheTarget() {
   const std::string doc = longArticle(16u * 1024u);
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
 
   FakeTarget target;
   toybox::WrappedText wrap;
@@ -11832,7 +11803,7 @@ void testADocumentEndingInANewlineIsStillWrappedOnce() {
   CHECK(doc.back() == '\n');
 
   const fui::TextStyle style = toybox::themeTokens().bodyText;
-  const fui::Rect body = instapaperui::readerBody(device());
+  const fui::Rect body = hnui::readerBody(device());
   FakeTarget target;
   toybox::WrappedText wrap;
   const uint32_t total = wrap.lineCount(target, body.width, doc.c_str(), style);
@@ -11874,326 +11845,6 @@ void testTheHackerNewsReaderAlsoWrapsOncePerDocument() {
 // An empty queue still has to offer the door. It is the one moment a reader
 // certainly wants to pull, and a control that appears only once there is
 // something to do teaches nobody where it lives.
-void testTheEmptyQueueStillOffersSync() {
-  Rendered out;
-  const instapaperui::QueueModel model;
-  buildInstaQueue(out, model);
-
-  CHECK(drewText(out, "NOTHING TO READ"));
-  const fui::DeviceContext ctx = device();
-  const fui::ActionEvent event = out.tap(ctx.width / 2, ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-  CHECK(event.action == instapaperui::ActionSync);
-}
-
-void testTappingAQueueRowOpensThatArticle() {
-  Rendered out;
-  fui::ListItem rows[3];
-  const char* titles[3] = {"First article", "Second article", "Third article"};
-  for (int i = 0; i < 3; ++i) {
-    rows[i] = fui::ListItem{};
-    rows[i].label = titles[i];
-    rows[i].subtitle = "6 min . example.com";
-    rows[i].value = "";
-    rows[i].actionValue = static_cast<int16_t>(i);
-  }
-  instapaperui::QueueModel model;
-  model.items = rows;
-  model.count = 3;
-  model.lastSync = "SYNCED 14:32";
-  buildInstaQueue(out, model);
-
-  CHECK(drewText(out, "Second article"));
-  CHECK(!out.interactions.overflowed());
-
-  const fui::Rect band = instapaperui::queueBand(device());
-  const int16_t rowH = instapaperui::queueRowHeight(out.target, toybox::themeTokens());
-  // The middle of the second row, computed from the same numbers the builder
-  // handed the component.
-  const fui::ActionEvent event = out.tap(band.x + band.width / 2, band.y + rowH + rowH / 2);
-  CHECK(event.action == instapaperui::ActionOpenArticle);
-  CHECK(event.value == 1);
-}
-
-// The row's title gets one line, because a subtitle collapses the title band
-// to one line and a wrapping label would draw straight through the subtitle.
-// So the width the Activity fits against has to be the width the component
-// draws into, and it has to leave room for the value.
-void testTheQueueTitleWidthLeavesRoomForThePosition() {
-  Rendered out;
-  const fui::Rect band = instapaperui::queueBand(device());
-  const int16_t titleWidth = instapaperui::queueTitleWidth(out.target, device(), toybox::themeTokens());
-  CHECK(titleWidth > 0);
-  CHECK(titleWidth < band.width);
-}
-
-void testTheReaderPagesAndArchives() {
-  Rendered out;
-  buildInstaReader(out, instaArticleModel());
-
-  const fui::DeviceContext ctx = device();
-  const int16_t footerY = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-  bool sawNext = false;
-  bool sawArchive = false;
-  for (int x = toybox::kMargin; x < ctx.width - toybox::kMargin; x += 8) {
-    const fui::ActionEvent event = out.tap(x, footerY);
-    if (event.action == instapaperui::ActionPageNext) sawNext = true;
-    if (event.action == instapaperui::ActionArchive) sawArchive = true;
-    // The first page cannot go back, and a dimmed control must be DEAD rather
-    // than merely grey: this is the assertion that a disabled button is not
-    // still routing.
-    CHECK(event.action != instapaperui::ActionPagePrev);
-  }
-  CHECK(sawNext);
-  CHECK(sawArchive);
-}
-
-// ARCHIVE is the only control here that changes anything outside this screen,
-// and it is live on every page including the last. A reader who finishes an
-// article should not have to page backwards to put it away.
-void testArchiveIsLiveOnTheLastPage() {
-  Rendered out;
-  instapaperui::ReaderModel model = instaArticleModel();
-  model.canPagePrev = true;
-  model.canPageNext = false;
-  buildInstaReader(out, model);
-
-  const fui::DeviceContext ctx = device();
-  const int16_t footerY = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-  bool sawArchive = false;
-  for (int x = toybox::kMargin; x < ctx.width - toybox::kMargin; x += 8) {
-    const fui::ActionEvent event = out.tap(x, footerY);
-    if (event.action == instapaperui::ActionArchive) sawArchive = true;
-    CHECK(event.action != instapaperui::ActionPageNext);
-  }
-  CHECK(sawArchive);
-}
-
-// ARCHIVE is the one control in this app that changes anything outside the
-// screen it is on, and it used to be the WIDE MIDDLE of the reader's footer --
-// the easiest target on the panel, directly between the two controls a reader
-// taps on every page. A miss while paging took the article away, silently.
-//
-// This asserts the geometry that fixes it, over every pixel of the bar rather
-// than over three sampled points: no archive pixel may sit between two page
-// pixels, and the two families may not touch.
-void testArchiveIsNotBetweenThePageControls() {
-  Rendered out;
-  instapaperui::ReaderModel model = instaArticleModel();
-  model.canPagePrev = true;
-  model.canPageNext = true;
-  buildInstaReader(out, model);
-
-  const fui::DeviceContext ctx = device();
-  const int16_t footerY = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-  int archiveLeft = ctx.width;
-  int archiveRight = -1;
-  int pageLeft = ctx.width;
-  int archivePixels = 0;
-  int prevPixels = 0;
-  int nextPixels = 0;
-  for (int x = 0; x < ctx.width; ++x) {
-    const fui::ActionEvent event = out.tap(x, footerY);
-    if (event.action == instapaperui::ActionArchive) {
-      ++archivePixels;
-      if (x < archiveLeft) archiveLeft = x;
-      archiveRight = x;
-    }
-    if (event.action == instapaperui::ActionPagePrev) ++prevPixels;
-    if (event.action == instapaperui::ActionPageNext) ++nextPixels;
-    if ((event.action == instapaperui::ActionPagePrev || event.action == instapaperui::ActionPageNext) &&
-        x < pageLeft) {
-      pageLeft = x;
-    }
-  }
-  CHECK(archivePixels > 0);
-  CHECK(prevPixels > 0);
-  CHECK(nextPixels > 0);
-  // Every archive pixel is left of every page pixel.
-  CHECK(archiveRight < pageLeft);
-  // And the two do not touch: a thumb that misses a page control has a gap to
-  // cross before it reaches the destructive one.
-  CHECK(pageLeft - archiveRight > toybox::kGutter);
-  // And the word survives whole. Its box is sized from the label rather than
-  // as a fraction of the bar, because a fraction is a number nobody re-checks
-  // when the reading face changes under it.
-  CHECK(drewLabelWhole(out, "ARCHIVE"));
-  CHECK(archiveLeft >= 0);
-  // And the page controls keep a box a thumb can hit, which is the constraint
-  // the archive box is capped BY rather than a second number about it.
-  CHECK(prevPixels >= fui::ButtonProps{}.minTouchSize);
-  CHECK(nextPixels >= fui::ButtonProps{}.minTouchSize);
-}
-
-// The undo lives on the queue and only while there is something to undo. It is
-// what makes a mis-tapped archive recoverable without charging every
-// deliberate archive a confirmation tap.
-void testTheQueueOffersUndoOnlyAfterAnArchive() {
-  fui::ListItem row{};
-  row.label = "Something to read";
-  row.subtitle = "6 min . example.com";
-  row.value = "";
-  row.actionValue = 0;
-
-  const fui::DeviceContext ctx = device();
-  const int16_t footerY = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-
-  Rendered quiet;
-  instapaperui::QueueModel model;
-  model.items = &row;
-  model.count = 1;
-  buildInstaQueue(quiet, model);
-  CHECK(!drewText(quiet, "PUT BACK"));
-  for (int x = toybox::kMargin; x < ctx.width - toybox::kMargin; x += 8) {
-    CHECK(quiet.tap(x, footerY).action != instapaperui::ActionUndoArchive);
-  }
-
-  Rendered offered;
-  model.canUndoArchive = true;
-  buildInstaQueue(offered, model);
-  // Either label is fine -- the builder drops to the short one at a cut where
-  // the long one will not fit -- but whichever it drew has to fit its box.
-  CHECK(drewLabelWhole(offered, "PUT BACK") || drewLabelWhole(offered, "BACK"));
-  bool sawUndo = false;
-  bool sawSync = false;
-  for (int x = toybox::kMargin; x < ctx.width - toybox::kMargin; x += 4) {
-    const fui::ActionId action = offered.tap(x, footerY).action;
-    if (action == instapaperui::ActionUndoArchive) sawUndo = true;
-    if (action == instapaperui::ActionSync) sawSync = true;
-  }
-  // Both, because an undo that took the whole bar would cost the reader the
-  // control they came to this screen for.
-  CHECK(sawUndo);
-  CHECK(sawSync);
-  CHECK(!offered.interactions.overflowed());
-}
-
-// When paired, the queue grows an account control at the FAR RIGHT of the
-// footer and SYNC gives up exactly that width -- but SYNC keeps its left edge,
-// the primary-action home a thumb learns, so the tap a reader makes without
-// looking still syncs. An unpaired reader sees no account control and no change
-// to SYNC. The control opens the disconnect flow; it destroys nothing itself.
-void testPairedQueueOffersAccountBesideSync() {
-  fui::ListItem row{};
-  row.label = "Something to read";
-  row.subtitle = "6 min . example.com";
-  row.value = "";
-  row.actionValue = 0;
-
-  const fui::DeviceContext ctx = device();
-  const int16_t footerY = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-
-  // Unpaired: no account control anywhere on the footer.
-  Rendered unpaired;
-  instapaperui::QueueModel plain;
-  plain.items = &row;
-  plain.count = 1;
-  buildInstaQueue(unpaired, plain);
-  for (int x = toybox::kMargin; x < ctx.width - toybox::kMargin; ++x) {
-    CHECK(unpaired.tap(x, footerY).action != instapaperui::ActionAccount);
-  }
-
-  // Paired: the account control answers at the right end, and SYNC still answers
-  // on the left where it has always been.
-  Rendered paired;
-  instapaperui::QueueModel model = plain;
-  model.accountIcon = &icon_account_32;
-  buildInstaQueue(paired, model);
-  CHECK(!paired.interactions.overflowed());
-
-  const fui::ActionEvent right =
-      paired.tap(static_cast<int>(ctx.width - toybox::kMargin - toybox::kPillHeight / 2), footerY);
-  CHECK(right.action == instapaperui::ActionAccount);
-
-  const fui::ActionEvent left = paired.tap(toybox::kMargin + 8, footerY);
-  CHECK(left.action == instapaperui::ActionSync);
-}
-
-// The disconnect confirm is the whole safety of a destructive wipe, so it makes
-// the SAFE answer the prominent one: KEEP IT takes the primary action band at
-// the bottom, where a thumb -- and any tap carried across the phase change from
-// the queue's account icon -- lands. DISCONNECT is a smaller control set apart
-// above it, on pixels no queue control ever occupied. Both answer; the
-// destructive one is nowhere the primary band is; and the count is on screen
-// before the tap, so a reader knows what they are agreeing to lose.
-void testDisconnectConfirmMakesKeepThePrimaryAnswer() {
-  Rendered out;
-  instapaperui::DisconnectModel model;
-  model.account = "reader@example.com";
-  model.articleCount = 4;
-  {
-    const fui::DeviceContext ctx = device();
-    const fui::InputSnapshot noInput{};
-    toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-    toybox::Screen screen(frame, toybox::themeTokens());
-    instapaperui::buildDisconnectConfirm(screen, model);
-  }
-  CHECK(!out.interactions.overflowed());
-  CHECK(drewText(out, "DISCONNECT?"));
-
-  const fui::DeviceContext ctx = device();
-  // The primary band -- the full-width bottom pill -- is the SAFE answer.
-  const int16_t primaryY = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight / 2);
-  const int16_t primaryTop = static_cast<int16_t>(ctx.height - toybox::kMargin - toybox::kPillHeight);
-  CHECK(out.tap(ctx.width / 2, primaryY).action == instapaperui::ActionDisconnectCancel);
-
-  bool sawDisconnect = false;
-  bool sawKeep = false;
-  bool disconnectOnPrimaryBand = false;
-  for (int y = toybox::kMargin; y < ctx.height - toybox::kMargin; y += 4) {
-    for (int x = toybox::kMargin; x < ctx.width - toybox::kMargin; x += 8) {
-      const fui::ActionId action = out.tap(x, y).action;
-      if (action == instapaperui::ActionDisconnect) {
-        sawDisconnect = true;
-        if (y >= primaryTop) disconnectOnPrimaryBand = true;
-      }
-      if (action == instapaperui::ActionDisconnectCancel) sawKeep = true;
-    }
-  }
-  CHECK(sawDisconnect);
-  CHECK(sawKeep);
-  // The destructive control never sits where the safe primary button is, so no
-  // remembered tap can reach it.
-  CHECK(!disconnectOnPrimaryBand);
-
-  // The count is on the screen. Joined across runs, because the sentence wraps
-  // and a line break can fall anywhere in it.
-  std::string joined;
-  for (const auto& run : out.target.texts) {
-    joined += run.text;
-    joined += ' ';
-  }
-  CHECK(joined.find("4 article") != std::string::npos);
-  // And whose account it is, drawn whole (an email is one unbreakable token).
-  CHECK(drewText(out, "reader@example.com"));
-}
-
-// A title wider than the band must be cut on a word and marked, never clipped
-// mid-word: a word broken in half reads as a rendering fault.
-void testALongTitleIsEllipsisedRatherThanClipped() {
-  Rendered out;
-  instapaperui::ReaderModel model = instaArticleModel();
-  model.title =
-      "An extremely long article title that could not possibly fit across the header band of this panel at any cut";
-  buildInstaReader(out, model);
-  CHECK(drewText(out, "..."));
-}
-
-void testTheReaderTextGoesInTheReaderBody() {
-  Rendered out;
-  buildInstaReader(out, instaArticleModel());
-  const fui::Rect body = instapaperui::readerBody(device());
-  bool drewInside = false;
-  for (const auto& run : out.target.texts) {
-    if (run.text.find("Some words") == std::string::npos) continue;
-    drewInside = run.rect.y >= body.y && run.rect.bottom() <= body.bottom();
-  }
-  CHECK(drewInside);
-}
-
-// One unbreakable token wider than its box. The word-boundary rule has nothing
-// to work with, and before this it returned the ellipsis and nothing else --
-// which is how the Instapaper pairing screen came to ask "IS THIS YOU?" over a
-// row reading "...". Half an address beats none of one.
 // A tap places the marker, so every slot on the strip must be reachable by one.
 // A rounding error at either end silently makes slot 1 or slot 20 untappable,
 // and those are the two the deck's clearest clues point at.
@@ -14816,26 +14467,8 @@ void testWallpapersChromeShowsThePage() {
   CHECK(drewText(out, "PAGE 2 / 3"));
 }
 
-// LIVE IS SHOWING, and the strip has to say so. Without this the grid drew the
-// selection marker on the "Your phone" tile while the strip said "Tap one to
-// set your sleep screen." -- nothing is set, beside a mark saying something is.
-// That is card #354's shape: the marker and the words disagreeing, with nothing
-// on the screen to say why.
-void testWallpapersChromeSaysWhenLiveIsTheSleepScreen() {
-  Rendered out;
-  wallpapersui::GridChromeModel model;
-  model.rightLabel = "6 SAVED";
-  // hasActive stays false on purpose: Live and a pinned wallpaper are mutually
-  // exclusive, so this is exactly the state the old strip got wrong.
-  model.hasActive = false;
-  model.liveOn = true;
-  buildWallpapersChrome(out, model);
-  CHECK(drewText(out, wallpapersui::liveStripLine()));
-  CHECK(!drewText(out, "Tap one to set"));
-}
-
-// A note on the sleep screen is a standing state like Live, and it outranks
-// Live: with Sleep Screen on Note the sleep path never reads /sleep.bmp.
+// A note on the sleep screen is a standing state: with Sleep Screen on Note the
+// sleep path never reads /sleep.bmp, so the strip says the note is showing.
 void testWallpapersChromeSaysWhenANoteIsTheSleepScreen() {
   {
     Rendered out;
@@ -14847,16 +14480,7 @@ void testWallpapersChromeSaysWhenANoteIsTheSleepScreen() {
     CHECK(!drewText(out, "Tap one to set"));
   }
   {
-    Rendered out;
-    wallpapersui::GridChromeModel model;
-    model.noteOn = true;
-    model.liveOn = true;
-    buildWallpapersChrome(out, model);
-    CHECK(drewText(out, wallpapersui::noteStripLine()));
-    CHECK(!drewText(out, wallpapersui::liveStripLine()));
-  }
-  {
-    // News still wins, as it does over Live.
+    // News still wins.
     Rendered out;
     wallpapersui::GridChromeModel model;
     model.noteOn = true;
@@ -14864,33 +14488,6 @@ void testWallpapersChromeSaysWhenANoteIsTheSleepScreen() {
     buildWallpapersChrome(out, model);
     CHECK(drewText(out, "Was Note, now Custom."));
     CHECK(!drewText(out, wallpapersui::noteStripLine()));
-  }
-}
-
-// ...but it does not silence the two lines above it. Both are NEWS -- something
-// changed behind the user's back, or the card is filling -- and Live being on
-// is a standing state that would suppress either for the whole session. That
-// suppression is #354 itself, so the order is asserted rather than assumed.
-void testWallpapersChromeLiveDoesNotDisplaceTheNoteOrTheWarning() {
-  {
-    Rendered out;
-    wallpapersui::GridChromeModel model;
-    model.hasActive = false;
-    model.liveOn = true;
-    model.note = "Sleep screen was off. It is on now.";
-    buildWallpapersChrome(out, model);
-    CHECK(drewText(out, "Sleep screen was off."));
-    CHECK(!drewText(out, wallpapersui::liveStripLine()));
-  }
-  {
-    Rendered out;
-    wallpapersui::GridChromeModel model;
-    model.hasActive = false;
-    model.liveOn = true;
-    model.warning = "Could not check card space.";
-    buildWallpapersChrome(out, model);
-    CHECK(drewText(out, "Could not check card space."));
-    CHECK(!drewText(out, wallpapersui::liveStripLine()));
   }
 }
 
@@ -19738,9 +19335,7 @@ int main() {
   testWallpapersChromeIsQuietWhenSomethingIsSet();
   testWallpapersChromeShowsThePage();
   testWallpapersChromeWarningVerbatim();
-  testWallpapersChromeSaysWhenLiveIsTheSleepScreen();
   testWallpapersChromeSaysWhenANoteIsTheSleepScreen();
-  testWallpapersChromeLiveDoesNotDisplaceTheNoteOrTheWarning();
   testWallpapersEmptyStateSaysSomething();
   testWallpapersCaptionNeverCollidesWithArtwork();
   // testWallpapersHelpCardPointsAtTheUploader is NOT here: app/wallqr deleted
@@ -20048,17 +19643,6 @@ int main() {
   testTheFingerprintReadsTheStyleAndNotJustTheTarget();
   testADocumentEndingInANewlineIsStillWrappedOnce();
   testTheHackerNewsReaderAlsoWrapsOncePerDocument();
-  testTheEmptyQueueStillOffersSync();
-  testTappingAQueueRowOpensThatArticle();
-  testTheQueueTitleWidthLeavesRoomForThePosition();
-  testTheReaderPagesAndArchives();
-  testArchiveIsLiveOnTheLastPage();
-  testArchiveIsNotBetweenThePageControls();
-  testTheQueueOffersUndoOnlyAfterAnArchive();
-  testPairedQueueOffersAccountBesideSync();
-  testDisconnectConfirmMakesKeepThePrimaryAnswer();
-  testALongTitleIsEllipsisedRatherThanClipped();
-  testTheReaderTextGoesInTheReaderBody();
   testWavelengthSpectrumEndsShareOneSize();
   testWavelengthNothingIsDrawnThroughAnything();
   testWavelengthEveryRevealOffersAWayOn();

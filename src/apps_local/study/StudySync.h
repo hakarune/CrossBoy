@@ -32,7 +32,15 @@
 
 namespace study {
 
-constexpr char kBridgeHost[] = "sync.ma-r-s.com";
+// WHERE SYNC GOES: nowhere until the owner says. There is no built-in server.
+// The address of a study bridge the owner runs (server/study-bridge) is the
+// first line of this file, e.g. "https://anki.example.net" or
+// "192.168.1.20:8080" (no scheme means http://, for a bridge on the LAN).
+// Without the file, sync is off and the screens say how to turn it on.
+constexpr char kBridgeAddressPath[] = "/study/bridge.txt";
+// The bridge's base URL ("" when none is set), and whether one is.
+std::string bridgeAddress();
+inline bool bridgeConfigured() { return !bridgeAddress().empty(); }
 // One slot per deck folder the app can open (StudyActivity::kMaxDecks). When
 // this was the smaller number, a deck past it got no slot and every setter
 // no-opped in silence: its whole review log re-uploaded and its whole build

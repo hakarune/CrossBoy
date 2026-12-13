@@ -419,12 +419,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // reflashed and driven without a cable. Off is the shipped default and turns
   // all of it off again; see src/DevMode.h.
   uint8_t devMode = 0;
-  // Anonymous device info on requests to CrossPlay's own services (0 = off,
-  // 1 = on): a hashed id, the board and a small report ride as headers on
-  // requests the device was making anyway; it never makes one to report. On
-  // by default and off means nothing is added and nothing is recorded; see
-  // src/network/DeviceReport.h.
-  uint8_t deviceReport = 1;
   // Show US-centric questions in Trivia (0 = hidden, 1 = shown). The pack ships
   // international by default -- the levels are calibrated for an international
   // table -- and this opts a US player back into the US-centric questions,

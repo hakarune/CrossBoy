@@ -16,7 +16,6 @@
 #include "../../components/UITheme.h"
 #include "../../network/HttpDownloader.h"
 #include "../Shelf.h"
-#include "../bridge/BridgeHttp.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
 
@@ -41,32 +40,9 @@ constexpr const char* kManifestUrl = "https://github.com/ma-r-s/crossplay/releas
 constexpr const char* kMetaPath = "/trivia/pack.meta";
 constexpr const char* kReportsPath = "/trivia/reports.dat";
 
-// Reports ride a request the device was making anyway, which is card #125's
-// rule: the device never brings the radio up to report. The headers that
-// identify it are attached by bridge::identify() and are the SAME ones every
-// other service already receives -- nothing new about a reader is sent.
-// TLS, and the answer is not the obvious one. This host is the SITE, on Vercel,
-// and unlike read./sync.ma-r-s.com it is NOT proxied through Cloudflare -- so it
-// does not present the Google Trust chain that StudySyncRoots.h's bundle was
-// assembled for. Checked rather than assumed, 2026-09-05:
-//
-//   read./sync.  leaf -> GTS WE1 -> GTS Root R4          (in the bundle)
-//   this host    leaf -> LE YR2  -> ISRG Root YR
-//                                 which is CROSS-SIGNED BY ISRG Root X1
-//
-// The server sends all three, and that third certificate terminates the chain
-// at ISRG Root X1, which the bundle does carry. Verified with the bundle's two
-// ISRG roots alone. So this works today with no trust change -- but it works
-// because of a cross-signature Let's Encrypt controls, not because the root is
-// trusted directly. If SYNC ever fails on TLS and nothing else changed, this is
-// the first thing to re-check: drop a newer bundle at the path below, which
-// wins over the baked copy and needs no reflash.
-constexpr bridge::Endpoint kReportEndpoint = {
-    "crossplay.ma-r-s.com",
-    "TRIVIASYNC",
-    "CROSSPLAY_SITE_URL",
-    "/.crosspoint/trivia/.bridge-roots.pem",
-};
+// A flagged question is hidden on this device and nowhere else: CrossBoy sends
+// no reports. The queue file is kept only so an older card's queue still opens.
+
 // One byte: the difficulty filter. It lived only in the activity, which is
 // deleted on exit, so leaving Trivia and coming back silently put a player who
 // had chosen Level 4 back on "Any" with nothing on screen to say so.
@@ -347,20 +323,10 @@ bool TriviaActivity::queueMatchesPack() const {
   return reports_.isOpen() && meta_.valid && std::strcmp(reports_.packId(), meta_.id) == 0;
 }
 
-// The FLAGGED bit and the outbound copy, in that order. The bit is what the
-// player asked for and must land even when the queue cannot take the report.
-void TriviaActivity::fileReport(const uint32_t index, const trivia::Reason reason) {
+// The FLAGGED bit: the question is hidden on this device. Nothing is queued to
+// send anywhere.
+void TriviaActivity::fileReport(const uint32_t index, const trivia::Reason /*reason*/) {
   state_.setFlag(index, trivia::kFlagged);
-  if (!queueMatchesPack()) return;
-  if (reports_.full()) {
-    // The question is still hidden, which is what the player asked for. Only
-    // the outbound copy is lost, and it is worth a line in the log because
-    // nothing on screen says so.
-    LOG_ERR("TRIVIA", "Report queue is full (%u); question %u is hidden but not queued",
-            static_cast<unsigned>(trivia::kMaxQueuedReports), static_cast<unsigned>(index));
-    return;
-  }
-  reports_.add(index, reason);
 }
 
 namespace {
@@ -656,94 +622,9 @@ void TriviaActivity::compactReports() {
   if (meta_.valid) openReports(pack_.count(), g_packSource.size());
 }
 
-// SYNC: send what is queued, then ask what is published.
-//
-// THE ORDER IS THE DESIGN, not a preference. Reports go up FIRST, under the
-// pack id their own queue header carries. Fetching first would mean a pack
-// update could land while reports about the previous build were still on the
-// card, and the pack format's own residual (a same-count replacement keeps
-// pack.state) means nothing on the device could see that those indices now name
-// different questions. Uploading first closes that window entirely.
-//
-// The busy screen is painted BEFORE the work, one loop pass earlier, which is
-// XkcdActivity's pattern rather than a re-derivation of it: the panel is never
-// blank while the radio is up.
+// SYNC: ask what is published. The busy screen is painted BEFORE the work, one
+// loop pass earlier, so the panel is never blank while the radio is up.
 void TriviaActivity::runSync() {
-  showNotice("SYNCING", "Sending what you reported.", nullptr, 0);
-  requestUpdateAndWait();
-
-  uint32_t delivered = 0;
-  const uint32_t pending = reports_.isOpen() ? reports_.pending() : 0;
-  if (pending > 0) {
-    // Compact JSON, built by hand: a document this shape does not earn a
-    // serialiser, and the endpoint's own reader is a few lines for the same
-    // reason. The pack id comes from the QUEUE, never from the card -- that is
-    // what makes a queue filed against an older build still resolvable.
-    std::string body;
-    body.reserve(64 + pending * 24);
-    body += "{\"pack\":\"";
-    body += reports_.packId();
-    body += "\",\"count\":";
-    char num[16];
-    std::snprintf(num, sizeof(num), "%u", static_cast<unsigned>(reports_.packCount()));
-    body += num;
-    body += ",\"reports\":[";
-    // The exact range this request covers, snapshotted BEFORE it is built. Using
-    // count() again after the response would mark entries that were never in
-    // the body as delivered, and those reports would be lost with nothing
-    // anywhere recording it.
-    const uint32_t upTo = reports_.count();
-    uint32_t written = 0;
-    for (uint32_t i = reports_.sent(); i < upTo; ++i) {
-      uint32_t index = 0;
-      trivia::Reason reason = trivia::Reason::None;
-      if (!reports_.entry(i, index, reason)) continue;
-      if (index == trivia::kWithdrawnIndex) continue;  // taken back before it went
-      if (written > 0) body += ',';
-      std::snprintf(num, sizeof(num), "%u", static_cast<unsigned>(index));
-      body += "{\"i\":";
-      body += num;
-      if (reason != trivia::Reason::None) {
-        body += ",\"r\":\"";
-        body += trivia::reasonName(reason);
-        body += '"';
-      }
-      body += '}';
-      ++written;
-    }
-    body += "]}";
-
-    std::string response;
-    std::string message;
-    const int status =
-        written == 0 ? 200
-                     : bridge::request(kReportEndpoint, "POST", "/api/trivia", "",
-                                       reinterpret_cast<const uint8_t*>(body.data()), body.size(), response, message);
-    if (status >= 200 && status < 300) {
-      // Marks the entries that were BUILT INTO THIS REQUEST as sent, not the
-      // whole queue: a report filed while the request was in flight sits after
-      // this point and must survive its success.
-      reports_.markSent(upTo);
-      delivered = written;
-      LOG_INF("TRIVIA", "Sent %u report(s)", static_cast<unsigned>(delivered));
-      // Everything queued is now delivered, so the file is dropped and started
-      // again. That reopens it against the pack this card actually holds (a
-      // FOREIGN queue would otherwise stay foreign for the rest of the session
-      // and every later report would be discarded by fileReport's guard), and
-      // it releases the 64-entry cap, which is a LIFETIME cap per card without
-      // this because the file can never shrink.
-      compactReports();
-      // The settings line names the build; a sync can change it. Re-rendered
-      // here rather than on every paint, which would put an snprintf in the
-      // render path for a line that changes twice in a device's life.
-      describePack(packLine_, sizeof(packLine_));
-    } else {
-      // Nothing is marked, so they go again next time. A failed send must never
-      // cost a report: the player cannot file it twice.
-      LOG_ERR("TRIVIA", "Report upload failed (%d): %s", status, message.c_str());
-    }
-  }
-
   showNotice("SYNCING", "Checking for a newer pack.", nullptr, 0);
   requestUpdateAndWait();
 
@@ -759,16 +640,7 @@ void TriviaActivity::runSync() {
   char body[192];
   switch (trivia::compare(meta_, published)) {
     case trivia::Freshness::Current:
-      // Spelled out per branch rather than with a %s plural: a %s is an
-      // unbounded argument into a fixed buffer as far as host-tests/fmtwidth is
-      // concerned, and it is right that it cannot tell "" from a runaway
-      // pointer. Two literals cost nothing and make the width readable.
-      if (delivered == 1) {
-        std::snprintf(body, sizeof(body), "You have the newest questions. 1 report sent.");
-      } else {
-        std::snprintf(body, sizeof(body), "You have the newest questions. %u reports sent.",
-                      static_cast<unsigned>(delivered));
-      }
+      std::snprintf(body, sizeof(body), "You have the newest questions.");
       showNotice("UP TO DATE", body, "BACK", triviaui::ActionCloseSettings);
       break;
     case trivia::Freshness::Newer:
@@ -792,12 +664,7 @@ void TriviaActivity::runSync() {
       showNotice("DIFFERENT PACK", body, "GET IT", triviaui::ActionGetPack);
       break;
     case trivia::Freshness::NoManifest:
-      if (delivered == 1) {
-        std::snprintf(body, sizeof(body), "Could not check for a newer pack. 1 report sent.");
-      } else {
-        std::snprintf(body, sizeof(body), "Could not check for a newer pack. %u reports sent.",
-                      static_cast<unsigned>(delivered));
-      }
+      std::snprintf(body, sizeof(body), "Could not check for a newer pack.");
       showNotice("NOT CHECKED", body, "BACK", triviaui::ActionCloseSettings);
       break;
   }

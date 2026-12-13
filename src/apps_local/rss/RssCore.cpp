@@ -727,6 +727,149 @@ std::string plainLine(const std::string_view htmlish) {
   return out;
 }
 
+namespace {
+
+// Case-insensitive find of an opening tag "<name" followed by space, '>' or
+// '/', from `from`. npos when there is none.
+size_t findOpenTag(const std::string_view html, const std::string_view name, size_t from = 0) {
+  while (from < html.size()) {
+    const size_t lt = html.find('<', from);
+    if (lt == std::string_view::npos || lt + 1 + name.size() > html.size()) return std::string_view::npos;
+    bool match = true;
+    for (size_t k = 0; k < name.size(); ++k) {
+      if (lower(html[lt + 1 + k]) != name[k]) {
+        match = false;
+        break;
+      }
+    }
+    if (match) {
+      const size_t after = lt + 1 + name.size();
+      const char c = after < html.size() ? html[after] : '>';
+      if (c == '>' || c == '/' || std::isspace(static_cast<unsigned char>(c))) return lt;
+    }
+    from = lt + 1;
+  }
+  return std::string_view::npos;
+}
+
+// The last "</name>" at or after `from`, case-insensitive. npos when none.
+size_t findLastCloseTag(const std::string_view html, const std::string_view name, const size_t from) {
+  size_t best = std::string_view::npos;
+  size_t at = from;
+  while (at < html.size()) {
+    const size_t lt = html.find("</", at);
+    if (lt == std::string_view::npos || lt + 2 + name.size() > html.size()) break;
+    bool match = true;
+    for (size_t k = 0; k < name.size(); ++k) {
+      if (lower(html[lt + 2 + k]) != name[k]) {
+        match = false;
+        break;
+      }
+    }
+    if (match) best = lt;
+    at = lt + 2;
+  }
+  return best;
+}
+
+// The value of attribute `attr` inside the tag starting at `lt`, or "".
+std::string_view attrValue(const std::string_view html, const size_t lt, const std::string_view attr) {
+  const size_t gt = html.find('>', lt);
+  if (gt == std::string_view::npos) return {};
+  const std::string_view tag = html.substr(lt, gt - lt);
+  for (size_t i = 0; i + attr.size() < tag.size(); ++i) {
+    bool match = true;
+    for (size_t k = 0; k < attr.size(); ++k) {
+      if (lower(tag[i + k]) != attr[k]) {
+        match = false;
+        break;
+      }
+    }
+    if (!match) continue;
+    size_t j = i + attr.size();
+    while (j < tag.size() && std::isspace(static_cast<unsigned char>(tag[j]))) ++j;
+    if (j >= tag.size() || tag[j] != '=') continue;
+    ++j;
+    while (j < tag.size() && std::isspace(static_cast<unsigned char>(tag[j]))) ++j;
+    if (j >= tag.size()) return {};
+    const char q = tag[j];
+    if (q == '"' || q == '\'') {
+      const size_t end = tag.find(q, j + 1);
+      return tag.substr(j + 1, (end == std::string_view::npos ? tag.size() : end) - j - 1);
+    }
+    size_t end = j;
+    while (end < tag.size() && !std::isspace(static_cast<unsigned char>(tag[end]))) ++end;
+    return tag.substr(j, end - j);
+  }
+  return {};
+}
+
+}  // namespace
+
+std::vector<std::string> articleFromPage(const std::string_view html, const size_t maxBytes) {
+  std::string_view region = html;
+  for (const char* name : {"article", "main", "body"}) {
+    const size_t open = findOpenTag(html, name);
+    if (open == std::string_view::npos) continue;
+    const size_t close = findLastCloseTag(html, name, open);
+    region = html.substr(open, (close == std::string_view::npos ? html.size() : close) - open);
+    break;
+  }
+  // Menus, share bars and comment forms out, with their contents. Not nesting
+  // aware: an unclosed one runs to the end of the region, which only costs text
+  // the prose gate would likely have refused anyway.
+  std::string kept;
+  kept.reserve(region.size());
+  size_t at = 0;
+  while (at < region.size()) {
+    size_t cut = std::string_view::npos;
+    const char* cutName = nullptr;
+    for (const char* name : {"nav", "header", "footer", "aside", "form"}) {
+      const size_t open = findOpenTag(region, name, at);
+      if (open < cut) {
+        cut = open;
+        cutName = name;
+      }
+    }
+    if (cut == std::string_view::npos) {
+      kept.append(region.substr(at));
+      break;
+    }
+    kept.append(region.substr(at, cut - at));
+    std::string closeTag = "</";
+    closeTag += cutName;
+    size_t close = std::string_view::npos;
+    for (size_t i = cut; i + closeTag.size() <= region.size(); ++i) {
+      if (region[i] == '<' && region[i + 1] == '/' && startsWithFold(region.substr(i), closeTag)) {
+        close = i;
+        break;
+      }
+    }
+    if (close == std::string_view::npos) break;
+    const size_t gt = region.find('>', close);
+    at = gt == std::string_view::npos ? region.size() : gt + 1;
+  }
+  return paragraphsFromHtml(kept, maxBytes);
+}
+
+std::string pageTitle(const std::string_view html) {
+  size_t at = 0;
+  while ((at = findOpenTag(html, "meta", at)) != std::string_view::npos) {
+    const std::string_view prop = attrValue(html, at, "property");
+    if (prop == "og:title") {
+      const std::string_view content = attrValue(html, at, "content");
+      if (!content.empty()) return plainLine(content);
+    }
+    ++at;
+  }
+  const size_t open = findOpenTag(html, "title");
+  if (open == std::string_view::npos) return {};
+  const size_t gt = html.find('>', open);
+  if (gt == std::string_view::npos) return {};
+  const size_t close = html.find("</", gt);
+  return plainLine(html.substr(gt + 1, (close == std::string_view::npos ? html.size() : close) - gt - 1));
+}
+
 std::string joinParagraphs(const std::vector<std::string>& paragraphs) {
   std::string out;
   for (const std::string& paragraph : paragraphs) {

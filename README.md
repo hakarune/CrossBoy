@@ -24,7 +24,7 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, comics, a read-later queue, and two devices that play together |
 | **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **32 games and 13 apps**, six of the games
+Between them the shelf holds **32 games and 12 apps**, six of the games
 CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, and all of it is listed below -- you do not have to go and read
 their feature lists to find out what this firmware does.
@@ -216,7 +216,6 @@ leaving this page.
 | **Study**       | Anki decks with the FSRS scheduler, offline.                             |
 | **Hacker News** | The front page in a reading serif, articles kept on the card.            |
 | **xkcd**        | The archive, packed for the card and drawn one to one.                   |
-| **Instapaper**  | Your read-later queue, synced both ways: reading position and archiving. |
 | **Wallpapers**  | Pick an image on the card as the sleep screen, one tap to set it.        |
 | **Wikipedia**   | Fifty thousand articles on the card, read like a book, no internet.      |
 | **Calculator**  | A calculator with keys the size of a thumb, and the sums you already did. |
@@ -364,11 +363,15 @@ That is still a small field record, so if you install it, please
 
 Most of the shelf never touches the network. Of the parts that do:
 
-- **Reading positions sync to CrossPoint's own server by default.** That is
-  upstream's infrastructure rather than this fork's, inherited so that flashing
-  this firmware over CrossPoint does not orphan an existing sync. The address is a
-  setting and can be pointed at any KOSync server.
-- **Connections, Wordle, xkcd, Hacker News, Trivia and Instapaper**
+- **Nothing reports home.** There is no device report, heartbeat or usage
+  counting. Requests carry only the firmware version as their user agent.
+- **Reading-position sync has no default server.** It stays off until you type
+  a KOSync server's address. Whoever runs that server sees your username, which
+  books you read and how far, and your IP address, so a self-hosted one is the
+  private choice.
+- **Study sync has no default server either.** Put the address of your own
+  `server/study-bridge` in `/study/bridge.txt` to turn it on.
+- **Connections, Wordle, xkcd, Hacker News and Trivia**
   fetch what you ask them for, when you ask. Connections downloads the
   published puzzle archive in one go when you press the button for it, from a
   GitHub mirror rather than from the New York Times, and no build here ships
@@ -376,11 +379,14 @@ Most of the shelf never touches the network. Of the parts that do:
   York Times itself only for the day or two that mirror has not caught up with,
   never for a day after today; Trivia's question pack and xkcd's comics are downloaded once onto
   the card.
-- **Opening a Hacker News article sends its URL to a third party.** The story
-  list comes from the public [Algolia API](https://hn.algolia.com/api), and
-  opening an article proxies it through [r.jina.ai](https://r.jina.ai) to get
-  readable text back, so that service learns what you read. It is a choice, not
-  an accident, which is why it is written here.
+- **Articles linked from RSS and Hacker News are read on the device.** The
+  page is fetched from its own site and the article pulled out of it, so no
+  one in the middle learns what you read. If you want a stronger extractor
+  you can opt in by putting its URL prefix (for example `https://r.jina.ai/`)
+  in `/.crosspoint/reader-service.txt`. Jina AI / Elastic sees your real
+  public IP address alongside the exact URL of every article you open.
+- **Hacker News's story list comes from the public
+  [Algolia API](https://hn.algolia.com/api)**, a third party.
 - **File Transfer answers LocalSend on the local network** while its screen
   is open: it announces the device's player name by multicast on
   224.0.0.167:53317 and accepts files only after you press Accept. Nothing

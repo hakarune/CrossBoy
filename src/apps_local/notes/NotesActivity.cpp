@@ -15,9 +15,6 @@
 #include "../../util/DeviceHostname.h"
 #include "../../util/QrUtils.h"
 #include "../Shelf.h"
-#include "../live/LiveBridge.h"
-#include "../live/LiveEngine.h"
-#include "../live/LiveStore.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxIcons.h"
 #include "../ui/ToyboxTheme.h"
@@ -205,8 +202,6 @@ bool NotesActivity::isShownAsleep() const {
 }
 
 void NotesActivity::toggleAsleep() {
-  bool reportLiveOff = false;
-  std::string liveToken;
   notes::AsleepChoice current;
   const bool hadChoice = notes::readAsleep(current);
   if (isShownAsleep()) {
@@ -238,35 +233,10 @@ void NotesActivity::toggleAsleep() {
     SETTINGS.saveToFile();
     LOG_INF("NOTES", "'%s' shown while asleep (replaced sleep screen mode %d, quick resume on timeout %d)",
             openName_.c_str(), choice.previousMode, choice.previousQuickResume);
-    // Live and a note are mutually exclusive, as Live and a wallpaper are: left
-    // on, Live would go on waking the device for pictures the note hides, and
-    // the phone's page would go on saying they arrived. The pairing is kept.
-    live::State liveState;
-    if (live::load(liveState) && liveState.on) {
-      liveState.on = false;
-      live::save(liveState);
-      reportLiveOff = liveState.paired();
-      liveToken = liveState.deviceToken;
-      LOG_INF("NOTES", "a note is on the sleep screen, so Live is off; its pairing is kept");
-    }
   }
   view_ = View::Note;
   interactionsReady_ = false;
-  if (!reportLiveOff) {
-    requestUpdate();
-    return;
-  }
-  // Tell the phone's page, the way Wallpapers does, after the note is on the
-  // glass. A courtesy: the card already says off, so a failure here costs the
-  // page its "off on the reader" line and nothing else.
-  requestUpdateAndWait();
-  std::string message;
-  live::engine::RadioLease radio(message);
-  if (!radio.held()) {
-    LOG_INF("NOTES", "no radio to tell Live this reader is off; the website will work it out");
-    return;
-  }
-  live::reportOff(liveToken, message);
+  requestUpdate();
 }
 
 void NotesActivity::asleepRenamed(const std::string& from, const std::string& to) {

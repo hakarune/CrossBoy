@@ -748,6 +748,45 @@ void testDates() {
 
 // --- Text ----------------------------------------------------------------
 
+// A linked page read on the device: the article region, without the menus.
+void testArticleFromPage() {
+  const std::string page =
+      "<html><head><title>Fallback &amp; title</title>"
+      "<meta property=\"og:title\" content=\"The Real Headline\"></head><body>"
+      "<header><a href=/>Site name</a> Subscribe</header><nav>Home About</nav>"
+      "<div>Sidebar junk</div>"
+      "<article><h1>The Real Headline</h1><p>First paragraph of the story.</p>"
+      "<aside>Related links</aside><p>Second paragraph.</p>"
+      "<form>Leave a comment</form></article>"
+      "<footer>Copyright</footer></body></html>";
+  const std::vector<std::string> p = rss::articleFromPage(page);
+  const std::string all = rss::joinParagraphs(p);
+  CHECK(all.find("First paragraph of the story.") != std::string::npos);
+  CHECK(all.find("Second paragraph.") != std::string::npos);
+  CHECK(all.find("Subscribe") == std::string::npos);
+  CHECK(all.find("Home About") == std::string::npos);
+  CHECK(all.find("Sidebar junk") == std::string::npos);
+  CHECK(all.find("Related links") == std::string::npos);
+  CHECK(all.find("Leave a comment") == std::string::npos);
+  CHECK(all.find("Copyright") == std::string::npos);
+  CHECK_EQ(rss::pageTitle(page), std::string("The Real Headline"));
+
+  // No <article>: <main>; no <main>: <body>. Upper case tags too.
+  const std::string mainPage = "<BODY><NAV>Menu</NAV><MAIN><P>Main text.</P></MAIN><P>Outside.</P></BODY>";
+  const std::string mainText = rss::joinParagraphs(rss::articleFromPage(mainPage));
+  CHECK(mainText.find("Main text.") != std::string::npos);
+  CHECK(mainText.find("Outside.") == std::string::npos);
+  CHECK(mainText.find("Menu") == std::string::npos);
+  const std::string bodyText = rss::joinParagraphs(rss::articleFromPage("<body><p>Just body.</p></body>"));
+  CHECK(bodyText.find("Just body.") != std::string::npos);
+  // <title> when there is no og:title; a <header-ish> tag name is not <header>.
+  CHECK_EQ(rss::pageTitle("<title>Plain</title>"), std::string("Plain"));
+  const std::string near = rss::joinParagraphs(rss::articleFromPage("<body><headerline>Kept</headerline></body>"));
+  CHECK(near.find("Kept") != std::string::npos);
+  // An unclosed <nav> drops the rest of the region rather than crashing.
+  CHECK(rss::articleFromPage("<body><p>Before.</p><nav>never closed").size() == 1);
+}
+
 void testParagraphs() {
   const std::vector<std::string> p = rss::paragraphsFromHtml(
       "<div><h2>Head</h2><p>One &amp; <b>two</b>.<br>Three</p><figure><img src=x alt=\"no\">"
@@ -1001,6 +1040,7 @@ void testJsonString() {
 }  // namespace
 
 int main() {
+  testArticleFromPage();
   testRss2();
   testAtom();
   testRdf();

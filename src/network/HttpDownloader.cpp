@@ -10,7 +10,6 @@
 #include <string>
 #include <utility>
 
-#include "DeviceReport.h"
 #include "WifiPowerSaveGuard.h"
 
 extern "C" void wolfSSL_Arduino_Serial_Print(const char* const msg) { LOG_DBG("WOLFSSL", "%s", msg); }
@@ -70,20 +69,13 @@ void applyCommonClientSetup(freeink::SecureHttpClient& http, const std::string& 
   // setUserAgent replaces SecureHttpClient's built-in UA; addHeader would
   // append a second User-Agent header, which strict servers reject (aiohttp
   // answers 400 "Duplicate 'User-Agent' header found").
-  http.setUserAgent("CrossPlay-ESP32-" CROSSPOINT_VERSION);
-  if (!sameOrigin) return;
-  devreport::Header report[devreport::kHeaderCount];
-  const int reportHeaders = devreport::headersFor(url.c_str(), report);
-  for (int i = 0; i < reportHeaders; ++i) http.addHeader(report[i].name, report[i].value);
+  http.setUserAgent("CrossBoy-ESP32-" CROSSPOINT_VERSION);
 }
 
-// Ends a request: the status lastStatus() reads (-1 or 0 for no answer), and
-// the device report counts as delivered only when the answer came from the
-// origin the request started at.
+// Ends a request: the status lastStatus() reads (-1 or 0 for no answer).
 void closeRequest(const std::string& url, const int status, const bool sameOrigin) {
   g_lastStatus = status < 0 ? 0 : status;
   g_lastRedirected = !sameOrigin;
-  if (sameOrigin) devreport::delivered(url.c_str(), status);
 }
 
 // How often the abort poll is allowed to pump input. SecureHttpClient calls the

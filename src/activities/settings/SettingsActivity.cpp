@@ -116,9 +116,7 @@ constexpr size_t EXTRA_ROWS_PER_SECTION = 6;
 // belongs here -- triviaShowUsCentric is category-less, so it never reaches a
 // section at all. They sort below every CrossPoint row, action rows included;
 // see rebuildSettings() and LOCAL_SCOPE.md.
-bool isForkGeneralRow(const SettingInfo& setting) {
-  return setting.valuePtr == &CrossPointSettings::deviceReport || setting.valuePtr == &CrossPointSettings::devMode;
-}
+bool isForkGeneralRow(const SettingInfo& setting) { return setting.valuePtr == &CrossPointSettings::devMode; }
 }  // namespace
 
 void SettingsActivity::rebuildSettings() {

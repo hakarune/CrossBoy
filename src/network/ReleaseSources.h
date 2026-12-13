@@ -18,12 +18,8 @@
 // else's host, which a fork must not send its device reports to.
 //
 // That leaves GitHub alone, which is what the check asked before the site was
-// added, and the device reports nothing for it -- `devreport::reportsTo` is
-// false for every host outside `kOwnZone`. Nothing counts a CrossBoy update
-// check, which is the intended trade: there is no board to count it on.
-//
-// A pure header, so host-tests/devreport can pin the facts that matter: every
-// source here is CrossBoy's, and none of them is a host the device reports to.
+// added. CrossBoy sends no device reports anywhere, so nothing counts an
+// update check.
 
 namespace release_sources {
 

@@ -18,7 +18,6 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/forehead/ForeheadScreens.cpp \
   ../../src/apps_local/insider/InsiderCore.cpp \
   ../../src/apps_local/insider/InsiderScreens.cpp \
-  ../../src/apps_local/instapaper/InstapaperScreens.cpp \
   ../../src/apps_local/trivia/TriviaScreens.cpp \
   ../../src/apps_local/link/LinkScreens.cpp \
   ../../src/apps_local/study/StudyScreens.cpp \

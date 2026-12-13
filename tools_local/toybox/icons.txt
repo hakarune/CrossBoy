@@ -358,33 +358,8 @@ cat_story   = book-open
 cat_kids    = toy-brick         # a studded block, not a baby's head
 cat_tricky  = puzzle            # the one list with nothing you can point at
 
-# Instapaper, in APPS. `bookmark` -- a ribbon with a notch, and the only
-# downward pennant on the shelf. It has to separate from its NEIGHBOURS rather
-# than from the games: STUDY is letterforms, HACKER NEWS a folded broadsheet,
-# XKCD a stack of frames. A ribbon shares an
-# outline with none of them, and "saved to come back to" is exactly what the
-# app holds.
-#
-# Rejected: `book-marked` (a book with a ribbon -- the book half is GET BOOKS'
-# territory and the two would read as the same row at 32px), `scroll-text`
-# (a curl of paper that blurs shut at this size, already turned down once for
-# murdle's clue face), `clock` and `hourglass` (the hourglass is FOREHEAD's,
-# and "later" as a clock says timer rather than reading), `newspaper` (Hacker
-# News owns it, and two apps that both read as "a page of text" is the one
-# thing a 62px row cannot disambiguate).
-instapaper  = bookmark
-
 # Hacker News: the reader's band mark for a saved article.
 saved       = bookmark
-
-# Instapaper's account/disconnect control, on the queue footer beside SYNC.
-# `circle-user-round` is the classic account avatar -- a head inside a ring --
-# and it shares no outline with the bookmark ribbon it sits next to. It is a
-# secondary control, not a shelf mark, so it never has to separate from the
-# games; it only has to read as "your account" at 32px, which a bust in a
-# circle does. Spliced by hand into ToyboxIcons.h, never regenerated (see the
-# warning at the top of this file).
-account     = circle-user-round
 
 # The Wallpapers app. `image` is Lucide's framed picture -- a rounded rectangle
 # with a sun and a mountain line -- which is exactly what this app manages, and

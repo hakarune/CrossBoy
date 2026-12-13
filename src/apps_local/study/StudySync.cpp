@@ -13,7 +13,6 @@
 #include <SecureHttpClient.h>
 
 #include "StudySyncRoots.h"
-#include "network/DeviceReport.h"
 #else
 #include <unistd.h>
 
@@ -22,18 +21,36 @@
 
 namespace study {
 
-namespace {
-
-constexpr char kRootsOverridePath[] = "/study/.bridge-roots.pem";
-
-std::string bridgeBase() {
+std::string bridgeAddress() {
 #if !defined(FREEINK_NET_WOLFSSL)
   // Simulator: point tests at a local bridge with a throwaway account. The
   // real account must never receive a simulator's reviews.
   if (const char* env = std::getenv("STUDY_BRIDGE_URL")) return env;
 #endif
-  return std::string("https://") + kBridgeHost;
+  HalFile file;
+  if (!Storage.openFileForRead("STUDYSYNC", kBridgeAddressPath, file)) return "";
+  char buf[160] = {};
+  const int n = file.read(reinterpret_cast<uint8_t*>(buf), sizeof(buf) - 1);
+  file.close();
+  std::string url(buf, n > 0 ? static_cast<size_t>(n) : 0);
+  // First line only, trimmed; a BOM from a Windows editor is dropped too.
+  if (url.rfind("\xEF\xBB\xBF", 0) == 0) url.erase(0, 3);
+  const size_t eol = url.find_first_of("\r\n");
+  if (eol != std::string::npos) url.resize(eol);
+  while (!url.empty() && (url.back() == ' ' || url.back() == '\t' || url.back() == '/')) url.pop_back();
+  size_t lead = 0;
+  while (lead < url.size() && (url[lead] == ' ' || url[lead] == '\t')) ++lead;
+  url.erase(0, lead);
+  if (url.empty()) return url;
+  if (url.find("://") == std::string::npos) url = "http://" + url;
+  return url;
 }
+
+namespace {
+
+constexpr char kRootsOverridePath[] = "/study/.bridge-roots.pem";
+
+std::string bridgeBase() { return bridgeAddress(); }
 
 #if defined(FREEINK_NET_WOLFSSL)
 
@@ -82,20 +99,21 @@ bool insufficientHeap(std::string& message) {
   return false;
 }
 
-// The firmware version, which every request to one of our hosts carries the
-// way HttpDownloader's do; and the device report headers, when the toggle is
-// on. Version alone names no device. (BridgeHttp.cpp has this twin; see
-// docs/open-items.md for why Study still carries its own transport.)
-void identify(freeink::SecureHttpClient& http, const std::string& url) {
-  http.setUserAgent("CrossPlay-ESP32-" CROSSPOINT_VERSION);
-  devreport::Header report[devreport::kHeaderCount];
-  const int n = devreport::headersFor(url.c_str(), report);
-  for (int i = 0; i < n; ++i) http.addHeader(report[i].name, report[i].value);
+// The firmware version, as HttpDownloader's requests carry it. Version alone
+// names no device, and nothing else about the device is ever sent.
+// (BridgeHttp.cpp has this twin; see docs/open-items.md for why Study still
+// carries its own transport.)
+void identify(freeink::SecureHttpClient& http, const std::string& /*url*/) {
+  http.setUserAgent("CrossBoy-ESP32-" CROSSPOINT_VERSION);
 }
 
 // One request, buffered response. Returns HTTP status, 0 on transport error.
 int request(const char* method, const std::string& path, const std::string& token, const uint8_t* body, size_t bodyLen,
             std::string& response, std::string& message) {
+  if (!bridgeConfigured()) {
+    message = "No sync server is set. Put your bridge's address in /study/bridge.txt.";
+    return 0;
+  }
   if (insufficientHeap(message)) return 0;
   freeink::SecureHttpClient http;
   http.setCACert(caRoots());
@@ -110,7 +128,6 @@ int request(const char* method, const std::string& path, const std::string& toke
   identify(http, url);
   LOG_INF("STUDYSYNC", "%s %s (verified TLS)", method, path.c_str());
   const int status = body ? http.sendRequest(method, body, bodyLen) : http.sendRequest(method, std::string());
-  devreport::delivered(url.c_str(), status);
   if (status <= 0) {
     LOG_ERR("STUDYSYNC", "%s %s failed: %d", method, path.c_str(), status);
     message = "Could not reach the sync service. Check Wi-Fi and try again.";
@@ -170,7 +187,6 @@ bool streamToFile(const std::string& path, const std::string& token, const std::
       [&]() { return cancel && *cancel; });
   http.end();
   out.close();
-  devreport::delivered(url.c_str(), status);
   if (cancel && *cancel) {
     message = "Stopped.";
     return false;
@@ -365,9 +381,7 @@ bool saveBridgeState(const BridgeState& state) {
   return writeBridgeStateFile(raw);
 }
 
-std::string StudySync::pairUrl(const std::string& code) {
-  return std::string("https://") + kBridgeHost + "/pair#" + code;
-}
+std::string StudySync::pairUrl(const std::string& code) { return bridgeBase() + "/pair#" + code; }
 
 bool StudySync::pairStart(PairStart& out, std::string& message) {
   std::string response;

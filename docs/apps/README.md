@@ -17,7 +17,6 @@ upstream's and covers the reader, not these.
 | | |
 | --- | --- |
 | [`study.md`](study.md) | Anki decks on the reader: the deck, the scheduler, and what a review does. |
-| [`instapaper.md`](instapaper.md) | The read-later queue and how it syncs. |
 | [`trivia.md`](trivia.md) | The question app, and where the questions come from. |
 | [`rss.md`](rss.md) | Feeds added from a phone, read as text, refreshed only when the app opens. |
 | [`weather.md`](weather.md) | Today and six days from Open-Meteo, read only when the app opens, kept for when it cannot be. |
@@ -80,7 +79,6 @@ than as history; only some carry a marker saying so at the top.
 | | |
 | --- | --- |
 | [`hackernews-saved-port.md`](hackernews-saved-port.md) | The saved-articles shelf. |
-| [`instapaper-plan.md`](instapaper-plan.md) | The queue, the sync, and what it costs. |
 | [`study-installer-plan.md`](study-installer-plan.md) | The browser page that converts a deck. |
 | [`study-sync-bridge-plan.md`](study-sync-bridge-plan.md) | Every device syncs, nobody runs a server. |
 | [`study-syncflow-ui.md`](study-syncflow-ui.md) | The sync flow rework. |

@@ -730,7 +730,7 @@ fui::Rect buildInstall(toybox::Screen& screen, const InstallModel& model) {
   // The one string that has to be read off the glass and typed: the reading
   // face, bold (the built-in reading cut has no bold, so there it draws
   // regular). It has no space to wrap at, so one line of it ended in an
-  // ellipsis on the panel ("crossplay.ma-r-s.com/wikipe..."); the host goes
+  // ellipsis on the panel ("hakarune.github.io/CrossBoy/wik..."); the host goes
   // on one line and the path on the next, each whole.
   const char* url = model.url ? model.url : "";
   const char* slash = strchr(url, '/');

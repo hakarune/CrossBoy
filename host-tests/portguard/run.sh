@@ -32,16 +32,15 @@ PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); echo "  ok   $1"; }
 bad() { FAIL=$((FAIL+1)); echo "  FAIL $1"; }
 
-READ_PG="$ROOT/server/read-bridge/tests/portguard.py"
 STUDY_PG="$ROOT/server/study-bridge/tests/portguard.py"
-for p in "$READ_PG" "$STUDY_PG"; do
+for p in "$STUDY_PG"; do
   [ -f "$p" ] || { bad "missing $p"; echo "$((PASS+FAIL)) checks, $FAIL failed"; exit 1; }
 done
 
 # --- the shared python guard, driven directly -----------------------------
 echo "portguard.py (the guard the four CI harnesses import)"
-for PG in "$READ_PG" "$STUDY_PG"; do
-  label="$(basename "$(dirname "$(dirname "$PG")")")"   # read-bridge / study-bridge
+for PG in "$STUDY_PG"; do
+  label="$(basename "$(dirname "$(dirname "$PG")")")"   # study-bridge
 
   # 1. a free port is allowed through.
   if python3 - "$PG" <<'PY'
@@ -118,7 +117,7 @@ if ! command -v nc >/dev/null 2>&1 || { nc -h 2>&1 || true; } | grep -qi busybox
     echo "  SKIP  no netcat with -z on PATH; sim_stack.sh's nc-based guard cannot be exercised"
   fi
 else
-  for SS in "$ROOT/server/read-bridge/tests/sim_stack.sh" "$ROOT/server/study-bridge/tests/sim_stack.sh"; do
+  for SS in "$ROOT/server/study-bridge/tests/sim_stack.sh"; do
     label="$(basename "$(dirname "$(dirname "$SS")")")"
     [ -f "$SS" ] || { bad "$label: missing $SS"; continue; }
     # Lift require_free_port() by text: one brace-balanced block from the

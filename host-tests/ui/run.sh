@@ -53,7 +53,6 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/rss/RssScreens.cpp \
   ../../src/apps_local/hex/HexScreens.cpp \
   ../../src/apps_local/hex/HexCore.cpp \
-  ../../src/apps_local/instapaper/InstapaperScreens.cpp \
   ../../src/apps_local/insider/InsiderCore.cpp \
   ../../src/apps_local/insider/InsiderScreens.cpp \
   ../../src/apps_local/knucklebones/KnucklebonesScreens.cpp \
