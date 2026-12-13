@@ -73,15 +73,30 @@ refused.
 
 ### Playing other people
 
-There is no free public Mahjong server to join, so MAHJONG is against the
-device only. Two ways it could grow: the open mjai protocol (bots and a
-self-hosted server speak it), or PLAY NEARBY between devices as Chess and Go
-already do.
+PLAY NEARBY plays a match between two devices over the same link as Chess and
+Go: the two of you sit across the table from each other, with a device player
+on either side, for eight hands at NORMAL. There is no free public Mahjong
+server to join.
+
+A table is too big for the link's 192-byte packet (the wall alone is 136
+tiles), so the packet carries how the hand began (the wall's seed, the dealer,
+the scores) and every decision either person has made since. Each device
+replays the hand from that, which works because the device players have no
+randomness of their own. Each device turns the table so its own person sits at
+the bottom; the device players break ties by seat wind, not seat number, so
+both devices see the same moves. Whoever has a decision holds the turn, and
+the device that has it when a hand ends deals the next.
+
+| File                 | Knows about                           |
+| -------------------- | ------------------------------------- |
+| `MahjongLink.h`      | MahjongCore: freestanding C++17       |
 
 ## Tests
 
 `host-tests/mahjong/run.sh` runs both cores: Solitaire's deals, taps, undo,
 shuffle and save; Mahjong's hand analysis, scoring, claims, illegal moves, the
 save's tile audit, and 300 whole hands played out by the device in every seat
-with the scores checked to sum to zero. The screens are in
+with the scores checked to sum to zero; and 40 nearby matches played through
+the link, checking after every decision that both devices hold the same table
+turned two seats. The screens are in
 `host-tests/ui/mahjong_ui.inc`.

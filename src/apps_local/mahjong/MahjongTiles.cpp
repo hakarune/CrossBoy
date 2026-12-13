@@ -161,6 +161,37 @@ void drawHonour(toybox::Screen& screen, const fui::Rect& face, const fui::Rect& 
   if (labels) centred(screen, cx, labelY, face.width, kDragonNames[rank - 1], toybox::kSmallFont);
 }
 
+// The index in the face's top-left corner, the way Western-printed sets carry
+// one: the number on a suited tile, the compass letter on a wind. The drawings
+// write numbers and winds in Chinese, and this is what lets someone who does
+// not read them play. Dragons carry none: theirs are three different pictures.
+// Drawn on a paper patch so it reads wherever it overlaps the drawing.
+void cornerIndex(toybox::Screen& screen, const fui::Rect& face, const uint8_t kind, const bool ringed) {
+  const Suit suit = suitOf(kind);
+  if (suit == Suit::Dragon || face.width < 28) return;
+  const int rank = rankOf(kind);
+  char text[2] = {suit == Suit::Wind ? kWindLetters[rank - 1][0] : static_cast<char>('0' + rank), 0};
+  fui::TextStyle style;
+  style.font = toybox::kTileFont;
+  style.align = fui::TextAlign::Left;
+  style.maxLines = 1;
+  const int16_t width = screen.target().measureText(style.font, text, style).width;
+  // toybox_10: the capitals' ink starts 4px into the 21px line box and is 13px
+  // tall (toybox::kTileCut), so this puts the ink 4px inside the frame -- or
+  // inside the ring, which a hint or a claimed tile draws from 3px to 6px in.
+  const int16_t inset = ringed ? 8 : 4;
+  const int16_t left = static_cast<int16_t>(face.x + inset);
+  const int16_t capTop = static_cast<int16_t>(face.y + inset);
+  const int16_t inkTop = static_cast<int16_t>(toybox::kTileCut.ascender - toybox::kTileCut.inkHeight);
+  screen.target().fill(
+      fui::makeRect(static_cast<int16_t>(left - 1), static_cast<int16_t>(capTop - 1), static_cast<int16_t>(width + 2),
+                    static_cast<int16_t>(toybox::kTileCut.inkHeight + 2)),
+      kPaper);
+  screen.target().text(fui::makeRect(left, static_cast<int16_t>(capTop - inkTop), static_cast<int16_t>(width + 2),
+                                     toybox::kTileCut.lineHeight),
+                       text, style);
+}
+
 }  // namespace
 
 void tileName(const uint8_t kind, char* out, const int size) {
@@ -216,6 +247,7 @@ void drawTile(toybox::Screen& screen, const freeink::ui::Rect& face, const uint8
     ref.width = kArtW[size];
     ref.height = kArtH[size];
     screen.target().bitmap(inner, ref, fui::BitmapMode::Center, kInk);
+    cornerIndex(screen, face, kind, mark == Mark::Ringed);
     return;
   }
   switch (suitOf(kind)) {

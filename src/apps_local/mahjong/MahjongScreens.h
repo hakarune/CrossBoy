@@ -25,7 +25,7 @@ enum : fui::ActionId {
 };
 
 enum class View : uint8_t { Menu, Table, HowTo };
-enum class MenuRow : int { Play = 0, NewMatch, Level, HowTo, Count };
+enum class MenuRow : int { Play = 0, NewMatch, PlayNearby, Level, HowTo, Count };
 
 struct Model {
   const mj4::Game* game = nullptr;
@@ -33,6 +33,12 @@ struct Model {
   // The tile the player has picked in their hand, as a slot, or -1.
   int selected = -1;
   bool saveFailed = false;
+  // A nearby match: the person across the table is `across`, and this device
+  // may act only on its turn (yourTurn). Null across means a solo game.
+  const char* across = nullptr;
+  bool yourTurn = true;
+  // The other device has not dealt the first hand yet.
+  bool waitingDeal = false;
 };
 
 // The player's hand as shown: concealed tiles in suit order, with the tile just
@@ -63,6 +69,9 @@ fui::Rect slotRect(const TableGeometry& g, int slot, int count, bool drawnLast);
 
 const char* levelLabel(mj4::Level level);
 const char* seatName(int seat);
+// Whether the table is waiting on this device's person: their own turn, or a
+// claim they are being asked about.
+bool yourDecision(const mj4::Game& game);
 
 void build(toybox::Screen& screen, const Model& model);
 

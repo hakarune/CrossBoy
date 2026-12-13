@@ -9,6 +9,7 @@
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxSeed.h"
 #include "../ui/ToyboxTheme.h"
 
 namespace {
@@ -32,7 +33,9 @@ void MahjongActivity::load() {
 }
 
 void MahjongActivity::save() {
-  if (!game.started) return;
+  // A match lives in the link's state, not the save: the save is the solo game,
+  // and it is put back when the match ends.
+  if (!game.started || inMatch()) return;
   if (!Storage.ensureDirectoryExists("/.crosspoint")) {
     saveFailed = true;
     return;
@@ -68,6 +71,10 @@ void MahjongActivity::goTo(const mj4ui::View next) {
 }
 
 void MahjongActivity::goBack() {
+  if (inMatch()) {
+    leaveLink();
+    return;
+  }
   if (view == mj4ui::View::Menu) {
     save();
     shelf::leave(renderer, mappedInput);
@@ -91,6 +98,97 @@ void MahjongActivity::playDevice() {
   save();
 }
 
+void MahjongActivity::move(const uint8_t m) {
+  if (!mj4ui::yourDecision(game)) return;
+  if (inMatch() && !linkYourTurn()) return;
+  if (!mj4link::apply(game, m)) return;
+  if (inMatch()) mj4link::append(match, m);
+  playDevice();
+  if (inMatch()) passIfTheirs();
+  requestUpdate();
+}
+
+void MahjongActivity::passIfTheirs() {
+  // Still this device's decision (a claim, then the turn it gives): keep the
+  // link's turn. Otherwise the other device needs the log, either to decide or
+  // to see how the hand ended -- and then it deals the next one.
+  if (mj4ui::yourDecision(game)) return;
+  play.play(match);
+}
+
+void MahjongActivity::nextHand() {
+  if (game.phase != mj4::Phase::Over) return;
+  if (!inMatch()) {
+    mj4::startHand(game);
+    playDevice();
+    requestUpdate();
+    return;
+  }
+  if (!linkYourTurn() || mj4link::matchOver(match)) return;
+  mj4link::nextHand(match, game, turn);
+  mj4link::replay(match, turn, game);
+  selected = -1;
+  passIfTheirs();
+  requestUpdate();
+}
+
+const char* MahjongActivity::linkHeadline() const {
+  if (linkPhase() == linkplay::PlayBase::Phase::Searching) return "LOOKING FOR A PLAYER";
+  if (!matchGameOver()) return "MAHJONG";
+  const int mine = game.players[0].score;
+  const int theirs = game.players[2].score;
+  if (mine == theirs) return "LEVEL SCORES";
+  return mine > theirs ? "YOU WIN" : "THEY WIN";
+}
+
+void MahjongActivity::onMatchStart(const bool goesFirst) {
+  // Only the leader deals: the wall is random, so the two devices cannot both
+  // start and agree. The other device waits for the first packet, which holds
+  // the seed, and replays the hand from it.
+  turn = goesFirst ? 0 : mj4link::kGuestTurn;
+  game = mj4::Game{};
+  selected = -1;
+  dealt = goesFirst;
+  if (goesFirst) {
+    mj4link::beginMatch(match, toybox::seed(), mj4::Level::Normal);
+    mj4link::replay(match, turn, game);
+    passIfTheirs();
+  }
+  goTo(mj4ui::View::Table);
+}
+
+bool MahjongActivity::takeOpponentState() {
+  // Replayed into a scratch table first: a log that does not fit the hand is a
+  // packet from another build, and it is refused rather than half-applied.
+  mj4link::State arriving;
+  if (!play.takeOpponent(arriving)) return false;
+  mj4::Game table;
+  if (!mj4link::replay(arriving, turn, table)) {
+    LOG_ERR("MAHJONG", "rejected a hand that does not replay");
+    return false;
+  }
+  match = arriving;
+  game = table;
+  dealt = true;
+  selected = -1;
+  return true;
+}
+
+void MahjongActivity::onRematch() { onMatchStart(play.goesFirst()); }
+
+void MahjongActivity::onLinkEnded() {
+  load();
+  view = mj4ui::View::Menu;
+  selected = -1;
+  requestUpdate();
+}
+
+bool MahjongActivity::matchGameOver() const {
+  return dealt && game.phase == mj4::Phase::Over && game.hands >= mj4link::kMatchHands;
+}
+
+void MahjongActivity::onMatchEnded() { goTo(mj4ui::View::Table); }
+
 void MahjongActivity::tapHand(const int x, const int y) {
   uint8_t tiles[18];
   bool drawnLast = false;
@@ -99,8 +197,7 @@ void MahjongActivity::tapHand(const int x, const int y) {
   if (slot < 0) return;
   if (game.phase == mj4::Phase::Act && game.turn == 0 && slot == selected) {
     // A second tap on the picked tile discards it.
-    if (mj4::playerDiscard(game, tiles[slot])) playDevice();
-    requestUpdate();
+    move(tiles[slot]);
     return;
   }
   selected = slot == selected ? -1 : slot;
@@ -124,16 +221,17 @@ void MahjongActivity::claimChow() {
       }
     }
   }
-  if (mj4::playerClaim(game, mj4::Claim::Chow, base)) playDevice();
+  move(static_cast<uint8_t>(mj4link::move::kChow + base));
 }
 
-void MahjongActivity::loop() {
+void MahjongActivity::gameLoop() {
   namespace fui = freeink::ui;
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     goBack();
     return;
   }
+  if (inMatch() && !linkYourTurn() && takeOpponentState()) requestUpdate();
 
   fui::InputSnapshot input;
   int tapX = 0;
@@ -157,44 +255,28 @@ void MahjongActivity::loop() {
       uint8_t tiles[18];
       bool drawnLast = false;
       const int count = mj4ui::handTiles(game, tiles, drawnLast);
-      if (selected >= 0 && selected < count && mj4::playerDiscard(game, tiles[selected])) playDevice();
-      requestUpdate();
+      if (selected >= 0 && selected < count) move(tiles[selected]);
       return;
     }
     case mj4ui::ActionWin:
-      if (game.phase == mj4::Phase::PlayerClaim) {
-        mj4::playerClaim(game, mj4::Claim::Win);
-      } else {
-        mj4::playerSelfDraw(game);
-      }
-      save();
-      selected = -1;
-      requestUpdate();
+      move(game.phase == mj4::Phase::PlayerClaim ? mj4link::move::kWin : mj4link::move::kSelfDraw);
       return;
     case mj4ui::ActionKong:
-      if (game.phase == mj4::Phase::PlayerClaim) {
-        if (mj4::playerClaim(game, mj4::Claim::Kong)) playDevice();
-      } else if (mj4::playerKong(game, static_cast<uint8_t>(event.value))) {
-        playDevice();
-      }
-      requestUpdate();
+      move(game.phase == mj4::Phase::PlayerClaim ? mj4link::move::kClaimKong
+                                                 : static_cast<uint8_t>(mj4link::move::kKong + event.value));
       return;
     case mj4ui::ActionPung:
-      if (mj4::playerClaim(game, mj4::Claim::Pung)) playDevice();
-      requestUpdate();
+      move(mj4link::move::kPung);
       return;
     case mj4ui::ActionChow:
       claimChow();
       requestUpdate();
       return;
     case mj4ui::ActionPass:
-      if (mj4::playerClaim(game, mj4::Claim::Pass)) playDevice();
-      requestUpdate();
+      move(mj4link::move::kPass);
       return;
     case mj4ui::ActionNextHand:
-      mj4::startHand(game);
-      playDevice();
-      requestUpdate();
+      nextHand();
       return;
     case mj4ui::ActionMenuRow:
       switch (static_cast<mj4ui::MenuRow>(event.value)) {
@@ -207,6 +289,10 @@ void MahjongActivity::loop() {
           return;
         case mj4ui::MenuRow::NewMatch:
           newMatch();
+          return;
+        case mj4ui::MenuRow::PlayNearby:
+          save();
+          enterLink(linkplay::GameId::Mahjong);
           return;
         case mj4ui::MenuRow::Level:
           game.level = game.level == mj4::Level::Easy ? mj4::Level::Normal : mj4::Level::Easy;
@@ -221,6 +307,10 @@ void MahjongActivity::loop() {
       }
       return;
     case mj4ui::ActionDone:
+      if (inMatch()) {
+        leaveLink();
+        return;
+      }
       goTo(mj4ui::View::Menu);
       return;
     default:
@@ -228,7 +318,7 @@ void MahjongActivity::loop() {
   }
 }
 
-void MahjongActivity::render(RenderLock&&) {
+void MahjongActivity::gameRender() {
   namespace fui = freeink::ui;
 
   renderer.clearScreen();
@@ -245,6 +335,11 @@ void MahjongActivity::render(RenderLock&&) {
   model.view = view;
   model.selected = selected;
   model.saveFailed = saveFailed;
+  if (inMatch()) {
+    model.across = opponentName();
+    model.yourTurn = linkYourTurn() && !matchGameOver();
+    model.waitingDeal = !dealt;
+  }
   mj4ui::build(surface, model);
 
   interactionsReady = true;

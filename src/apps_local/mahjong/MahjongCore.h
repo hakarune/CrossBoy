@@ -19,7 +19,9 @@
 //     unless the dealer wins.
 //
 // Seat 0 is the player. Play runs 0, 1, 2, 3: seat 1 sits on the player's
-// right, 2 across, 3 on the left, so the player chows seat 3's discards.
+// right, 2 across, 3 on the left, so the player chows seat 3's discards. In a
+// nearby match seat 2 is the other person (Game::humans), and each device plays
+// the same hand turned so that its own person is seat 0 (see MahjongLink.h).
 
 #include <cstddef>
 #include <cstdint>
@@ -54,7 +56,7 @@ enum class Phase : uint8_t {
   Draw,         // the seat to play draws next
   Act,          // the seat to play holds 3n+2 tiles and must discard (or win, or kong)
   Claims,       // a discard is on the table: the other seats may claim it
-  PlayerClaim,  // ...and the player has a claim to accept or pass
+  PlayerClaim,  // ...and a person (Game::asking) has a claim to accept or pass
   Over,         // the hand is finished: won, or drawn when the wall ran out
 };
 
@@ -100,6 +102,16 @@ struct Game {
   bool started = false;
   Result result;
   uint32_t rng = 1;
+  // Which seats a person plays, one bit each: seat 0 alone, or seats 0 and 2 in
+  // a nearby match. Every other seat is a device player.
+  uint8_t humans = 1;
+  // The person being asked about the discard on the table, during PlayerClaim.
+  uint8_t asking = kNoSeat;
+  // Each person's answer to that discard (a Claim, or kUnasked) and the chow
+  // they chose. Collected from everyone with a claim before any is settled, so a
+  // win across the table still beats a pung beside you.
+  uint8_t answer[kSeats] = {0xFF, 0xFF, 0xFF, 0xFF};
+  uint8_t answerBase[kSeats] = {};
 };
 
 // The seat wind of a seat this hand: 0 east, 1 south, 2 west, 3 north.
@@ -108,6 +120,9 @@ inline int handSize(const Player& p) {
   int n = 0;
   for (const uint8_t c : p.counts) n += c;
   return n;
+}
+inline bool isHuman(const Game& game, const int seat) {
+  return seat >= 0 && seat < kSeats && ((game.humans >> seat) & 1);
 }
 inline int wallLeft(const Game& game) { return game.wallEnd > game.wallPos ? game.wallEnd - game.wallPos : 0; }
 
@@ -133,11 +148,11 @@ struct Options {
   uint8_t chows[3]{};
   uint8_t chowCount = 0;
 };
-// What seat 0 may do with the discard on the table.
-Options claimOptions(const Game& game);
-// Whether seat 0, on its own turn, may declare a win or a concealed kong.
-bool canSelfDraw(const Game& game);
-int concealedKongs(const Game& game, uint8_t* kinds);  // fills up to 4
+// What `seat` may do with the discard on the table.
+Options claimOptions(const Game& game, int seat = 0);
+// Whether `seat`, on its own turn, may declare a win or a concealed kong.
+bool canSelfDraw(const Game& game, int seat = 0);
+int concealedKongs(const Game& game, uint8_t* kinds, int seat = 0);  // fills up to 4
 
 // --- moves -------------------------------------------------------------------
 
@@ -146,16 +161,20 @@ int concealedKongs(const Game& game, uint8_t* kinds);  // fills up to 4
 // over.
 bool step(Game& game);
 
-bool playerDiscard(Game& game, uint8_t kind);
-bool playerSelfDraw(Game& game);
-bool playerKong(Game& game, uint8_t kind);
+// A person's moves on their own turn. Each checks it is `seat`'s turn and that
+// `seat` is a person's.
+bool playerDiscard(Game& game, uint8_t kind, int seat = 0);
+bool playerSelfDraw(Game& game, int seat = 0);
+bool playerKong(Game& game, uint8_t kind, int seat = 0);
 
 // The discard the device would make from `seat`'s hand: what its players do,
 // and what the tests use to play seat 0.
 uint8_t suggestDiscard(const Game& game, int seat);
 
 enum class Claim : uint8_t { Pass, Win, Pung, Kong, Chow };
-// The player's answer to a discard; `chowBase` picks the chow.
+constexpr uint8_t kUnasked = 0xFF;
+// The answer of the person being asked (Game::asking); `chowBase` picks the
+// chow. Settles the discard once nobody else is left to ask.
 bool playerClaim(Game& game, Claim claim, uint8_t chowBase = 0);
 
 // --- save --------------------------------------------------------------------

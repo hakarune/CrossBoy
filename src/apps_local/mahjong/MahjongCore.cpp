@@ -163,6 +163,8 @@ void doDiscard(Game& game, const int seat, const uint8_t kind) {
   game.discarder = static_cast<uint8_t>(seat);
   game.drawn = mahjong::kNoKind;
   game.phase = Phase::Claims;
+  game.asking = kNoSeat;
+  for (uint8_t& a : game.answer) a = kUnasked;
 }
 
 // A kong (claimed or concealed) draws its replacement from the back.
@@ -234,7 +236,9 @@ uint8_t chooseDiscard(const Game& game, const int seat) {
   int bestWait = -1;
   int bestTie = -1;
   uint8_t best = mahjong::kNoKind;
-  uint32_t rng = game.rng ^ (static_cast<uint32_t>(seat) * 2654435761u) ^ game.wallPos;
+  // Mixed with the seat's WIND, not its number: a nearby match plays the same
+  // hand on two devices turned two seats apart, and both must break ties alike.
+  uint32_t rng = game.rng ^ (static_cast<uint32_t>(seatWind(game, seat)) * 2654435761u) ^ game.wallPos;
   for (int k = 0; k < K; ++k) {
     if (c[k] == 0) continue;
     --c[k];
@@ -339,12 +343,16 @@ bool completesWith(const Player& p, const uint8_t t) {
 }
 
 // Everyone's answer to the discard, the player's included, in priority order.
-void resolveClaims(Game& game, const Claim playerClaim, const uint8_t chowBase) {
+// Settles the discard on the table from the device players' wishes and the
+// people's answers (Game::answer), by the rules' priority: the nearest win, then
+// a kong or pung, then the next seat's chow.
+void resolveClaims(Game& game) {
   const int d = game.discarder;
   const uint8_t t = game.discard;
+  const auto said = [&](const int s, const Claim c) { return game.answer[s] == static_cast<uint8_t>(c); };
   for (int i = 1; i < kSeats; ++i) {
     const int s = (d + i) % kSeats;
-    const bool wants = s == 0 ? playerClaim == Claim::Win : completesWith(game.players[s], t);
+    const bool wants = isHuman(game, s) ? said(s, Claim::Win) : completesWith(game.players[s], t);
     if (wants && completesWith(game.players[s], t)) {
       Player& from = game.players[d];
       if (from.discardCount > 0) --from.discardCount;
@@ -356,13 +364,13 @@ void resolveClaims(Game& game, const Claim playerClaim, const uint8_t chowBase) 
   }
   for (int i = 1; i < kSeats; ++i) {
     const int s = (d + i) % kSeats;
-    if (s == 0) {
-      if (playerClaim == Claim::Kong && game.players[0].counts[t] >= 3 && wallLeft(game) > 0) {
-        takeDiscard(game, 0, MeldType::Kong, t);
+    if (isHuman(game, s)) {
+      if (said(s, Claim::Kong) && game.players[s].counts[t] >= 3 && wallLeft(game) > 0) {
+        takeDiscard(game, s, MeldType::Kong, t);
         return;
       }
-      if (playerClaim == Claim::Pung && game.players[0].counts[t] >= 2) {
-        takeDiscard(game, 0, MeldType::Pung, t);
+      if (said(s, Claim::Pung) && game.players[s].counts[t] >= 2) {
+        takeDiscard(game, s, MeldType::Pung, t);
         return;
       }
       continue;
@@ -377,15 +385,10 @@ void resolveClaims(Game& game, const Claim playerClaim, const uint8_t chowBase) 
     }
   }
   const int nextSeat = (d + 1) % kSeats;
-  if (nextSeat == 0) {
-    if (playerClaim == Claim::Chow) {
-      const Options options = claimOptions(game);
-      for (int n = 0; n < options.chowCount; ++n) {
-        if (options.chows[n] == chowBase) {
-          takeDiscard(game, 0, MeldType::Chow, chowBase);
-          return;
-        }
-      }
+  if (isHuman(game, nextSeat)) {
+    if (said(nextSeat, Claim::Chow)) {
+      takeDiscard(game, nextSeat, MeldType::Chow, game.answerBase[nextSeat]);
+      return;
     }
   } else {
     const int base = aiWantsChow(game, nextSeat);
@@ -397,6 +400,27 @@ void resolveClaims(Game& game, const Claim playerClaim, const uint8_t chowBase) 
   game.discard = mahjong::kNoKind;
   game.turn = static_cast<uint8_t>(nextSeat);
   game.phase = Phase::Draw;
+}
+
+Options optionsFor(const Game& game, int seat);
+
+// Asks the next person who has a claim and has not answered, in turn order
+// from the discarder; settles the discard once there is nobody left to ask.
+void advanceClaims(Game& game) {
+  const int d = game.discarder;
+  for (int i = 1; i < kSeats; ++i) {
+    const int s = (d + i) % kSeats;
+    if (!isHuman(game, s) || game.answer[s] != kUnasked) continue;
+    const Options o = optionsFor(game, s);
+    if (o.win || o.pung || o.kong || o.chowCount > 0) {
+      game.asking = static_cast<uint8_t>(s);
+      game.phase = Phase::PlayerClaim;
+      return;
+    }
+    game.answer[s] = static_cast<uint8_t>(Claim::Pass);
+  }
+  game.asking = kNoSeat;
+  resolveClaims(game);
 }
 
 bool hasPung(const Player& p, const uint8_t kind) {
@@ -536,18 +560,18 @@ void startHand(Game& game) {
   game.started = true;
 }
 
-Options claimOptions(const Game& game) {
+namespace {
+
+Options optionsFor(const Game& game, const int seat) {
   Options o;
-  if ((game.phase != Phase::Claims && game.phase != Phase::PlayerClaim) || game.discarder == 0 || game.discard >= K) {
-    return o;
-  }
-  const Player& p = game.players[0];
+  if (game.discarder == seat || game.discard >= K || seat < 0 || seat >= kSeats) return o;
+  const Player& p = game.players[seat];
   const uint8_t t = game.discard;
   o.win = completesWith(p, t);
   if (p.meldCount < kMaxMelds) {
     o.pung = p.counts[t] >= 2;
     o.kong = p.counts[t] >= 3 && wallLeft(game) > 0;
-    if ((game.discarder + 1) % kSeats == 0 && t < 27) {
+    if ((game.discarder + 1) % kSeats == seat && t < 27) {
       for (int base = t - 2; base <= t; ++base) {
         if (base < 0 || !chowStart(base) || base / 9 != t / 9) continue;
         bool ok = true;
@@ -561,14 +585,21 @@ Options claimOptions(const Game& game) {
   return o;
 }
 
-bool canSelfDraw(const Game& game) {
-  if (game.phase != Phase::Act || game.turn != 0 || game.drawn >= K) return false;
-  return isComplete(game.players[0].counts, game.players[0].meldCount);
+}  // namespace
+
+Options claimOptions(const Game& game, const int seat) {
+  if (game.phase != Phase::Claims && game.phase != Phase::PlayerClaim) return Options{};
+  return optionsFor(game, seat);
 }
 
-int concealedKongs(const Game& game, uint8_t* kinds) {
-  if (game.phase != Phase::Act || game.turn != 0 || wallLeft(game) == 0) return 0;
-  const Player& p = game.players[0];
+bool canSelfDraw(const Game& game, const int seat) {
+  if (game.phase != Phase::Act || game.turn != seat || !isHuman(game, seat) || game.drawn >= K) return false;
+  return isComplete(game.players[seat].counts, game.players[seat].meldCount);
+}
+
+int concealedKongs(const Game& game, uint8_t* kinds, const int seat) {
+  if (game.phase != Phase::Act || game.turn != seat || !isHuman(game, seat) || wallLeft(game) == 0) return 0;
+  const Player& p = game.players[seat];
   if (p.meldCount >= kMaxMelds) return 0;
   int n = 0;
   for (int k = 0; k < K && n < 4; ++k) {
@@ -591,7 +622,7 @@ bool step(Game& game) {
       game.phase = Phase::Act;
       return true;
     case Phase::Act: {
-      if (game.turn == 0) return false;
+      if (isHuman(game, game.turn)) return false;
       const int seat = game.turn;
       Player& p = game.players[seat];
       if (game.drawn < K && isComplete(p.counts, p.meldCount)) {
@@ -621,51 +652,49 @@ bool step(Game& game) {
       doDiscard(game, seat, kind);
       return true;
     }
-    case Phase::Claims: {
-      const Options o = claimOptions(game);
-      if (o.win || o.pung || o.kong || o.chowCount > 0) {
-        game.phase = Phase::PlayerClaim;
-        return true;
-      }
-      resolveClaims(game, Claim::Pass, 0);
+    case Phase::Claims:
+      advanceClaims(game);
       return true;
-    }
   }
   return false;
 }
 
-bool playerDiscard(Game& game, const uint8_t kind) {
-  if (game.phase != Phase::Act || game.turn != 0 || kind >= K || game.players[0].counts[kind] == 0) return false;
-  doDiscard(game, 0, kind);
+bool playerDiscard(Game& game, const uint8_t kind, const int seat) {
+  if (game.phase != Phase::Act || game.turn != seat || !isHuman(game, seat) || kind >= K ||
+      game.players[seat].counts[kind] == 0) {
+    return false;
+  }
+  doDiscard(game, seat, kind);
   return true;
 }
 
-bool playerSelfDraw(Game& game) {
-  if (!canSelfDraw(game)) return false;
-  finishWin(game, 0, kNoSeat, game.drawn);
+bool playerSelfDraw(Game& game, const int seat) {
+  if (!canSelfDraw(game, seat)) return false;
+  finishWin(game, seat, kNoSeat, game.drawn);
   return true;
 }
 
-bool playerKong(Game& game, const uint8_t kind) {
+bool playerKong(Game& game, const uint8_t kind, const int seat) {
   uint8_t kinds[4];
-  const int n = concealedKongs(game, kinds);
+  const int n = concealedKongs(game, kinds, seat);
   for (int i = 0; i < n; ++i) {
     if (kinds[i] != kind) continue;
-    Player& p = game.players[0];
+    Player& p = game.players[seat];
     p.counts[kind] = 0;
     Meld meld;
     meld.type = MeldType::ConcealedKong;
     meld.kind = kind;
     p.melds[p.meldCount++] = meld;
-    replace(game, 0);
+    replace(game, seat);
     return true;
   }
   return false;
 }
 
 bool playerClaim(Game& game, const Claim claim, const uint8_t chowBase) {
-  if (game.phase != Phase::PlayerClaim) return false;
-  const Options o = claimOptions(game);
+  if (game.phase != Phase::PlayerClaim || !isHuman(game, game.asking)) return false;
+  const int seat = game.asking;
+  const Options o = claimOptions(game, seat);
   bool allowed = claim == Claim::Pass;
   if (claim == Claim::Win) allowed = o.win;
   if (claim == Claim::Pung) allowed = o.pung;
@@ -674,7 +703,10 @@ bool playerClaim(Game& game, const Claim claim, const uint8_t chowBase) {
     for (int n = 0; n < o.chowCount; ++n) allowed = allowed || o.chows[n] == chowBase;
   }
   if (!allowed) return false;
-  resolveClaims(game, claim, chowBase);
+  game.answer[seat] = static_cast<uint8_t>(claim);
+  game.answerBase[seat] = chowBase;
+  game.phase = Phase::Claims;
+  advanceClaims(game);
   return true;
 }
 

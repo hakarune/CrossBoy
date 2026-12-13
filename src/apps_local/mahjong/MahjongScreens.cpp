@@ -79,11 +79,17 @@ void drawSets(toybox::Screen& screen, const fui::Rect& r, const m::Player& p, co
   }
 }
 
+// The person across the table in a nearby match, set for the length of one
+// build(): seat names are wanted deep in helpers that only see the game.
+const char* gAcross = nullptr;
+
+const char* nameOf(const int seat) { return seat == 2 && gAcross != nullptr ? gAcross : seatName(seat); }
+
 void seatLabel(toybox::Screen& screen, const fui::Rect& r, const m::Game& game, const int seat) {
   static const char* const kWind[4] = {"E", "S", "W", "N"};
   char label[32];
   const m::Player& p = game.players[seat];
-  std::snprintf(label, sizeof(label), "%s %s  %+d", seatName(seat), kWind[m::seatWind(game, seat)], p.score);
+  std::snprintf(label, sizeof(label), "%s %s  %+d", nameOf(seat), kWind[m::seatWind(game, seat)], p.score);
   // The seat to play is inverted, so whose turn it is reads from across the room.
   const bool turn = game.phase != m::Phase::Over && game.turn == seat;
   if (turn) screen.target().fill(r, kInk, 6);
@@ -122,10 +128,10 @@ void resultLines(const m::Game& game, char* first, const size_t firstSize, char*
   } else if (r.payer == 0) {
     std::snprintf(how, sizeof(how), "ON YOUR DISCARD");
   } else {
-    std::snprintf(how, sizeof(how), "ON %s'S DISCARD", seatName(r.payer));
+    std::snprintf(how, sizeof(how), "ON %s'S DISCARD", nameOf(r.payer));
   }
-  std::snprintf(first, firstSize, "%s %s %s", r.winner == 0 ? "YOU" : seatName(r.winner),
-                r.winner == 0 ? "WIN" : "WINS", how);
+  std::snprintf(first, firstSize, "%s %s %s", r.winner == 0 ? "YOU" : nameOf(r.winner), r.winner == 0 ? "WIN" : "WINS",
+                how);
   char names[96] = "";
   if (r.hands & m::AllHonours) appendName(names, sizeof(names), "ALL HONOURS");
   if (r.hands & m::FullFlush) appendName(names, sizeof(names), "FULL FLUSH");
@@ -149,11 +155,18 @@ void statusLines(const Model& model, char* first, const size_t firstSize, char* 
   switch (game.phase) {
     case m::Phase::Over:
       resultLines(game, first, firstSize, second, secondSize);
+      if (model.across != nullptr && !model.yourTurn && second[0] == '\0') {
+        std::snprintf(second, secondSize, "%s DEALS THE NEXT HAND", model.across);
+      }
       return;
     case m::Phase::PlayerClaim:
       mahjong::tileName(game.discard, tile, sizeof(tile));
-      std::snprintf(first, firstSize, "%s DISCARDED %s", seatName(game.discarder), tile);
-      std::snprintf(second, secondSize, "CLAIM IT, OR PASS");
+      std::snprintf(first, firstSize, "%s DISCARDED %s", nameOf(game.discarder), tile);
+      if (game.asking == 0) {
+        std::snprintf(second, secondSize, "CLAIM IT, OR PASS");
+      } else {
+        std::snprintf(second, secondSize, "%s MAY CLAIM IT", nameOf(game.asking));
+      }
       return;
     case m::Phase::Act:
       if (game.turn == 0) {
@@ -170,7 +183,7 @@ void statusLines(const Model& model, char* first, const size_t firstSize, char* 
     default:
       break;
   }
-  std::snprintf(first, firstSize, "%s TO PLAY", seatName(game.turn));
+  std::snprintf(first, firstSize, "%s TO PLAY", nameOf(game.turn));
 }
 
 void buildButtons(toybox::Screen& screen, const Model& model, const TableGeometry& g) {
@@ -183,9 +196,13 @@ void buildButtons(toybox::Screen& screen, const Model& model, const TableGeometr
   Button buttons[6];
   int n = 0;
   if (game.phase == m::Phase::Over) {
-    buttons[n++] = {"NEXT HAND", ActionNextHand, 0};
-    buttons[n++] = {"MENU", ActionDone, 0};
-  } else if (game.phase == m::Phase::PlayerClaim) {
+    // In a nearby match one device deals the next hand: the one holding the
+    // turn. The other waits, and MENU there would leave the match.
+    if (model.across == nullptr || model.yourTurn) buttons[n++] = {"NEXT HAND", ActionNextHand, 0};
+    if (model.across == nullptr) buttons[n++] = {"MENU", ActionDone, 0};
+  } else if (!model.yourTurn) {
+    // The other device's decision: nothing to press here.
+  } else if (game.phase == m::Phase::PlayerClaim && game.asking == 0) {
     const m::Options o = m::claimOptions(game);
     if (o.win) buttons[n++] = {"WIN", ActionWin, 0};
     if (o.kong) buttons[n++] = {"KONG", ActionKong, 0};
@@ -225,6 +242,12 @@ void buildTable(toybox::Screen& screen, const Model& model) {
   std::snprintf(wall, sizeof(wall), "WALL %d", m::wallLeft(game));
   toybox::backChrome(screen, "MAHJONG", ActionBack, wall);
   const TableGeometry g = tableGeometry(screen.device());
+  if (model.waitingDeal) {
+    char waiting[64];
+    std::snprintf(waiting, sizeof(waiting), "WAITING FOR %s TO DEAL", model.across ? model.across : "THEM");
+    text(screen, fui::makeRect(g.status.x, g.status.y, g.status.width, kLine - 4), waiting, fui::TextAlign::Center);
+    return;
+  }
 
   for (int i = 0; i < 3; ++i) {
     const int seat = i + 1;
@@ -281,7 +304,7 @@ void buildTable(toybox::Screen& screen, const Model& model) {
         i == model.selected ? mahjong::Mark::Selected : (winning ? mahjong::Mark::Ringed : mahjong::Mark::None));
   }
   if (game.phase == m::Phase::Act && game.turn == 0) screen.frame().hit(g.hand, ActionHand, 0);
-  if (game.phase == m::Phase::PlayerClaim) screen.frame().hit(g.hand, ActionHand, 0);
+  if (game.phase == m::Phase::PlayerClaim && game.asking == 0) screen.frame().hit(g.hand, ActionHand, 0);
   buildButtons(screen, model, g);
 }
 
@@ -297,9 +320,11 @@ void buildMenu(toybox::Screen& screen, const Model& model) {
   rows[0].subtitle = resume ? progress : "YOU AND THREE DEVICE PLAYERS";
   rows[1].label = "NEW MATCH";
   rows[1].subtitle = "SCORES BACK TO ZERO";
-  rows[2].label = "LEVEL";
-  rows[2].value = levelLabel(game.level);
-  rows[3].label = "HOW TO PLAY";
+  rows[2].label = "PLAY NEARBY";
+  rows[2].subtitle = "TWO PEOPLE, TWO DEVICE PLAYERS";
+  rows[3].label = "LEVEL";
+  rows[3].value = levelLabel(game.level);
+  rows[4].label = "HOW TO PLAY";
   for (int i = 0; i < static_cast<int>(MenuRow::Count); ++i) rows[i].actionValue = static_cast<int16_t>(i);
   fui::ListProps list;
   list.items = rows;
@@ -454,8 +479,14 @@ const char* seatName(const int seat) {
   }
 }
 
+bool yourDecision(const mj4::Game& game) {
+  if (game.phase == m::Phase::Act) return game.turn == 0;
+  return game.phase == m::Phase::PlayerClaim && game.asking == 0;
+}
+
 void build(toybox::Screen& screen, const Model& model) {
   if (model.game == nullptr) return;
+  gAcross = model.across;
   switch (model.view) {
     case View::Menu:
       buildMenu(screen, model);
