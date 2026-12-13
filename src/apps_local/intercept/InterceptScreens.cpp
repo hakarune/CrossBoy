@@ -35,9 +35,8 @@ void prose(toybox::Screen& screen, const fui::Rect& area, const char* text, cons
   fui::TextStyle style;
   style.font = font;
   style.align = fui::TextAlign::Left;
-  style.maxLines = static_cast<uint8_t>(area.height / screen.target().lineHeight(font) < 1
-                                            ? 1
-                                            : area.height / screen.target().lineHeight(font));
+  style.maxLines = static_cast<uint8_t>(
+      area.height / screen.target().lineHeight(font) < 1 ? 1 : area.height / screen.target().lineHeight(font));
   screen.target().text(area, text, style);
 }
 
@@ -86,8 +85,8 @@ void buildStory(toybox::Screen& screen, const Model& model) {
 
   if (ic::ended(state)) {
     choiceButton(screen, screen.takeBottom(toybox::kPillHeight, toybox::kGutter), "BACK TO THE MENU", ActionMenu, 0);
-    choiceButton(screen, screen.takeBottom(toybox::kPillHeight, toybox::kGutter), "START OVER",
-                 ActionConfirmRestart, 0);
+    choiceButton(screen, screen.takeBottom(toybox::kPillHeight, toybox::kGutter), "START OVER", ActionConfirmRestart,
+                 0);
   } else {
     // Bottom-up, so the first choice ends up on top, nearest the prose.
     uint8_t visible[ic::kMaxChoices];

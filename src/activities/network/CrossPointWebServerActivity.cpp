@@ -16,7 +16,7 @@
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
-#include "apps_local/localsend/LocalSendScreen.h"    // FORK CHANGE (CrossBoy)
+#include "apps_local/localsend/LocalSendScreen.h"  // FORK CHANGE (CrossBoy)
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/DeviceHostname.h"

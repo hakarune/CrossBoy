@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/activities/home/HomeShelfRows.h"
 #include "../../src/apps_local/ShelfScreen.h"
 #include "../../src/apps_local/ShelfView.h"
 #include "../../src/apps_local/battleship/BattleshipScreens.h"
@@ -26,6 +27,7 @@
 #include "../../src/apps_local/connections/ConnectionsScreens.h"
 #include "../../src/apps_local/dungeon/DungeonScreens.h"
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
+#include "../../src/apps_local/game2048/Game2048Screens.h"
 #include "../../src/apps_local/gameboy/GameBoyScreens.h"
 #include "../../src/apps_local/go/GoScreens.h"
 #include "../../src/apps_local/hackernews/HackerNewsScreens.h"
@@ -33,8 +35,10 @@
 #include "../../src/apps_local/hearts/HeartsBrain.h"
 #include "../../src/apps_local/hearts/HeartsScreens.h"
 #include "../../src/apps_local/hex/HexScreens.h"
+#include "../../src/apps_local/homestyles/HomeStylesScreen.h"
 #include "../../src/apps_local/insider/InsiderScreens.h"
 #include "../../src/apps_local/instapaper/InstapaperScreens.h"
+#include "../../src/apps_local/intercept/InterceptScreens.h"
 #include "../../src/apps_local/jaipur/JaipurScreens.h"
 #include "../../src/apps_local/knucklebones/KnucklebonesScreens.h"
 #include "../../src/apps_local/link/LinkScreens.h"
@@ -42,6 +46,7 @@
 #include "../../src/apps_local/murdle/MurdleScreens.h"
 #include "../../src/apps_local/murdle/MurdleText.h"
 #include "../../src/apps_local/notes/NotesScreens.h"
+#include "../../src/apps_local/othello/OthelloScreens.h"
 #include "../../src/apps_local/picross/PicrossScreens.h"
 #include "../../src/apps_local/player/PlayerAvatar.h"
 #include "../../src/apps_local/player/PlayerScreen.h"
@@ -69,11 +74,6 @@
 #include "../../src/apps_local/wordle/WordleScreens.h"
 #include "../../src/apps_local/xkcd/XkcdScreens.h"
 #include "../../src/apps_local/yahtzee/YahtzeeScreens.h"
-#include "../../src/apps_local/game2048/Game2048Screens.h"
-#include "../../src/apps_local/intercept/InterceptScreens.h"
-#include "../../src/apps_local/othello/OthelloScreens.h"
-#include "../../src/activities/home/HomeShelfRows.h"
-#include "../../src/apps_local/homestyles/HomeStylesScreen.h"
 
 namespace fui = freeink::ui;
 
@@ -4286,7 +4286,7 @@ void testAFolderWithoutADeviceNameHasNoFooter() {
 // its size, and the name under it. A long name drops to the dense cut rather
 // than running off its tile.
 void testTheGamesGridIsTwelveTilesThatOpenTheirGame() {
-  static const char* const kNames[] = {"CHESS", "BATTLESHIP", "CONNECTIONS", "SOLITAIRE", "HEARTS", "KNUCKLEBONES",
+  static const char* const kNames[] = {"CHESS",   "BATTLESHIP", "CONNECTIONS", "SOLITAIRE", "HEARTS",   "KNUCKLEBONES",
                                        "INSIDER", "JAIPUR",     "SEA SALT",    "MURDLE",    "CHECKERS", "CONNECT FOUR"};
   fui::ListItem items[shelfui::kGridPerPage] = {};
   const freeink::Icon* icons[shelfui::kGridPerPage] = {};
@@ -6923,7 +6923,6 @@ void testTheSettingsShowAndRouteEveryRow() {
   CHECK(!other.target.drew("PORTRAIT"));
   CHECK(other.target.drew("B / A"));
 
-
   // The Ink-boy credit, which PLAN.md asks the app's About text to carry. It
   // lives on this screen rather than behind one more tap, so it has to actually
   // be drawn here.
@@ -6941,7 +6940,6 @@ void testTheSettingsShowAndRouteEveryRow() {
     CHECK(event.value == static_cast<int16_t>(gbui::SettingRow::Layout));
   }
 }
-
 
 // TURBO's row, which PLAN.md requires to be greyed out with the panel named
 // when the screen is not the validated one -- not hidden. A row that vanishes
@@ -7006,8 +7004,7 @@ void testTheTurboDialogWarnsAndBothDoorsRoute() {
     CHECK(run != nullptr);
     if (run == nullptr) continue;
     const int y = run->rect.y + run->rect.height / 2;
-    const fui::ActionId want =
-        std::string(label) == "ENABLE" ? gbui::ActionTurboEnable : gbui::ActionTurboCancel;
+    const fui::ActionId want = std::string(label) == "ENABLE" ? gbui::ActionTurboEnable : gbui::ActionTurboCancel;
     CHECK(out.tap(run->rect.x + 2, y).action == want);
     CHECK(out.tap(run->rect.x + run->rect.width - 2, y).action == want);
   }
@@ -19478,8 +19475,8 @@ void interceptChoicesCarryTheirIndex() {
 
 }  // namespace crossnexttest
 #include "flashcards_ui.inc"
-#include "mahjong_ui.inc"
 #include "freecell_ui.inc"
+#include "mahjong_ui.inc"
 
 // --- Home's CrossNext appearances -------------------------------------------
 //
@@ -19497,8 +19494,8 @@ struct Painted {
 };
 
 const hs::Book kBooks[] = {{"Frankenstein", "Mary Shelley", 42}, {"Moby Dick", "Herman Melville", -1},
-                           {"Dracula", "Bram Stoker", 100}, {"Emma", "Jane Austen", 7},
-                           {"Ulysses", "James Joyce", 0}, {"Middlemarch", "George Eliot", 55},
+                           {"Dracula", "Bram Stoker", 100},      {"Emma", "Jane Austen", 7},
+                           {"Ulysses", "James Joyce", 0},        {"Middlemarch", "George Eliot", 55},
                            {"Persuasion", "Jane Austen", 12}};
 
 // Home's menu order with the library slot: Files, Library, Plugins, Transfer,
@@ -19557,8 +19554,7 @@ hs::Model model(const hs::Style style, const int books) {
 }
 
 bool inside(const fui::Rect inner, const fui::Rect outer) {
-  return inner.x >= outer.x && inner.y >= outer.y && inner.right() <= outer.right() &&
-         inner.bottom() <= outer.bottom();
+  return inner.x >= outer.x && inner.y >= outer.y && inner.right() <= outer.right() && inner.bottom() <= outer.bottom();
 }
 
 bool overlaps(const fui::Rect a, const fui::Rect b) {

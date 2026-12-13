@@ -124,10 +124,10 @@ void drawHonour(toybox::Screen& screen, const fui::Rect& face, const fui::Rect& 
     } else {
       // Without the label, a bar under the numeral keeps a character apart
       // from anything else with a number on it.
-      screen.target().fill(fui::makeRect(static_cast<int16_t>(cx - inner.width / 4),
-                                         static_cast<int16_t>(inner.bottom() - 3), static_cast<int16_t>(inner.width / 2),
-                                         2),
-                           kInk);
+      screen.target().fill(
+          fui::makeRect(static_cast<int16_t>(cx - inner.width / 4), static_cast<int16_t>(inner.bottom() - 3),
+                        static_cast<int16_t>(inner.width / 2), 2),
+          kInk);
     }
     return;
   }
@@ -151,10 +151,10 @@ void drawHonour(toybox::Screen& screen, const fui::Rect& face, const fui::Rect& 
   } else {
     const int16_t inset = static_cast<int16_t>(mark.width / 8);
     screen.target().stroke(mark, kInk, 2);
-    screen.target().stroke(fui::makeRect(static_cast<int16_t>(mark.x + inset), static_cast<int16_t>(mark.y + inset),
-                                         static_cast<int16_t>(mark.width - inset * 2),
-                                         static_cast<int16_t>(mark.height - inset * 2)),
-                           kInk, 2);
+    screen.target().stroke(
+        fui::makeRect(static_cast<int16_t>(mark.x + inset), static_cast<int16_t>(mark.y + inset),
+                      static_cast<int16_t>(mark.width - inset * 2), static_cast<int16_t>(mark.height - inset * 2)),
+        kInk, 2);
   }
   if (labels) centred(screen, cx, labelY, face.width, kDragonNames[rank - 1], toybox::kSmallFont);
 }
@@ -199,9 +199,9 @@ void drawTile(toybox::Screen& screen, const freeink::ui::Rect& face, const uint8
   if (kind >= kKinds) return;
   const int16_t padX = static_cast<int16_t>(face.width / 7 + 2);
   const int16_t padY = static_cast<int16_t>(face.height / 9 + 2);
-  const fui::Rect inner = fui::makeRect(static_cast<int16_t>(face.x + padX), static_cast<int16_t>(face.y + padY),
-                                        static_cast<int16_t>(face.width - padX * 2),
-                                        static_cast<int16_t>(face.height - padY * 2));
+  const fui::Rect inner =
+      fui::makeRect(static_cast<int16_t>(face.x + padX), static_cast<int16_t>(face.y + padY),
+                    static_cast<int16_t>(face.width - padX * 2), static_cast<int16_t>(face.height - padY * 2));
   switch (suitOf(kind)) {
     case Suit::Dots:
       drawDots(screen, inner, rankOf(kind));

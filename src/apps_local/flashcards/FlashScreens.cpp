@@ -145,8 +145,8 @@ void buildDeck(toybox::Screen& screen, const DeckModel& model) {
 
   if (model.unreadable) {
     line(screen, fui::makeRect(area.x, static_cast<int16_t>(area.y + 40), area.width, 120),
-         "THIS DECK COULD NOT BE READ. DELETE IT AND IMPORT THE FILE AGAIN.", toybox::kBodyFont,
-         fui::TextAlign::Center, 4);
+         "THIS DECK COULD NOT BE READ. DELETE IT AND IMPORT THE FILE AGAIN.", toybox::kBodyFont, fui::TextAlign::Center,
+         4);
     return;
   }
 
@@ -179,8 +179,8 @@ void buildDeck(toybox::Screen& screen, const DeckModel& model) {
     status[0] = '\0';
   }
   if (status[0] != '\0') {
-    line(screen, fui::makeRect(area.x, static_cast<int16_t>(area.y + 160), area.width, 90), status,
-         toybox::kBodyFont, fui::TextAlign::Center, 3);
+    line(screen, fui::makeRect(area.x, static_cast<int16_t>(area.y + 160), area.width, 90), status, toybox::kBodyFont,
+         fui::TextAlign::Center, 3);
   }
 }
 
@@ -215,8 +215,7 @@ bool buildCard(toybox::Screen& screen, const CardModel& model) {
   // read against it.
   const fui::Rect area = screen.body();
   const int16_t questionLines = 3;
-  const int16_t questionHeight =
-      static_cast<int16_t>(screen.target().lineHeight(toybox::kTileFont) * questionLines);
+  const int16_t questionHeight = static_cast<int16_t>(screen.target().lineHeight(toybox::kTileFont) * questionLines);
   line(screen, fui::makeRect(area.x, area.y, area.width, questionHeight), model.front, toybox::kTileFont,
        fui::TextAlign::Left, questionLines);
   const int16_t ruleY = static_cast<int16_t>(area.y + questionHeight + 8);

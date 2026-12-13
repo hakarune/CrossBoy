@@ -310,8 +310,8 @@ void FlashcardsActivity::refreshCounts() {
     return;
   }
   ChunkedCards cards(cardsFile_, deck_.noteCount());
-  counts_ = flash::buildQueue(cards, deck_.meta(), dayCounts_, today_,
-                              flash::minuteOfDay(deck_.meta(), now(), today_), *queue_);
+  counts_ = flash::buildQueue(cards, deck_.meta(), dayCounts_, today_, flash::minuteOfDay(deck_.meta(), now(), today_),
+                              *queue_);
 }
 
 void FlashcardsActivity::saveDayCounts() {

@@ -21,8 +21,8 @@ constexpr int16_t kColumn = 160;
 
 bool wide(const fui::DeviceContext& device) { return device.width > device.height; }
 
-void text(toybox::Screen& screen, const fui::Rect& rect, const char* s, const fui::TextAlign align,
-          const int lines = 1, const fui::Color colour = fui::Color::Black) {
+void text(toybox::Screen& screen, const fui::Rect& rect, const char* s, const fui::TextAlign align, const int lines = 1,
+          const fui::Color colour = fui::Color::Black) {
   fui::TextStyle style;
   style.font = toybox::kUiFont;
   style.align = align;
@@ -87,8 +87,9 @@ void seatLabel(toybox::Screen& screen, const fui::Rect& r, const m::Game& game, 
   // The seat to play is inverted, so whose turn it is reads from across the room.
   const bool turn = game.phase != m::Phase::Over && game.turn == seat;
   if (turn) screen.target().fill(r, kInk, 6);
-  text(screen, fui::makeRect(static_cast<int16_t>(r.x + 6), static_cast<int16_t>(r.y + 3), static_cast<int16_t>(r.width - 12),
-                             static_cast<int16_t>(r.height - 3)),
+  text(screen,
+       fui::makeRect(static_cast<int16_t>(r.x + 6), static_cast<int16_t>(r.y + 3), static_cast<int16_t>(r.width - 12),
+                     static_cast<int16_t>(r.height - 3)),
        label, fui::TextAlign::Left, 1, turn ? fui::Color::White : fui::Color::Black);
 }
 
@@ -97,8 +98,8 @@ void river(toybox::Screen& screen, const fui::Rect& r, const m::Game& game, cons
   const int first = p.discardCount > g.riverTiles ? p.discardCount - g.riverTiles : 0;
   const int n = p.discardCount - first;
   // The tile up for claim is ringed: it is the newest in its seat's river.
-  const bool onTable = (game.phase == m::Phase::Claims || game.phase == m::Phase::PlayerClaim) &&
-                       game.discarder == seat;
+  const bool onTable =
+      (game.phase == m::Phase::Claims || game.phase == m::Phase::PlayerClaim) && game.discarder == seat;
   smallRow(screen, r, p.discards + first, n, g.smallW, g.smallH, onTable ? n - 1 : -1);
 }
 
@@ -123,8 +124,8 @@ void resultLines(const m::Game& game, char* first, const size_t firstSize, char*
   } else {
     std::snprintf(how, sizeof(how), "ON %s'S DISCARD", seatName(r.payer));
   }
-  std::snprintf(first, firstSize, "%s %s %s", r.winner == 0 ? "YOU" : seatName(r.winner), r.winner == 0 ? "WIN" : "WINS",
-                how);
+  std::snprintf(first, firstSize, "%s %s %s", r.winner == 0 ? "YOU" : seatName(r.winner),
+                r.winner == 0 ? "WIN" : "WINS", how);
   char names[96] = "";
   if (r.hands & m::AllHonours) appendName(names, sizeof(names), "ALL HONOURS");
   if (r.hands & m::FullFlush) appendName(names, sizeof(names), "FULL FLUSH");
@@ -203,7 +204,8 @@ void buildButtons(toybox::Screen& screen, const Model& model, const TableGeometr
     const int16_t pillH = h > toybox::kPillHeight ? toybox::kPillHeight : h;
     for (int i = 0; i < n; ++i) {
       pill(screen,
-           fui::makeRect(g.buttons.x, static_cast<int16_t>(g.buttons.bottom() - (n - i) * pillH - (n - 1 - i) * toybox::kGutter),
+           fui::makeRect(g.buttons.x,
+                         static_cast<int16_t>(g.buttons.bottom() - (n - i) * pillH - (n - 1 - i) * toybox::kGutter),
                          g.buttons.width, pillH),
            buttons[i].label, buttons[i].action, buttons[i].value);
     }
@@ -219,7 +221,7 @@ void buildButtons(toybox::Screen& screen, const Model& model, const TableGeometr
 
 void buildTable(toybox::Screen& screen, const Model& model) {
   const m::Game& game = *model.game;
-  char wall[16];
+  char wall[24];
   std::snprintf(wall, sizeof(wall), "WALL %d", m::wallLeft(game));
   toybox::backChrome(screen, "MAHJONG", ActionBack, wall);
   const TableGeometry g = tableGeometry(screen.device());
@@ -270,13 +272,13 @@ void buildTable(toybox::Screen& screen, const Model& model) {
   }
   for (int i = 0; i < count; ++i) {
     const fui::Rect face = slotRect(g, i, count, drawnLast);
-    screen.target().fill(fui::makeRect(static_cast<int16_t>(face.x + 3), static_cast<int16_t>(face.y + 3), face.width,
-                                       face.height),
-                         kInk, 6);
+    screen.target().fill(
+        fui::makeRect(static_cast<int16_t>(face.x + 3), static_cast<int16_t>(face.y + 3), face.width, face.height),
+        kInk, 6);
     const bool winning = game.phase == m::Phase::Over && tiles[i] == game.result.tile && i == count - 1;
-    mahjong::drawTile(screen, face, tiles[i],
-                      i == model.selected ? mahjong::Mark::Selected
-                                          : (winning ? mahjong::Mark::Ringed : mahjong::Mark::None));
+    mahjong::drawTile(
+        screen, face, tiles[i],
+        i == model.selected ? mahjong::Mark::Selected : (winning ? mahjong::Mark::Ringed : mahjong::Mark::None));
   }
   if (game.phase == m::Phase::Act && game.turn == 0) screen.frame().hit(g.hand, ActionHand, 0);
   if (game.phase == m::Phase::PlayerClaim) screen.frame().hit(g.hand, ActionHand, 0);
@@ -288,8 +290,8 @@ void buildMenu(toybox::Screen& screen, const Model& model) {
   const m::Game& game = *model.game;
   const bool resume = game.started;
   char progress[48];
-  std::snprintf(progress, sizeof(progress), "HAND %u, YOU %+d", static_cast<unsigned>(game.hands + (game.phase == m::Phase::Over ? 0 : 1)),
-                game.players[0].score);
+  std::snprintf(progress, sizeof(progress), "HAND %u, YOU %+d",
+                static_cast<unsigned>(game.hands + (game.phase == m::Phase::Over ? 0 : 1)), game.players[0].score);
   fui::ListItem rows[static_cast<int>(MenuRow::Count)] = {};
   rows[0].label = resume ? "CONTINUE" : "PLAY";
   rows[0].subtitle = resume ? progress : "YOU AND THREE DEVICE PLAYERS";
@@ -319,8 +321,7 @@ void buildMenu(toybox::Screen& screen, const Model& model) {
   if (w < 20) return;
   const int16_t h = static_cast<int16_t>(w * 5 / 4);
   const int16_t x0 = static_cast<int16_t>(content.x + (content.width - (14 * w + 13 * 2)) / 2);
-  smallRow(screen,
-           fui::makeRect(x0, static_cast<int16_t>(content.y + (listTop - content.y - h) / 2), content.width, h),
+  smallRow(screen, fui::makeRect(x0, static_cast<int16_t>(content.y + (listTop - content.y - h) / 2), content.width, h),
            sample, 14, w, h);
 }
 
@@ -345,8 +346,7 @@ void buildHowTo(toybox::Screen& screen) {
 
 int handTiles(const mj4::Game& game, uint8_t* out, bool& drawnLast) {
   const m::Player& p = game.players[0];
-  drawnLast = game.phase == m::Phase::Act && game.turn == 0 && game.drawn < mahjong::kKinds &&
-              p.counts[game.drawn] > 0;
+  drawnLast = game.phase == m::Phase::Act && game.turn == 0 && game.drawn < mahjong::kKinds && p.counts[game.drawn] > 0;
   int n = 0;
   bool skipped = false;
   for (int k = 0; k < mahjong::kKinds; ++k) {
@@ -405,7 +405,8 @@ TableGeometry tableGeometry(const fui::DeviceContext& device) {
   }
   const int16_t below = static_cast<int16_t>(top + kLine + 2 + g.smallH + kGap * 2);
   g.column = true;
-  g.buttons = fui::makeRect(static_cast<int16_t>(right - kColumn), below, kColumn, static_cast<int16_t>(bottom - below));
+  g.buttons =
+      fui::makeRect(static_cast<int16_t>(right - kColumn), below, kColumn, static_cast<int16_t>(bottom - below));
   const int16_t leftW = static_cast<int16_t>(width - kColumn - toybox::kGutter);
   g.perRow = 14;
   g.tileW = static_cast<int16_t>((leftW - 13 * 2 - 10) / 14);

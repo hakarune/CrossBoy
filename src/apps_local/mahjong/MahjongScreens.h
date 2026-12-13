@@ -46,13 +46,13 @@ struct TableGeometry {
   fui::Rect you;          // the player's label and sets
   fui::Rect status;
   fui::Rect hand;
-  fui::Rect buttons;      // a row in portrait, a column in landscape
-  int16_t tileW = 0;      // the player's hand tiles
+  fui::Rect buttons;  // a row in portrait, a column in landscape
+  int16_t tileW = 0;  // the player's hand tiles
   int16_t tileH = 0;
   int16_t perRow = 0;
-  int16_t smallW = 0;     // rivers and sets
+  int16_t smallW = 0;  // rivers and sets
   int16_t smallH = 0;
-  int16_t riverTiles = 0; // how many of the newest discards a river shows
+  int16_t riverTiles = 0;  // how many of the newest discards a river shows
   bool column = false;
 };
 

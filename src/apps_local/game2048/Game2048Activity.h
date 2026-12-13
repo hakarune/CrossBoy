@@ -13,8 +13,7 @@
 
 class Game2048Activity final : public Activity {
  public:
-  Game2048Activity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("2048", renderer, mappedInput) {}
+  Game2048Activity(GfxRenderer& renderer, MappedInputManager& mappedInput) : Activity("2048", renderer, mappedInput) {}
   ~Game2048Activity() override = default;
 
   static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);

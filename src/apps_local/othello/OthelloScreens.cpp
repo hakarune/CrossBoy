@@ -166,9 +166,9 @@ void buildBoard(toybox::Screen& screen, const Model& model) {
     fui::TextStyle small;
     small.font = toybox::kTileFont;
     small.align = fui::TextAlign::Center;
-    screen.target().text(fui::makeRect(board.x, static_cast<int16_t>(board.bottom() + toybox::kFrame + 6),
-                                       board.width, 24),
-                         "COULD NOT SAVE TO THE CARD", small);
+    screen.target().text(
+        fui::makeRect(board.x, static_cast<int16_t>(board.bottom() + toybox::kFrame + 6), board.width, 24),
+        "COULD NOT SAVE TO THE CARD", small);
   }
 
   drawBoard(screen, board, state.game, model.awaitingTap ? o::legalMoves(state.game) : 0);

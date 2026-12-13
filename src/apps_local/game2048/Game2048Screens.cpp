@@ -70,9 +70,8 @@ void drawBoard(toybox::Screen& screen, const fui::Rect& r, const g::State& state
     style.align = fui::TextAlign::Center;
     style.color = dark ? fui::Color::White : fui::Color::Black;
     const int16_t line = screen.target().lineHeight(style.font);
-    screen.target().text(fui::makeRect(tile.x, static_cast<int16_t>(tile.y + (tile.height - line) / 2), tile.width,
-                                       line),
-                         value, style);
+    screen.target().text(
+        fui::makeRect(tile.x, static_cast<int16_t>(tile.y + (tile.height - line) / 2), tile.width, line), value, style);
   }
   screen.target().stroke(
       fui::makeRect(static_cast<int16_t>(r.x - toybox::kFrame), static_cast<int16_t>(r.y - toybox::kFrame),
@@ -188,11 +187,11 @@ void buildBoard(toybox::Screen& screen, const Model& model) {
   // The score line sits above the board in portrait, and above the pad in
   // landscape where the board takes the whole height.
   const fui::Rect scores =
-      wide(device) ? fui::makeRect(static_cast<int16_t>(board.right() + toybox::kGutter * 2), board.y,
-                                   static_cast<int16_t>(device.width - toybox::kMargin - board.right() -
-                                                        toybox::kGutter * 2),
-                                   kScoreLine)
-                   : fui::makeRect(board.x, static_cast<int16_t>(toybox::kBodyTop), board.width, kScoreLine);
+      wide(device)
+          ? fui::makeRect(static_cast<int16_t>(board.right() + toybox::kGutter * 2), board.y,
+                          static_cast<int16_t>(device.width - toybox::kMargin - board.right() - toybox::kGutter * 2),
+                          kScoreLine)
+          : fui::makeRect(board.x, static_cast<int16_t>(toybox::kBodyTop), board.width, kScoreLine);
   scoreLine(screen, scores, state.score, model.best);
   if (model.saveFailed) {
     caption(screen, fui::makeRect(scores.x, static_cast<int16_t>(up.y - 24), scores.width, 22),
@@ -204,8 +203,7 @@ void buildBoard(toybox::Screen& screen, const Model& model) {
   // the tap route, so the game never needs a gesture to play.
   pill(screen, up, "UP", ActionMove, static_cast<int16_t>(g::Direction::Up));
   pill(screen, moveRect(device, g::Direction::Left), "LEFT", ActionMove, static_cast<int16_t>(g::Direction::Left));
-  pill(screen, moveRect(device, g::Direction::Right), "RIGHT", ActionMove,
-       static_cast<int16_t>(g::Direction::Right));
+  pill(screen, moveRect(device, g::Direction::Right), "RIGHT", ActionMove, static_cast<int16_t>(g::Direction::Right));
   pill(screen, moveRect(device, g::Direction::Down), "DOWN", ActionMove, static_cast<int16_t>(g::Direction::Down));
 }
 
@@ -270,8 +268,7 @@ fui::Rect moveRect(const fui::DeviceContext& device, const game2048::Direction d
     case game2048::Direction::Up:
       return fui::makeRect(centreX, top, kPadButtonW, kPadButtonH);
     case game2048::Direction::Down:
-      return fui::makeRect(centreX, static_cast<int16_t>(top + (kPadButtonH + kPadGap) * 2), kPadButtonW,
-                           kPadButtonH);
+      return fui::makeRect(centreX, static_cast<int16_t>(top + (kPadButtonH + kPadGap) * 2), kPadButtonW, kPadButtonH);
     case game2048::Direction::Left:
       return fui::makeRect(static_cast<int16_t>(cx - sideOffset - kPadButtonW),
                            static_cast<int16_t>(top + kPadButtonH + kPadGap), kPadButtonW, kPadButtonH);

@@ -1,12 +1,13 @@
 #include "ReadingQuestActivity.h"
 
-#include "kit/QuestSdk.h"
-#include "QuestText.h"
 #include <Logging.h>
 #include <Memory.h>
 
 #include <algorithm>
 #include <cstring>
+
+#include "QuestText.h"
+#include "kit/QuestSdk.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 
@@ -16,18 +17,18 @@
 #include "QuestSimulatorReading.h"
 #endif
 
+#include "../../activities/util/KeyboardEntryActivity.h"
 #include "../Shelf.h"
+#include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxTheme.h"
 #include "QuestAvatar.h"
 #include "QuestCampaign.h"
 #include "QuestJourney.h"
 #include "QuestMilestones.h"
 #include "QuestRequests.h"
-#include "../ui/ToyboxFonts.h"
-#include "../ui/ToyboxTheme.h"
+#include "fontIds.h"
 #include "kit/ExtraIcons.h"
 #include "kit/QuestButtons.h"
-#include "../../activities/util/KeyboardEntryActivity.h"
-#include "fontIds.h"
 #ifdef SIMULATOR
 #include "kit/PetGrayTarget.h"
 #endif
@@ -178,8 +179,8 @@ void ReadingQuestActivity::enterName() {
 }
 void ReadingQuestActivity::editName() {
   if (keyboardOpen) return;
-  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_QUEST_NAME_TITLE),
-                                                           nameDraft, quest::NAME_BYTES - 1);
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_QUEST_NAME_TITLE), nameDraft,
+                                                           quest::NAME_BYTES - 1);
   if (!keyboard) {
     LOG_ERR("QUEST", "No memory for the name keyboard");
     return;
@@ -1022,8 +1023,7 @@ void ReadingQuestActivity::action(fui::ActionId event, int value) {
 void ReadingQuestActivity::loop() {
   // backgesture-ok: back is read by navigation.capture() below, first thing each frame
   if (keyboardOpen) return;
-  if (!navigation.capture(mappedInput, millis()))
-    LOG_ERR("APP-NAV", "Navigation queue full");
+  if (!navigation.capture(mappedInput, millis())) LOG_ERR("APP-NAV", "Navigation queue full");
   int touchedX = 0, touchedY = 0;
   if (mappedInput.wasScreenTouchPressed(touchedX, touchedY)) pendingTouch.pressed();
   const bool touchThisFrame = mappedInput.wasScreenTapped(touchedX, touchedY);

@@ -28,7 +28,8 @@ inline Geometry drawLabel(fui::DrawTarget& target, fui::Rect band, const char* l
   const int h = g.before.height;
   const auto ink = fui::Paint::solid(fui::Color::Black);
   if (questchrome::lightHeader) {
-    questlight::outline(target, fui::makeRect(g.before.x, g.before.y, g.after.right() - g.before.x, g.before.height), ink);
+    questlight::outline(target, fui::makeRect(g.before.x, g.before.y, g.after.right() - g.before.x, g.before.height),
+                        ink);
     for (const int x : {int(g.before.right()), int(g.after.x)})
       target.line({int16_t(x), int16_t(g.before.y + 1)}, {int16_t(x), int16_t(g.before.bottom() - 1)}, 1, ink);
   } else
@@ -45,8 +46,8 @@ inline Geometry drawLabel(fui::DrawTarget& target, fui::Rect band, const char* l
   questpixel::text(target, g.count, label, font, fui::Color::Black, fui::TextAlign::Center);
   return g;
 }
-inline Geometry draw(fui::DrawTarget& target, fui::Rect band, int page, int pages, fui::FontId font = questpixel::kSmall,
-                     int maxHeight = 48) {
+inline Geometry draw(fui::DrawTarget& target, fui::Rect band, int page, int pages,
+                     fui::FontId font = questpixel::kSmall, int maxHeight = 48) {
   char label[32];
   std::snprintf(label, sizeof(label), "%d / %d", std::clamp(page, 1, std::max(1, pages)), std::max(1, pages));
   return drawLabel(target, band, label, font, maxHeight);

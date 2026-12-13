@@ -1,11 +1,9 @@
-#include "kit/QuestSdk.h"
 #include "QuestJourneyScreens.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
-#include "kit/PageIndicator.h"
 #include "QuestActionIcons.h"
 #include "QuestAvatar.h"
 #include "QuestCampaignStory.h"
@@ -23,6 +21,8 @@
 #include "QuestSagaCovers.h"
 #include "QuestSceneData.h"
 #include "QuestWidgets.h"
+#include "kit/PageIndicator.h"
+#include "kit/QuestSdk.h"
 
 namespace questui {
 namespace fui = freeink::ui;

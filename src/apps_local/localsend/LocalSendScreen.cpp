@@ -72,9 +72,8 @@ void drawScreen(GfxRenderer& renderer, const MappedInputManager& input, const Re
       line(renderer, UI_12_FONT_ID, y, "Receiving", true);
       snprintf(text, sizeof(text), "From %s", offer.senderAlias);
       line(renderer, UI_10_FONT_ID, y, text);
-      snprintf(text, sizeof(text), "File %d of %d", receiver.filesDone() + 1 > offer.count ? offer.count
-                                                                                         : receiver.filesDone() + 1,
-               offer.count);
+      snprintf(text, sizeof(text), "File %d of %d",
+               receiver.filesDone() + 1 > offer.count ? offer.count : receiver.filesDone() + 1, offer.count);
       line(renderer, UI_10_FONT_ID, y, text);
       line(renderer, SMALL_FONT_ID, y, receiver.currentName());
       const int width = renderer.getScreenWidth() - m.contentSidePadding * 2;
@@ -120,8 +119,8 @@ void drawScreen(GfxRenderer& renderer, const MappedInputManager& input, const Re
 void drawIdleLine(GfxRenderer& renderer, const Receiver& receiver) {
   if (receiver.phase() != Receiver::Phase::Listening) return;
   const auto& m = UITheme::getInstance().getMetrics();
-  const int y = renderer.getScreenHeight() - m.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID) -
-                m.verticalSpacing * 2;
+  const int y =
+      renderer.getScreenHeight() - m.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID) - m.verticalSpacing * 2;
   char text[96];
   snprintf(text, sizeof(text), "LocalSend: %s", receiver.alias());
   renderer.drawCenteredText(SMALL_FONT_ID, y, text, true);

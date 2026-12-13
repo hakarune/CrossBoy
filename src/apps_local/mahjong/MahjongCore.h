@@ -51,27 +51,27 @@ struct Player {
 };
 
 enum class Phase : uint8_t {
-  Draw,        // the seat to play draws next
-  Act,         // the seat to play holds 3n+2 tiles and must discard (or win, or kong)
-  Claims,      // a discard is on the table: the other seats may claim it
-  PlayerClaim, // ...and the player has a claim to accept or pass
-  Over,        // the hand is finished: won, or drawn when the wall ran out
+  Draw,         // the seat to play draws next
+  Act,          // the seat to play holds 3n+2 tiles and must discard (or win, or kong)
+  Claims,       // a discard is on the table: the other seats may claim it
+  PlayerClaim,  // ...and the player has a claim to accept or pass
+  Over,         // the hand is finished: won, or drawn when the wall ran out
 };
 
 enum class Level : uint8_t { Easy = 0, Normal = 1 };
 
 // What a win scored, by name: Hand bits are the faan the hand earned.
 enum Hand : uint16_t {
-  SelfDrawn = 1u << 0,      // 1
-  Concealed = 1u << 1,      // 1: no claimed sets, won on a discard
-  AllChows = 1u << 2,       // 1
-  AllPungs = 1u << 3,       // 3
-  HalfFlush = 1u << 4,      // 3: one suit and honours
-  FullFlush = 1u << 5,      // 7: one suit, no honours
-  DragonPung = 1u << 6,     // 1 for each dragon pung
-  SeatWind = 1u << 7,       // 1
-  PrevailingWind = 1u << 8, // 1: a pung of east winds
-  AllHonours = 1u << 9,     // 10
+  SelfDrawn = 1u << 0,       // 1
+  Concealed = 1u << 1,       // 1: no claimed sets, won on a discard
+  AllChows = 1u << 2,        // 1
+  AllPungs = 1u << 3,        // 3
+  HalfFlush = 1u << 4,       // 3: one suit and honours
+  FullFlush = 1u << 5,       // 7: one suit, no honours
+  DragonPung = 1u << 6,      // 1 for each dragon pung
+  SeatWind = 1u << 7,        // 1
+  PrevailingWind = 1u << 8,  // 1: a pung of east winds
+  AllHonours = 1u << 9,      // 10
 };
 
 struct Result {
@@ -86,15 +86,15 @@ struct Result {
 
 struct Game {
   uint8_t wall[kWallTiles]{};
-  uint8_t wallPos = 0;   // next tile drawn from the front
-  uint8_t wallEnd = 0;   // one past the last tile; kongs replace from here
+  uint8_t wallPos = 0;  // next tile drawn from the front
+  uint8_t wallEnd = 0;  // one past the last tile; kongs replace from here
   Player players[kSeats];
   uint8_t dealer = 0;
   uint8_t turn = 0;
   Phase phase = Phase::Over;
   uint8_t discard = mahjong::kNoKind;  // the tile up for claim
   uint8_t discarder = kNoSeat;
-  uint8_t drawn = mahjong::kNoKind;    // the turn player's fresh tile, if any
+  uint8_t drawn = mahjong::kNoKind;  // the turn player's fresh tile, if any
   Level level = Level::Normal;
   uint16_t hands = 0;  // hands played this match
   bool started = false;

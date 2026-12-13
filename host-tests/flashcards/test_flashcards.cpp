@@ -179,15 +179,21 @@ void testCloze() {
   CHECK(eq(front, "The cat sat on the [...]."));
   CHECK(eq(back, "The cat sat on the mat.\nextra"));
 
-  std::snprintf(fields, sizeof(fields), "perro\x1f" "dog\x1fignored");
+  std::snprintf(fields, sizeof(fields),
+                "perro\x1f"
+                "dog\x1fignored");
   CHECK(flash::ankiFaces(fields, 0, front, back, sizeof(front), scratch, sizeof(scratch)));
   CHECK(eq(front, "perro") && eq(back, "dog"));
-  std::snprintf(fields, sizeof(fields), "perro\x1f" "dog");
+  std::snprintf(fields, sizeof(fields),
+                "perro\x1f"
+                "dog");
   CHECK(flash::ankiFaces(fields, 1, front, back, sizeof(front), scratch, sizeof(scratch)));
   CHECK(eq(front, "dog") && eq(back, "perro"));
 
   // Picture-only faces and image occlusion are skipped, not imported blank.
-  std::snprintf(fields, sizeof(fields), "<img src=\"a.png\">\x1f" "answer");
+  std::snprintf(fields, sizeof(fields),
+                "<img src=\"a.png\">\x1f"
+                "answer");
   CHECK(!flash::ankiFaces(fields, 0, front, back, sizeof(front), scratch, sizeof(scratch)));
   std::snprintf(fields, sizeof(fields), "0123456789abcdef0123456789abcdef-ao-1\x1fimg\x1fmask\x1fx\x1fy");
   CHECK(!flash::ankiFaces(fields, 0, front, back, sizeof(front), scratch, sizeof(scratch)));
@@ -235,8 +241,7 @@ void testDeckRoundTrip() {
   std::string longBack;
   for (int i = 0; i < 600; ++i) longBack += "\xC3\xA9";  // 1200 bytes of two-byte characters
   std::string longFront(900, 'q');
-  const std::vector<Row> rows = {
-      {"hablar", "to speak"}, {"short", longBack}, {longFront, longBack}, {"q", "a\nb"}};
+  const std::vector<Row> rows = {{"hablar", "to speak"}, {"short", longBack}, {longFront, longBack}, {"q", "a\nb"}};
   Deck d = makeDeck(rows, "Spanish verbs", now);
 
   study::StudyDeck deck;

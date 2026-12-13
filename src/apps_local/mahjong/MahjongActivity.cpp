@@ -40,8 +40,8 @@ void MahjongActivity::save() {
   uint8_t bytes[mj4::kSaveBytes];
   mj4::encode(game, bytes);
   HalFile file;
-  saveFailed = !Storage.openFileForWrite("MAHJONG", kSavePath, file) ||
-               file.write(bytes, mj4::kSaveBytes) != mj4::kSaveBytes;
+  saveFailed =
+      !Storage.openFileForWrite("MAHJONG", kSavePath, file) || file.write(bytes, mj4::kSaveBytes) != mj4::kSaveBytes;
   if (saveFailed) LOG_ERR("MAHJONG", "Could not write %s", kSavePath);
 }
 

@@ -10,14 +10,14 @@ namespace flashui {
 namespace fui = freeink::ui;
 
 enum : fui::ActionId {
-  ActionRow = 1,       // library row; value is the row index on the page
-  ActionStart = 2,     // deck: start reviewing
-  ActionDelete = 3,    // deck: ask to delete
-  ActionConfirm = 4,   // delete confirmed
-  ActionCancel = 5,    // delete cancelled
-  ActionReveal = 6,    // card: show the answer
-  ActionRate = 7,      // card: value is study::Rating (1..4)
-  ActionOk = 8,        // import result / session done
+  ActionRow = 1,      // library row; value is the row index on the page
+  ActionStart = 2,    // deck: start reviewing
+  ActionDelete = 3,   // deck: ask to delete
+  ActionConfirm = 4,  // delete confirmed
+  ActionCancel = 5,   // delete cancelled
+  ActionReveal = 6,   // card: show the answer
+  ActionRate = 7,     // card: value is study::Rating (1..4)
+  ActionOk = 8,       // import result / session done
   // The chevron at the left of every header band. Does what the Back key and
   // the edge swipe do on that screen.
   ActionBack = 10,

@@ -61,8 +61,7 @@ void CrossNextHomeUi::begin(const std::vector<RecentBook>& recent, const SlotTab
 void CrossNextHomeUi::refreshCoverPaths() {
   coverCache.invalidate();
   for (int n = 0; n < bookCount; ++n) {
-    coverPaths[n] =
-        thumbHeight > 0 ? UITheme::getCoverThumbPath((*books)[n].coverBmpPath, thumbHeight) : std::string();
+    coverPaths[n] = thumbHeight > 0 ? UITheme::getCoverThumbPath((*books)[n].coverBmpPath, thumbHeight) : std::string();
   }
 }
 
@@ -88,8 +87,8 @@ int CrossNextHomeUi::selectedAction(const MappedInputManager& input) {
 void CrossNextHomeUi::screenFn(UiScreen& screen, void* user) { static_cast<CrossNextHomeUi*>(user)->draw(screen); }
 
 void CrossNextHomeUi::paintIcon(const fui::Rect rect, const hs::DockIcon icon, const bool inverted) const {
-  static constexpr const uint8_t* BITMAPS[] = {FolderIcon,    LibraryIcon,    BlocksIcon,     BookIcon,
-                                               TransferIcon,  Settings2Icon,  ShelfGamesIcon, ShelfAppsIcon};
+  static constexpr const uint8_t* BITMAPS[] = {FolderIcon,   LibraryIcon,   BlocksIcon,     BookIcon,
+                                               TransferIcon, Settings2Icon, ShelfGamesIcon, ShelfAppsIcon};
   const uint8_t* bits = BITMAPS[static_cast<int>(icon)];
   // GfxRenderer::drawIcon's layout (32px, bit 0 = ink), in either ink, so a
   // selected dock item can draw white on its black chip.
@@ -111,7 +110,8 @@ void CrossNextHomeUi::draw(UiScreen& screen) {
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int side = std::max<int>(safe.x, BoardConfig::ACTIVE.cornerRadius) + 8;
-  const int right = std::min(safe.x + safe.width, renderer.getScreenWidth() - static_cast<int>(BoardConfig::ACTIVE.cornerRadius)) - 8;
+  const int right =
+      std::min(safe.x + safe.width, renderer.getScreenWidth() - static_cast<int>(BoardConfig::ACTIVE.cornerRadius)) - 8;
   const int top = metrics.topPadding + metrics.batteryBarHeight + theme.spaceSm;
   const fui::Rect body = fui::makeRect(side, top, right - side, safe.y + safe.height - 8 - top);
 

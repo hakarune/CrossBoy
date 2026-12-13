@@ -138,8 +138,8 @@ bool Importer::unzstd() {
   ZSTD_DStream* stream = ZSTD_createDStream_advanced({zstdAlloc, zstdFree, nullptr});
   if (stream == nullptr) return fail("OUT OF MEMORY");
   // Cap the window at 4 MiB so a hostile frame cannot ask for more PSRAM.
-  bool ok = !ZSTD_isError(ZSTD_initDStream(stream)) &&
-            !ZSTD_isError(ZSTD_DCtx_setParameter(stream, ZSTD_d_windowLogMax, 22));
+  bool ok =
+      !ZSTD_isError(ZSTD_initDStream(stream)) && !ZSTD_isError(ZSTD_DCtx_setParameter(stream, ZSTD_d_windowLogMax, 22));
   constexpr size_t kHalf = kIoBytes / 2;
   size_t remaining = 1;
   uint64_t total = 0;

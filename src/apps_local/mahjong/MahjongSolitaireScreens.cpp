@@ -190,8 +190,8 @@ void buildResult(toybox::Screen& screen, const Model& model) {
                   static_cast<unsigned>(board.shuffles), board.shuffles == 1 ? "" : "S");
   }
   const fui::Rect body = screen.body();
-  line(screen, fui::makeRect(body.x, static_cast<int16_t>(body.y + body.height / 3), body.width, kStatus * 2),
-       summary, fui::TextAlign::Center);
+  line(screen, fui::makeRect(body.x, static_cast<int16_t>(body.y + body.height / 3), body.width, kStatus * 2), summary,
+       fui::TextAlign::Center);
 }
 
 }  // namespace

@@ -55,8 +55,8 @@ void testLayoutsAreEvenAndFitTheSave() {
       for (int b = a + 1; b < l.count; ++b) {
         const Spot& p = l.spots[a];
         const Spot& q = l.spots[b];
-        const bool overlap = p.z == q.z && (p.x > q.x ? p.x - q.x : q.x - p.x) < 2 &&
-                             (p.y > q.y ? p.y - q.y : q.y - p.y) < 2;
+        const bool overlap =
+            p.z == q.z && (p.x > q.x ? p.x - q.x : q.x - p.x) < 2 && (p.y > q.y ? p.y - q.y : q.y - p.y) < 2;
         CHECK(!overlap);
       }
     }

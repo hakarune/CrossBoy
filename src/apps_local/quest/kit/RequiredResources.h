@@ -1,10 +1,10 @@
 #pragma once
 
+#include "../../ui/ToyboxScreen.h"
 #include "../QuestCard.h"
+#include "../QuestText.h"
 #include "FitText.h"
 #include "PixelMenu.h"
-#include "../../ui/ToyboxScreen.h"
-#include "../QuestText.h"
 
 // The install notice, ported from CrossNext's RequiredResources (MIT). It must
 // read even when the card holds no text pack -- that is one of the things it
@@ -22,8 +22,9 @@ inline void build(toybox::Screen& screen, const char* folder, freeink::ui::Actio
                  questpixel::kBody, 2, fui::TextAlign::Center);
   questfit::draw(screen.target(),
                  fui::makeRect(body.x + 20, body.y + 96, body.width - 40, std::min(180, int(body.height) - 230)),
-                 line(nullptr, "Build them with tools_local/quest/pack_sd.py from a CrossNext checkout and copy "
-                               "the folder below to the card. See docs/apps/reading-quest.md."),
+                 line(nullptr,
+                      "Build them with tools_local/quest/pack_sd.py from a CrossNext checkout and copy "
+                      "the folder below to the card. See docs/apps/reading-quest.md."),
                  questpixel::kSmall, 12, fui::TextAlign::Center);
   questfit::draw(screen.target(), fui::makeRect(body.x + 20, body.bottom() - 122, body.width - 40, 40), folder,
                  questpixel::kBody, 2, fui::TextAlign::Center);

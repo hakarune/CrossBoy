@@ -62,10 +62,10 @@ inline void goalProgressText(Work& w, quest::RequestGoal goal, unsigned value, u
                   value % 60, target / 60);
     return;
   }
-  static constexpr QStr values[] = {
-      QStr::STR_QUEST_CAM_ORDER_PROGRESS_MINUTES, QStr::STR_QUEST_CAM_ORDER_PROGRESS_PAGES,
-      QStr::STR_QUEST_CAM_ORDER_PROGRESS_SESSIONS, QStr::STR_QUEST_CAM_ORDER_PROGRESS_BOOKS,
-      QStr::STR_QUEST_CAM_ORDER_PROGRESS_DAYS};
+  static constexpr QStr values[] = {QStr::STR_QUEST_CAM_ORDER_PROGRESS_MINUTES,
+                                    QStr::STR_QUEST_CAM_ORDER_PROGRESS_PAGES,
+                                    QStr::STR_QUEST_CAM_ORDER_PROGRESS_SESSIONS,
+                                    QStr::STR_QUEST_CAM_ORDER_PROGRESS_BOOKS, QStr::STR_QUEST_CAM_ORDER_PROGRESS_DAYS};
   std::snprintf(w.label, sizeof(w.label),
                 compact && goal == quest::RequestGoal::Sessions ? tr(STR_QUEST_CAM_ORDER_PROGRESS_SHORT_SESSIONS)
                                                                 : I18N.get(values[unsigned(goal)]),
@@ -73,12 +73,11 @@ inline void goalProgressText(Work& w, quest::RequestGoal goal, unsigned value, u
 }
 inline void goalText(Work& w, const Model& m, int id, bool progressValue, bool compact = false) {
   static constexpr QStr goals[] = {QStr::STR_QUEST_CAM_ORDER_MINUTES, QStr::STR_QUEST_CAM_ORDER_PAGES,
-                                    QStr::STR_QUEST_CAM_ORDER_SESSIONS, QStr::STR_QUEST_CAM_ORDER_BOOKS,
-                                    QStr::STR_QUEST_CAM_ORDER_DAYS};
-  static constexpr QStr shortGoals[] = {QStr::STR_QUEST_CAM_ORDER_SHORT_MINUTES,
-                                         QStr::STR_QUEST_CAM_ORDER_SHORT_PAGES,
-                                         QStr::STR_QUEST_CAM_ORDER_SHORT_SESSIONS,
-                                         QStr::STR_QUEST_CAM_ORDER_SHORT_BOOKS, QStr::STR_QUEST_CAM_ORDER_SHORT_DAYS};
+                                   QStr::STR_QUEST_CAM_ORDER_SESSIONS, QStr::STR_QUEST_CAM_ORDER_BOOKS,
+                                   QStr::STR_QUEST_CAM_ORDER_DAYS};
+  static constexpr QStr shortGoals[] = {QStr::STR_QUEST_CAM_ORDER_SHORT_MINUTES, QStr::STR_QUEST_CAM_ORDER_SHORT_PAGES,
+                                        QStr::STR_QUEST_CAM_ORDER_SHORT_SESSIONS, QStr::STR_QUEST_CAM_ORDER_SHORT_BOOKS,
+                                        QStr::STR_QUEST_CAM_ORDER_SHORT_DAYS};
   const auto goal = quest::requestGoal(*m.profile, id);
   const auto target = quest::requestTarget(*m.profile, id);
   if (progressValue)

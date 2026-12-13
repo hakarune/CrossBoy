@@ -36,7 +36,8 @@ std::vector<uint8_t> artPack() {
   for (unsigned i = 0; i < questcard::kCoverCount; ++i) entries.push_back({176, 112, 2});
   for (unsigned i = 0; i < questcard::kKeepsakeCount; ++i) entries.push_back({96, 96, 1});
   for (unsigned i = 0; i < questcard::kActionCount; ++i) entries.push_back({64, 64, 1});
-  std::vector<uint8_t> out(reinterpret_cast<const uint8_t*>("CBQART01"), reinterpret_cast<const uint8_t*>("CBQART01") + 8);
+  std::vector<uint8_t> out(reinterpret_cast<const uint8_t*>("CBQART01"),
+                           reinterpret_cast<const uint8_t*>("CBQART01") + 8);
   put32(out, uint32_t(entries.size()));
   uint32_t offset = uint32_t(12 + 16 * entries.size());
   std::vector<uint8_t> blob;
@@ -93,7 +94,8 @@ void testArt() {
 }
 
 std::vector<uint8_t> textPack(uint32_t count, uint32_t hash, const std::vector<std::string>& strings) {
-  std::vector<uint8_t> out(reinterpret_cast<const uint8_t*>("CBQTXT01"), reinterpret_cast<const uint8_t*>("CBQTXT01") + 8);
+  std::vector<uint8_t> out(reinterpret_cast<const uint8_t*>("CBQTXT01"),
+                           reinterpret_cast<const uint8_t*>("CBQTXT01") + 8);
   put32(out, count);
   put32(out, hash);
   std::vector<uint8_t> blob;
@@ -150,7 +152,7 @@ void testReading() {
   using namespace questreading;
   const int day = dayIndex({2026, 12, 10});
   assert(day == 20797 && dateFromDay(day).month == 12 && dateFromDay(day).day == 10);
-  assert(weekday(0) == 3);  // 1970-01-01 was a Thursday (Monday is 0)
+  assert(weekday(0) == 3);                   // 1970-01-01 was a Thursday (Monday is 0)
   assert(weekStart(day, false) == day - 3);  // Monday 2026-12-07
 
   // A session started 23:30 local (UTC+1) running 45 minutes: 30 on the 10th,

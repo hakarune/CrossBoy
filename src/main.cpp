@@ -96,6 +96,7 @@ static constexpr uint64_t kTimerWakeMicros = static_cast<uint64_t>(CROSSPLAY_TIM
 #if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
 #include "network/WolfsslPsramAllocators.h"
 #endif
+#include "apps_local/gameboy/GameBoyLibrary.h"
 #include "nvs.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "util/ButtonNavigator.h"
@@ -104,7 +105,6 @@ static constexpr uint64_t kTimerWakeMicros = static_cast<uint64_t>(CROSSPLAY_TIM
 #include "util/SlideSwitch.h"
 #include "util/Timezones.h"
 #include "util/WakePolicy.h"
-#include "apps_local/gameboy/GameBoyLibrary.h"
 
 #if CROSSPOINT_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.

@@ -1,15 +1,15 @@
 #pragma once
 #include <BidiUtils.h>
-#include "kit/QuestSdk.h"
-#include "QuestText.h"
 
 #include <cstdlib>
 #include <cstring>
 
-#include "kit/PixelMenu.h"
 #include "../ui/ToyboxIcons.h"
 #include "QuestIcons.h"
 #include "QuestScreens.h"
+#include "QuestText.h"
+#include "kit/PixelMenu.h"
+#include "kit/QuestSdk.h"
 
 namespace questui::widget {
 namespace fui = freeink::ui;

@@ -94,7 +94,7 @@ inline void stampSlot(SlotRecord& record, const SaveSlot slot, const uint32_t no
 // slots existed), answers SAVE: the one the player made on purpose.
 inline SaveSlot newerSlot(const SlotRecord& record) {
   return record.slot[slotIndex(SaveSlot::Auto)].seq > record.slot[slotIndex(SaveSlot::Save)].seq ? SaveSlot::Auto
-                                                                                                    : SaveSlot::Save;
+                                                                                                 : SaveSlot::Save;
 }
 
 // 2024-01-01. A reader whose clock was never set reports 1970 or 2000, and a

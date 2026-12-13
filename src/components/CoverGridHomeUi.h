@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
+#include "CoverHomeUi.h"
 #include "HomeCoverCache.h"
 #include "RecentBooksStore.h"
-#include "CoverHomeUi.h"
 #include "components/bars/tab-bar.h"
 #include "components/media/book-card.h"
 #include "components/media/cover-grid.h"

@@ -50,8 +50,7 @@ bool unpack(const uint8_t* bytes, const size_t count, Settings& out) {
   parsed.touchControls = bytes[7] <= 1 ? bytes[7] : 1;
   parsed.bluetoothEnabled = (version >= 2 && count >= 9 && bytes[8] <= 1) ? bytes[8] : 0;
   parsed.showGameTitle = (version >= 4 && count >= kSettingsV4Bytes && bytes[17] <= 1) ? bytes[17] : 1;
-  parsed.sideKeysSwapped =
-      (version >= 5 && count >= kSettingsBytes && bytes[18] <= 1) ? bytes[18] : 0;
+  parsed.sideKeysSwapped = (version >= 5 && count >= kSettingsBytes && bytes[18] <= 1) ? bytes[18] : 0;
   parsed.controllerUsages = kDefaultControllerUsages;
   if (version >= 3) {
     for (size_t i = 0; i < parsed.controllerUsages.size(); ++i) {

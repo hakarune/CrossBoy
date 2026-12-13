@@ -487,7 +487,8 @@ bool clozeFace(const char* source, const unsigned ordinal, const bool reveal, ch
         if (reveal || number != ordinal) {
           if (!w.text(content, static_cast<size_t>((hint != nullptr ? hint : end) - content))) return false;
         } else if (!w.text("[") ||
-                   !w.text(hint != nullptr ? hint + 2 : "...", hint != nullptr ? static_cast<size_t>(end - hint - 2) : 3) ||
+                   !w.text(hint != nullptr ? hint + 2 : "...",
+                           hint != nullptr ? static_cast<size_t>(end - hint - 2) : 3) ||
                    !w.text("]")) {
           return false;
         }

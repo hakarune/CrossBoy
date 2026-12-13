@@ -119,8 +119,8 @@ struct IncomingFile {
 
 struct Offer {
   char senderAlias[kAliasLen] = {};
-  int count = 0;     // files we hold, at most kMaxFiles
-  int skipped = 0;   // files the sender offered beyond that
+  int count = 0;    // files we hold, at most kMaxFiles
+  int skipped = 0;  // files the sender offered beyond that
   uint64_t totalBytes = 0;
   IncomingFile files[kMaxFiles];
 };

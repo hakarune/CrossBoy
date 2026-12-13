@@ -110,7 +110,7 @@ void testScoring() {
 void testClaimOptions() {
   Game g = handOf("23p55p789s123m4567z");
   g.phase = Phase::PlayerClaim;
-  g.discard = 0;  // 1 dots
+  g.discard = 0;    // 1 dots
   g.discarder = 3;  // the seat on the left
   Options o = claimOptions(g);
   CHECK(o.chowCount == 1 && o.chows[0] == 0);
@@ -207,8 +207,8 @@ void testWholeMatches() {
     }
     CHECK(g.hands == 5);
   }
-  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
-                      .count();
+  const auto ms =
+      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
   std::printf("  300 hands: %d won (%d self-drawn, %d by seat 0), %d drawn, longest %d steps, %lld ms\n", wins,
               selfDrawn, playerWins, draws, maxSteps, static_cast<long long>(ms));
   CHECK(wins > 150);

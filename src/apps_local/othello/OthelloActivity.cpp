@@ -43,7 +43,8 @@ void OthelloActivity::save() {
   uint8_t bytes[o::kSaveBytes];
   o::encode(state, bytes);
   HalFile file;
-  saveFailed = !Storage.openFileForWrite("OTHELLO", kSavePath, file) || file.write(bytes, o::kSaveBytes) != o::kSaveBytes;
+  saveFailed =
+      !Storage.openFileForWrite("OTHELLO", kSavePath, file) || file.write(bytes, o::kSaveBytes) != o::kSaveBytes;
   if (saveFailed) LOG_ERR("OTHELLO", "Could not write %s", kSavePath);
 }
 

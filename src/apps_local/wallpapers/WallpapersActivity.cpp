@@ -36,8 +36,7 @@ namespace {
 // reachability rules are freestanding and host-testable. This is the seam where
 // the mirror is checked: a value that moves upstream fails the build here
 // rather than silently teaching the picker to say the wrong sentence.
-static_assert(static_cast<int>(wallpapers::kSleepDark) ==
-                  static_cast<int>(CrossPointSettings::SLEEP_SCREEN_MODE::DARK),
+static_assert(static_cast<int>(wallpapers::kSleepDark) == static_cast<int>(CrossPointSettings::SLEEP_SCREEN_MODE::DARK),
               "sleep mode mirror drifted");
 // Different enum types: compare their values explicitly so GCC does not warn
 // with -Wenum-compare while the mirror is still checked.
@@ -56,14 +55,14 @@ static_assert(sleepModeMirrors(wallpapers::kSleepBlank, CrossPointSettings::SLEE
               "sleep mode mirror drifted");
 static_assert(sleepModeMirrors(wallpapers::kSleepQuickResume, CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME),
               "sleep mode mirror drifted");
-static_assert(
-    sleepModeMirrors(wallpapers::kSleepTransparentCustom, CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM),
-    "sleep mode mirror drifted");
+static_assert(sleepModeMirrors(wallpapers::kSleepTransparentCustom,
+                               CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM),
+              "sleep mode mirror drifted");
 static_assert(sleepModeMirrors(wallpapers::kSleepNote, CrossPointSettings::SLEEP_SCREEN_MODE::NOTE),
               "sleep mode mirror drifted");
-static_assert(
-    sleepModeMirrors(wallpapers::kSleepCoverTransparent, CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT),
-    "sleep mode mirror drifted");
+static_assert(sleepModeMirrors(wallpapers::kSleepCoverTransparent,
+                               CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT),
+              "sleep mode mirror drifted");
 static_assert(sleepModeMirrors(wallpapers::kSleepModeCount,
                                CrossPointSettings::SLEEP_SCREEN_MODE::SLEEP_SCREEN_MODE_COUNT),
               "a sleep screen mode was added upstream; WallpapersCore's mirror and its rules must be updated");

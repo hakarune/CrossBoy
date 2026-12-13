@@ -40,7 +40,8 @@ inline void backgroundTiles(fui::DrawTarget& target, fui::Rect area, questsd::Pa
   assets.draw(target, fui::makeRect(middle, area.y, area.right() - middle, area.height), first + 1,
               fui::BitmapMode::Stretch);
 }
-inline void backgroundCover(fui::DrawTarget& target, fui::Rect area, questsd::Pack& assets, uint32_t first, bool tiles) {
+inline void backgroundCover(fui::DrawTarget& target, fui::Rect area, questsd::Pack& assets, uint32_t first,
+                            bool tiles) {
   if (area.empty()) return;
   const auto previous = target.clipRect();
   const auto clipped = fui::makeRect(std::max(area.x, previous.x), std::max(area.y, previous.y),

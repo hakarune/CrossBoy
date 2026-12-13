@@ -1,9 +1,9 @@
 #pragma once
 #include <cstdint>
 
-#include "QuestReadingCore.h"
 #include "QuestBalance.h"
 #include "QuestName.h"
+#include "QuestReadingCore.h"
 namespace quest {
 constexpr int kProfileBytes = 8192, kV8ProfileBytes = 4096, kV6ProfileBytes = 512, kV5ProfileBytes = 320,
               kV2ProfileBytes = 256, kBaseGearCount = 200, kLegacyDecorationCount = 16, kExpandedItemStart = 216,

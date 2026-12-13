@@ -175,14 +175,13 @@ void drawGrid(toybox::Screen& screen, const MenuModel& model, const fui::Rect& b
     const int16_t textTop = static_cast<int16_t>(tile.y + 12 + kTileIcon + 6);
     const int16_t textH = static_cast<int16_t>(tile.bottom() - 6 - textTop);
     if (model.icons != nullptr && model.icons[i] != nullptr) {
-      const fui::Rect icon =
-          fui::makeRect(static_cast<int16_t>(tile.x + (tileW - kTileIcon) / 2), static_cast<int16_t>(tile.y + 12),
-                        kTileIcon, kTileIcon);
+      const fui::Rect icon = fui::makeRect(static_cast<int16_t>(tile.x + (tileW - kTileIcon) / 2),
+                                           static_cast<int16_t>(tile.y + 12), kTileIcon, kTileIcon);
       screen.target().bitmap(icon, fui::bitmapFromIcon(*model.icons[i]), fui::BitmapMode::Contain, ink);
     }
     if (item.label == nullptr || item.label[0] == '\0') continue;
-    const fui::Rect text = fui::makeRect(static_cast<int16_t>(tile.x + 4), textTop,
-                                         static_cast<int16_t>(tileW - 8), textH > 0 ? textH : 0);
+    const fui::Rect text = fui::makeRect(static_cast<int16_t>(tile.x + 4), textTop, static_cast<int16_t>(tileW - 8),
+                                         textH > 0 ? textH : 0);
     const bool fits = screen.target().measureText(big.font, item.label, big).width <= text.width;
     screen.target().text(text, item.label, fits ? big : small);
   }
@@ -223,8 +222,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     // counter used to be placed by hand against the same arithmetic, in a
     // second copy, and a second copy is what goes wrong when the corner
     // changes.
-    header.rightReserve = static_cast<int16_t>(toybox::kIconSize + toybox::kGutter +
-                                               (showChip ? chipW + toybox::kGutter : 0));
+    header.rightReserve =
+        static_cast<int16_t>(toybox::kIconSize + toybox::kGutter + (showChip ? chipW + toybox::kGutter : 0));
   }
   // The chip's label takes its COLOUR from the style's foreground -- button()
   // resolves it that way and ignores the colour on this style -- so what this
@@ -356,9 +355,9 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     const int16_t leftX = headerLayout.leading.width > 0
                               ? static_cast<int16_t>(headerLayout.leading.right() + toybox::kGutter)
                               : static_cast<int16_t>(0);
-    const fui::Rect box = fui::makeRect(leftX, toybox::bandCenterY(screen, toybox::kUiCut.inkHeight),
-                                        static_cast<int16_t>(cornerX - toybox::kGutter - leftX),
-                                        toybox::kUiCut.inkHeight);
+    const fui::Rect box =
+        fui::makeRect(leftX, toybox::bandCenterY(screen, toybox::kUiCut.inkHeight),
+                      static_cast<int16_t>(cornerX - toybox::kGutter - leftX), toybox::kUiCut.inkHeight);
     screen.target().text(toybox::inkCentred(box, toybox::kUiCut), counter, style);
   }
 

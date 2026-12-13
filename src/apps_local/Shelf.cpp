@@ -12,8 +12,8 @@
 #include "../activities/ActivityManager.h"
 #include "ShelfFolderActivity.h"
 #include "ShelfHidden.h"
-#include "ShelfView.h"
 #include "ShelfState.h"
+#include "ShelfView.h"
 #include "battleship/BattleshipActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
@@ -21,7 +21,10 @@
 #include "connectfour/ConnectFourActivity.h"
 #include "connections/ConnectionsActivity.h"
 #include "dungeon/DungeonActivity.h"
+#include "flashcards/FlashcardsActivity.h"
+#include "flashcards/FlashcardsIcon.h"
 #include "forehead/ForeheadActivity.h"
+#include "freecell/FreeCellActivity.h"
 #include "game2048/Game2048Activity.h"
 #include "gameboy/GameBoyActivity.h"
 #include "go/GoActivity.h"
@@ -30,27 +33,24 @@
 #include "hearts/HeartsActivity.h"
 #include "hex/HexActivity.h"
 #include "insider/InsiderActivity.h"
-#include "intercept/InterceptActivity.h"
-#include "freecell/FreeCellActivity.h"
-#include "mahjong/MahjongActivity.h"
-#include "mahjong/MahjongSolitaireActivity.h"
 #include "instapaper/InstapaperActivity.h"
+#include "intercept/InterceptActivity.h"
 #include "jaipur/JaipurActivity.h"
 #include "knucklebones/KnucklebonesActivity.h"
+#include "mahjong/MahjongActivity.h"
+#include "mahjong/MahjongSolitaireActivity.h"
 #include "minesweeper/MinesweeperActivity.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "othello/OthelloActivity.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
-#include "readingstats/ReadingStatsActivity.h"
 #include "quest/ReadingQuestActivity.h"
+#include "readingstats/ReadingStatsActivity.h"
 #include "rss/RssActivity.h"
 #include "seasalt/SeaSaltActivity.h"
 #include "solitaire/SolitaireActivity.h"
 #include "study/StudyActivity.h"
-#include "flashcards/FlashcardsActivity.h"
-#include "flashcards/FlashcardsIcon.h"
 #include "sudoku/SudokuActivity.h"
 #include "tictactoe/TicTacToeActivity.h"
 #include "trivia/TriviaActivity.h"
@@ -146,7 +146,8 @@ constexpr shelf::Item kApps[] = {
 // shouts its own header, which is our side of the line. A third folder is one row here and
 // nothing else: the Home hook counts this table rather than knowing its length.
 constexpr shelf::Folder kFolders[] = {
-    {"Games", UIIcon::Games, &icon_games_32, kGames, static_cast<int>(sizeof(kGames) / sizeof(shelf::Item)), true, true},
+    {"Games", UIIcon::Games, &icon_games_32, kGames, static_cast<int>(sizeof(kGames) / sizeof(shelf::Item)), true,
+     true},
     {"Apps", UIIcon::Apps, &icon_apps_32, kApps, static_cast<int>(sizeof(kApps) / sizeof(shelf::Item)), false},
 };
 

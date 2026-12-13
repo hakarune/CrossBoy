@@ -167,8 +167,9 @@ void drawDock(fui::DrawTarget& t, const Model& m, const Layout& g) {
     if (m.style == Style::Framed) {
       if (selected) t.fill(cell, ink());
       if (n > 0) t.fill(fui::makeRect(cell.x, cell.y, cell.width, kBorder), ink());
-      if (m.icon) m.icon(t, fui::makeRect(cell.x + 16, cell.y + (cell.height - kIcon) / 2, kIcon, kIcon), item.icon,
-                         selected, m.user);
+      if (m.icon)
+        m.icon(t, fui::makeRect(cell.x + 16, cell.y + (cell.height - kIcon) / 2, kIcon, kIcon), item.icon, selected,
+               m.user);
       label(t, fui::makeRect(cell.x + 16 + kIcon + 16, cell.y, cell.width - kIcon - 48, cell.height), item.label,
             m.bodyFont, 1, fui::TextAlign::Left, false, selected);
       continue;

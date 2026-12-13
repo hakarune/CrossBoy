@@ -538,8 +538,7 @@ void startHand(Game& game) {
 
 Options claimOptions(const Game& game) {
   Options o;
-  if ((game.phase != Phase::Claims && game.phase != Phase::PlayerClaim) || game.discarder == 0 ||
-      game.discard >= K) {
+  if ((game.phase != Phase::Claims && game.phase != Phase::PlayerClaim) || game.discarder == 0 || game.discard >= K) {
     return o;
   }
   const Player& p = game.players[0];

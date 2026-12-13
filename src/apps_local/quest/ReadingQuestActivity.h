@@ -1,11 +1,11 @@
 #pragma once
 #include "../../activities/Activity.h"
-#include "QuestReading.h"
-#include "kit/SectionNavigation.h"
-#include "QuestPendingTouch.h"
 #include "QuestCard.h"
+#include "QuestPendingTouch.h"
+#include "QuestReading.h"
 #include "QuestScreens.h"
 #include "QuestText.h"
+#include "kit/SectionNavigation.h"
 // The shelf row's icon (a trophy from the Quest's own icon set), declared here
 // so Shelf.cpp does not include the Quest's whole icon table.
 extern const freeink::Icon kReadingQuestIcon;

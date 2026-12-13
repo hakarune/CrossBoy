@@ -843,8 +843,7 @@ bool GameBoyActivity::readSlot(const char* path) {
     if (got <= 0) break;
     offset += static_cast<size_t>(got);
   }
-  LOG_INF(TAG, "Loaded save %s: %u/%u bytes", path, static_cast<unsigned>(offset),
-          static_cast<unsigned>(cartRamSize));
+  LOG_INF(TAG, "Loaded save %s: %u/%u bytes", path, static_cast<unsigned>(offset), static_cast<unsigned>(cartRamSize));
   if (offset != cartRamSize) {
     showError("The save file is incomplete");
     return false;

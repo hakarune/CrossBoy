@@ -22,8 +22,7 @@ struct Design {
 
 // Wider than tall, so the tiles stay big enough to tap on the short side of a
 // landscape panel: an 8 by 8 square came out 32px wide there.
-constexpr const char* kPyr0[] = {"##########", "##########", "##########",
-                                 "##########", "##########", "##########"};
+constexpr const char* kPyr0[] = {"##########", "##########", "##########", "##########", "##########", "##########"};
 constexpr const char* kPyr1[] = {"########", "########", "########", "########"};
 constexpr const char* kPyr2[] = {"######", "######"};
 constexpr const char* kPyr3[] = {"##"};

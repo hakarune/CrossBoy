@@ -15,10 +15,10 @@ namespace localsend {
 
 namespace {
 
-constexpr size_t kBufSize = 4096;                // head, then upload copy buffer
-constexpr size_t kMaxBody = 48 * 1024;           // a prepare-upload for kMaxFiles with headroom
-constexpr unsigned long kIdleMs = 20000;         // a silent connection is dropped
-constexpr unsigned long kBurstMs = 40;           // upload bytes handled per poll
+constexpr size_t kBufSize = 4096;                 // head, then upload copy buffer
+constexpr size_t kMaxBody = 48 * 1024;            // a prepare-upload for kMaxFiles with headroom
+constexpr unsigned long kIdleMs = 20000;          // a silent connection is dropped
+constexpr unsigned long kBurstMs = 40;            // upload bytes handled per poll
 constexpr unsigned long kProgressPaintMs = 2500;  // e-ink: a progress repaint at most this often
 constexpr unsigned long kAnnounceEveryMs = 30000;
 

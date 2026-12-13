@@ -1,14 +1,9 @@
 #include "QuestScreens.h"
 
-#include "kit/QuestSdk.h"
-#include "QuestText.h"
-
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
-#include "kit/PageIndicator.h"
-#include "kit/RequiredResources.h"
 #include "QuestActionIcons.h"
 #include "QuestAvatar.h"
 #include "QuestCampaign.h"
@@ -29,14 +24,18 @@
 #include "QuestSceneData.h"
 #include "QuestScenePlan.h"
 #include "QuestShopCompleteArt.h"
+#include "QuestText.h"
 #include "QuestWidgets.h"
+#include "kit/PageIndicator.h"
+#include "kit/QuestSdk.h"
+#include "kit/RequiredResources.h"
 namespace questui {
 namespace fui = freeink::ui;
 namespace {
 using namespace widget;
 static_assert(questassets::STORY_SCENES == quest::CAMPAIGN_CHAPTERS, "Every campaign path needs its own illustration");
 constexpr QStr CATEGORIES[] = {QStr::STR_QUEST_CLOTHING, QStr::STR_QUEST_BACKGROUND_SLOT, QStr::STR_QUEST_CAM_PET,
-                                QStr::STR_QUEST_CAM_DECORATIONS};
+                               QStr::STR_QUEST_CAM_DECORATIONS};
 constexpr const char* ROMANS[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"};
 void name(Work& w, int item) {
   if (!quest::visibleItem(item)) {
@@ -151,7 +150,7 @@ void tile(toybox::Screen& s, Work& w, fui::Rect r, const char* label, View view,
 void metrics(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   panel(s, r);
   static constexpr QStr LABELS[] = {QStr::STR_QUEST_LEVEL_LABEL, QStr::STR_QUEST_COINS_LABEL,
-                                     QStr::STR_QUEST_STREAK_LABEL, QStr::STR_QUEST_BEASTS_SHORT};
+                                    QStr::STR_QUEST_STREAK_LABEL, QStr::STR_QUEST_BEASTS_SHORT};
   static constexpr const freeink::Icon* MARKS[] = {&extra_circle_dot_32, &extra_trophy_32, &extra_reading_flame_32,
                                                    &extra_reading_book_32};
   const auto& p = *m.profile;
@@ -160,7 +159,8 @@ void metrics(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     if (i) s.target().fill(rect(box.x, box.y + 10, 1, box.height - 20), ink);
     if (!i && m.view != View::Experience) {
       s.frame().hit(box, ShowExperience, 0, fui::InputDefault);
-      if (questsdk::buttonSelected(s.frame(), ShowExperience, 0, false)) s.target().stroke(box.inset({3, 3, 3, 3}), ink, 2, 8);
+      if (questsdk::buttonSelected(s.frame(), ShowExperience, 0, false))
+        s.target().stroke(box.inset({3, 3, 3, 3}), ink, 2, 8);
     }
     const char* caption = I18N.get(LABELS[i]);
     const int labelWidth = s.target().measureText(3, caption, {}).width;
@@ -429,7 +429,7 @@ void dashboard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   heroName(s, m, identity);
 
   static constexpr QStr LABELS[] = {QStr::STR_QUEST_CAM_TITLE, QStr::STR_QUEST_QUESTS, QStr::STR_QUEST_EQUIPMENT,
-                                     QStr::STR_QUEST_GEAR_SHOP};
+                                    QStr::STR_QUEST_GEAR_SHOP};
   static constexpr View VIEWS[] = {View::Campaign, View::Missions, View::Gear, View::Shop};
   static constexpr const freeink::Icon* MARKS[] = {&questaction::campaign, &questaction::missions,
                                                    &questaction::equipment, &questaction::shop};
@@ -474,7 +474,7 @@ void missions(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int huntExtra = wide ? 0 : 20;
   const int missionHeight = height - huntExtra / 2;
   static constexpr QStr TITLES[] = {QStr::STR_QUEST_CAM_MISSION_DAILY, QStr::STR_QUEST_CAM_MISSION_WEEKLY,
-                                     QStr::STR_QUEST_CAM_REQUESTS};
+                                    QStr::STR_QUEST_CAM_REQUESTS};
   static constexpr const freeink::Icon* MARKS[] = {&questaction::dailyMission, &questaction::weeklyMission,
                                                    &questaction::storyMission};
   for (int n = 0; n < 3; ++n) {
@@ -645,7 +645,7 @@ void itemDetail(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto effect = quest::gearBonus(item, quest::book(p));
   const unsigned values[] = {unsigned(effect.power + effect.affinity), effect.experience, effect.fortune};
   static constexpr QStr labels[] = {QStr::STR_QUEST_COLLECTION_POWER, QStr::STR_QUEST_CAM_EXP_DETAIL_XP,
-                                     QStr::STR_QUEST_CAM_EXP_DETAIL_COINS};
+                                    QStr::STR_QUEST_CAM_EXP_DETAIL_COINS};
   const bool compact = wide;
   const int gap = compact ? 8 : GAP, benefitHeight = compact ? 58 : 76;
   const bool buying = !owned && !exclusive;
@@ -724,7 +724,7 @@ void itemDetail(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const bool removable = quest::slot(item) != quest::Slot::Body;
   button(s, w, buttonBox,
          usingItem   ? removable ? tr(STR_QUEST_UNEQUIP) : tr(STR_QUEST_EQUIPPED)
-           : owned ? tr(STR_QUEST_EQUIP)
+         : owned     ? tr(STR_QUEST_EQUIP)
          : exclusive ? (quest::huntOutfit(item) || quest::huntExtraSource(item) >= 0 ? tr(STR_QUEST_HUNTS_REWARD_ACTION)
                                                                                      : tr(STR_QUEST_CAM_STORY_ONLY))
                      : tr(STR_QUEST_BUY),
@@ -1459,8 +1459,7 @@ void campaign(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   text(s, rect(r.x + 34, r.y, r.width / 2 - 34, 26), w.label, 0, true);
   std::snprintf(w.label, sizeof(w.label), tr(STR_QUEST_CAM_CHAPTER), unsigned(quest::chapter(p) % 10 + 1));
   text(s, rect(r.x + r.width / 2, r.y, r.width / 2, 26), w.label, 0, true, fui::TextAlign::Right);
-  static constexpr QStr TABS[] = {QStr::STR_QUEST_CAM_SAGA, QStr::STR_QUEST_CAM_PATH,
-                                   QStr::STR_QUEST_CAM_ENCOUNTER};
+  static constexpr QStr TABS[] = {QStr::STR_QUEST_CAM_SAGA, QStr::STR_QUEST_CAM_PATH, QStr::STR_QUEST_CAM_ENCOUNTER};
   static constexpr const freeink::Icon* TAB_ICONS[] = {&questaction::sagaTab, &questaction::pathTab,
                                                        &questaction::campaign};
   fui::TextStyle tabStyle;
@@ -1764,7 +1763,7 @@ void celebration(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   text(s, rect(side.x + 8, rankY, side.width - 16, 36), rankTitle(questmilestone::LEVELS[index]), 0, true,
        fui::TextAlign::Center);
   static constexpr QStr MESSAGES[] = {QStr::STR_QUEST_MILESTONE_50, QStr::STR_QUEST_MILESTONE_100,
-                                       QStr::STR_QUEST_MILESTONE_150};
+                                      QStr::STR_QUEST_MILESTONE_150};
   text(s, rect(side.x + 8, rankY + 40, side.width - 16, side.bottom() - rankY - 40), I18N.get(MESSAGES[index]), 0,
        false, fui::TextAlign::Center, false, 3);
   button(s, w, action, tr(STR_QUEST_CONTINUE), MilestoneContinue, 0, true, m.writable);
@@ -1783,7 +1782,7 @@ void readingData(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int columns = 2, rows = 2, height = wide ? std::min(86, (int(r.height) - 62 - GAP) / 2) : 104,
             metricsWidth = wide ? r.width * 47 / 100 : r.width, width = (metricsWidth - GAP) / columns;
   static constexpr QStr LABELS[] = {QStr::STR_QUEST_CAM_TODAY_LABEL, QStr::STR_QUEST_CAM_WEEK_LABEL,
-                                     QStr::STR_QUEST_CAM_TOTAL, QStr::STR_QUEST_CAM_BOOKS};
+                                    QStr::STR_QUEST_CAM_TOTAL, QStr::STR_QUEST_CAM_BOOKS};
   static constexpr const freeink::Icon* MARKS[] = {&extra_clock_32, &questaction::weeklyMission, &questaction::sagaTab,
                                                    &extra_reading_book_32};
   const uint64_t values[] = {
@@ -1860,7 +1859,7 @@ void info(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto effect = quest::bonuses(*m.profile);
   const unsigned values[] = {quest::heroPower(*m.profile), effect.experience, effect.fortune};
   static constexpr QStr LABELS[] = {QStr::STR_QUEST_COLLECTION_POWER, QStr::STR_QUEST_CAM_READ_XP,
-                                     QStr::STR_QUEST_CAM_MORE_COINS};
+                                    QStr::STR_QUEST_CAM_MORE_COINS};
   static constexpr const freeink::Icon* MARKS[] = {&questaction::campaign, &questaction::dailyMission,
                                                    &questaction::phase0};
   const bool wide = s.device().width > s.device().height;
@@ -1972,20 +1971,20 @@ void ending(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
 }  // namespace
 const char* rankTitle(uint32_t level) {
   static constexpr QStr TITLES[] = {QStr::STR_QUEST_APPRENTICE,      QStr::STR_QUEST_RANK_CURIOUS,
-                                     QStr::STR_QUEST_RANK_EXPLORER,   QStr::STR_QUEST_RANK_TRAVELER,
-                                     QStr::STR_QUEST_BOOKKEEPER,      QStr::STR_QUEST_RANK_SEEKER,
-                                     QStr::STR_QUEST_RANK_CHRONICLER, QStr::STR_QUEST_RANK_SAGE,
-                                     QStr::STR_QUEST_RANK_WEAVER,     QStr::STR_QUEST_RANK_KEEPER,
-                                     QStr::STR_QUEST_MASTER,          QStr::STR_QUEST_RANK_SAGA,
-                                     QStr::STR_QUEST_RANK_WORLDS,     QStr::STR_QUEST_RANK_ARCHITECT,
-                                     QStr::STR_QUEST_RANK_FORGER,     QStr::STR_QUEST_RANK_SOVEREIGN,
-                                     QStr::STR_QUEST_RANK_ORACLE,     QStr::STR_QUEST_RANK_CELESTIAL,
-                                     QStr::STR_QUEST_RANK_LEGEND,     QStr::STR_QUEST_RANK_DEITY,
-                                     QStr::STR_QUEST_RANK_KNOWLEDGE,  QStr::STR_QUEST_RANK_DREAMS,
-                                     QStr::STR_QUEST_RANK_PAGES,      QStr::STR_QUEST_RANK_DESTINY,
-                                     QStr::STR_QUEST_RANK_INFINITY,   QStr::STR_QUEST_RANK_ETERNAL_SAGE,
-                                     QStr::STR_QUEST_RANK_LIGHT,      QStr::STR_QUEST_RANK_LEGACY,
-                                     QStr::STR_QUEST_RANK_BOOK_HERO,  QStr::STR_QUEST_RANK_ETERNAL_LEGEND};
+                                    QStr::STR_QUEST_RANK_EXPLORER,   QStr::STR_QUEST_RANK_TRAVELER,
+                                    QStr::STR_QUEST_BOOKKEEPER,      QStr::STR_QUEST_RANK_SEEKER,
+                                    QStr::STR_QUEST_RANK_CHRONICLER, QStr::STR_QUEST_RANK_SAGE,
+                                    QStr::STR_QUEST_RANK_WEAVER,     QStr::STR_QUEST_RANK_KEEPER,
+                                    QStr::STR_QUEST_MASTER,          QStr::STR_QUEST_RANK_SAGA,
+                                    QStr::STR_QUEST_RANK_WORLDS,     QStr::STR_QUEST_RANK_ARCHITECT,
+                                    QStr::STR_QUEST_RANK_FORGER,     QStr::STR_QUEST_RANK_SOVEREIGN,
+                                    QStr::STR_QUEST_RANK_ORACLE,     QStr::STR_QUEST_RANK_CELESTIAL,
+                                    QStr::STR_QUEST_RANK_LEGEND,     QStr::STR_QUEST_RANK_DEITY,
+                                    QStr::STR_QUEST_RANK_KNOWLEDGE,  QStr::STR_QUEST_RANK_DREAMS,
+                                    QStr::STR_QUEST_RANK_PAGES,      QStr::STR_QUEST_RANK_DESTINY,
+                                    QStr::STR_QUEST_RANK_INFINITY,   QStr::STR_QUEST_RANK_ETERNAL_SAGE,
+                                    QStr::STR_QUEST_RANK_LIGHT,      QStr::STR_QUEST_RANK_LEGACY,
+                                    QStr::STR_QUEST_RANK_BOOK_HERO,  QStr::STR_QUEST_RANK_ETERNAL_LEGEND};
   static_assert(sizeof(TITLES) / sizeof(TITLES[0]) == quest::TITLE_COUNT);
   return I18N.get(TITLES[std::min<unsigned>(quest::TITLE_COUNT - 1,
                                             (std::max<uint32_t>(1u, level) - 1) / quest::LEVELS_PER_TITLE)]);

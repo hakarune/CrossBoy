@@ -21,13 +21,13 @@ namespace {
 int checks = 0;
 int failures = 0;
 
-#define CHECK(cond)                                                \
-  do {                                                             \
-    ++checks;                                                      \
-    if (!(cond)) {                                                 \
-      ++failures;                                                  \
-      std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);  \
-    }                                                              \
+#define CHECK(cond)                                               \
+  do {                                                            \
+    ++checks;                                                     \
+    if (!(cond)) {                                                \
+      ++failures;                                                 \
+      std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                             \
   } while (0)
 
 ControllerMap mapWith(const GbInput input, const uint8_t bit) {
@@ -39,8 +39,7 @@ ControllerMap mapWith(const GbInput input, const uint8_t bit) {
 void testRoundTripKeepsEveryField() {
   ControllerStore store;
   CHECK(store.remember("aa:bb:cc:dd:ee:01", "Stadia Controller", mapWith(GbInput::A, 0)));
-  CHECK(store.remember("aa:bb:cc:dd:ee:02", "Xbox Wireless Controller",
-                       mapWith(GbInput::Start, 11)));
+  CHECK(store.remember("aa:bb:cc:dd:ee:02", "Xbox Wireless Controller", mapWith(GbInput::Start, 11)));
 
   uint8_t bytes[ControllerStore::kFileBytes];
   store.pack(bytes);
