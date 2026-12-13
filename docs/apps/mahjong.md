@@ -1,9 +1,14 @@
 # Mahjong and Mahjong Solitaire
 
 Two games from one set of tiles. Both live in `src/apps_local/mahjong/` and draw
-their faces with the same code, `MahjongTiles.cpp`: the 34 kinds (three suits of
-nine, four winds, three dragons) are drawn from shapes and type rather than
-stored as pictures, so the pair costs about 38 KB of flash between them.
+their faces with the same code, `MahjongTiles.cpp`. The 34 faces (three suits of
+nine, four winds, three dragons) are FluffyStuff's riichi-mahjong-tiles, Regular
+set, which is public domain (CC0):
+<https://github.com/FluffyStuff/riichi-mahjong-tiles>. They ship as 1-bit
+bitmaps at four sizes, about 18 KB in all (`MahjongTileArt.h`, written by
+`tools_local/mahjong/gen_tile_art.py`; the source SVGs are not committed). A
+face smaller than the smallest drawing, and the blank white dragon, are drawn
+from shapes instead.
 
 ## MAHJONG SOLITAIRE
 

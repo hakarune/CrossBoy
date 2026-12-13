@@ -2,6 +2,7 @@
 
 #include <cstdio>
 
+#include "../ui/ToyboxBackChrome.h"
 #include "ReadingStatsTitles.h"
 
 namespace rstatsui {
@@ -31,6 +32,8 @@ void chrome(toybox::Screen& screen, const char* title, const char* rightLabel) {
   header.subtitleText.color = fui::Color::White;
   header.subtitleText.align = fui::TextAlign::Right;
   header.borderEdges = fui::EdgesNone;
+  // The chevron is Back: a tap on it arrives as the Back key does.
+  toybox::addHeaderBack(header);
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{toybox::kGutter * 3, toybox::kMargin, toybox::kMargin, toybox::kMargin});
 }

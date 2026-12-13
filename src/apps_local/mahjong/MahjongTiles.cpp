@@ -2,6 +2,8 @@
 
 #include <cstdio>
 
+#include "MahjongTileArt.h"
+
 namespace mahjong {
 
 namespace {
@@ -202,6 +204,20 @@ void drawTile(toybox::Screen& screen, const freeink::ui::Rect& face, const uint8
   const fui::Rect inner =
       fui::makeRect(static_cast<int16_t>(face.x + padX), static_cast<int16_t>(face.y + padY),
                     static_cast<int16_t>(face.width - padX * 2), static_cast<int16_t>(face.height - padY * 2));
+  // The drawn faces (FluffyStuff's, reduced to 1 bit): the largest that fits
+  // inside the frame. Below the smallest size, and for the white dragon whose
+  // face is blank, the shape-drawn faces further down are used instead.
+  for (int size = 0; size < kArtSizes; ++size) {
+    if (kArtW[size] > inner.width || kArtH[size] > inner.height) continue;
+    const uint8_t* art = tileArt(size, kind);
+    if (art == nullptr) break;
+    fui::BitmapRef ref;
+    ref.data = art;
+    ref.width = kArtW[size];
+    ref.height = kArtH[size];
+    screen.target().bitmap(inner, ref, fui::BitmapMode::Center, kInk);
+    return;
+  }
   switch (suitOf(kind)) {
     case Suit::Dots:
       drawDots(screen, inner, rankOf(kind));

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../../components/HeaderBackTapTarget.h"
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
@@ -61,7 +62,20 @@ void CalculatorActivity::drawChrome() {
   int safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   renderer.getOrientedViewableTRBL(&safeTop, &safeRight, &safeBottom, &safeLeft);
   renderer.fillRect(0, 0, w, calc::kChromeHeight, true);
-  calc::drawCapsCentered(renderer, calc::kLabelFontId, calc::kMargin, safeTop, calc::kChromeHeight - safeTop,
+  // The back chevron every other app's band carries, drawn by hand because this
+  // band is drawn by hand. Its box is recorded in HeaderBackTapTarget, so a tap
+  // on it arrives as Button::Back and takes the same path as the key and the
+  // swipe (loop() below); nothing here routes it.
+  const int box = calc::kChromeHeight - safeTop - 8;
+  const int boxX = 4;
+  const int boxY = safeTop + 4;
+  renderer.drawRoundedRect(boxX, boxY, box, box, 1, toybox::kPillRadius / 2, false);
+  const int midY = boxY + box / 2;
+  const int armX = boxX + box / 2 + box / 8;
+  renderer.drawLine(armX, midY - box / 5, armX - box / 5, midY, 3, false);
+  renderer.drawLine(armX - box / 5, midY, armX, midY + box / 5, 3, false);
+  HeaderBackTapTarget::set(boxX, boxY, box, box);
+  calc::drawCapsCentered(renderer, calc::kLabelFontId, boxX + box + 10, safeTop, calc::kChromeHeight - safeTop,
                          "CALCULATOR", false);
   renderer.fillRect(0, calc::kChromeHeight + 4, w, calc::kRule, true);
 }

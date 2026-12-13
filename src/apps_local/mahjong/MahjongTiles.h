@@ -1,10 +1,10 @@
 #pragma once
 
 // The 34 Mahjong tile faces, shared by MAHJONG SOLITAIRE and MAHJONG. Faces are
-// drawn from shapes and text rather than stored as art: the dot and bamboo
-// suits are their own patterns, the characters carry their number, winds their
-// compass letter, and the dragons a mark each. Nothing here costs flash beyond
-// the drawing code itself.
+// FluffyStuff's public-domain drawings reduced to 1 bit (MahjongTileArt.h, about
+// 18 KB at four sizes). Faces smaller than the smallest drawing, and the white
+// dragon, whose drawing is blank, fall back to faces drawn from shapes: dot and
+// bamboo patterns, a number for characters, a compass letter for winds.
 //
 // The kinds themselves are in MahjongKinds.h.
 

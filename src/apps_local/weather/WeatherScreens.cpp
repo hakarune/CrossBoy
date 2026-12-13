@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../ui/ToyboxBackChrome.h"
 #include "../ui/ToyboxIcons.h"
 #include "../ui/ToyboxInk.h"
 #include "../ui/ToyboxText.h"
@@ -165,6 +166,8 @@ void band(toybox::Screen& screen, const char* title, const fui::ActionId trailin
     header.trailingStyles = toybox::bandOutlineStyles();
     header.trailingRadius = toybox::kPillRadius / 2;
   }
+  // The chevron is Back: a tap on it arrives as the Back key does.
+  toybox::addHeaderBack(header);
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{0, kMargin, kMargin, kMargin});
 }

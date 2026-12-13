@@ -385,18 +385,11 @@ check(not re.search(r"[ \t]+$", logo, re.MULTILINE),
       "the generated header has no trailing whitespace for the formatter to strip")
 check(logo.rstrip().endswith("};"), "the generated header closes the way clang-format leaves it")
 
-# The device mark and the site mark are one shape; identity.md tells maintainers
-# to change one and change the others, so their geometry must agree.
-site = read("site/assets/logo.svg")
-sw = float(re.search(r'stroke-width="([\d.]+)"', site).group(1))
-mx, my, mrun = re.search(r'd="M([\d.]+) ([\d.]+)V[\d.]+h(-?[\d.]+)"', site).groups()
-scale = 120 / float(re.search(r'viewBox="0 0 (\d+)', site).group(1))
-arm_units = (float(my) - sw / 2)
-site_arm = round((float(my) + sw / 2 - (float(mx) - sw / 2)) * scale)
-script = read("scripts/generate_logo.py")
-dev_arm = int(re.search(r"^ARM = (\d+)", script, re.MULTILINE).group(1))
-check(dev_arm == site_arm, "the device bracket is the same length as the site's",
-      f"device ARM={dev_arm}px, site mark scales to {site_arm}px -- the marks would differ")
+# The device mark is CrossBoy's handheld, not the site's bracket mark, so the
+# two are no longer one shape and are not compared. What still matters is that
+# the bitmap and the vector beside it agree, which --check above covers, and
+# that the vector says whose mark it is.
+check('aria-label="CrossBoy"' in read("src/images/logo.svg"), "the device vector is labelled CrossBoy")
 
 for rel in ("src/activities/boot_sleep/BootActivity.cpp", "src/activities/boot_sleep/SleepActivity.cpp"):
     src = read(rel)

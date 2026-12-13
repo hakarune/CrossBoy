@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../ui/ToyboxBackChrome.h"
 #include "../ui/ToyboxText.h"
 
 namespace instapaperui {
@@ -39,6 +40,8 @@ void chrome(toybox::Screen& screen, const char* title, const char* rightLabel,
     header.subtitleText.align = fui::TextAlign::Right;
   }
   toybox::absoluteChrome(screen);
+  // The chevron is Back: a tap on it arrives as the Back key does.
+  toybox::addHeaderBack(header);
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{toybox::kGutter * 3, toybox::kMargin, toybox::kMargin, toybox::kMargin});
 }

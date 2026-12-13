@@ -5067,12 +5067,19 @@ void testHnEveryNoticeCarriesAWayOff() {
   CHECK(!drewText(orphan, "BACK TO THE LIST"));
 }
 
-// The save mark, identified by being the only bitmap the reader draws and NOT
-// by its pointer: ToyboxIcons.h declares every icon `static` at namespace
-// scope, so this file's `icon_saved_32.bits` is a different array from the
-// screen builder's and a pointer comparison silently never matches.
+// The save mark, identified by being the only bitmap the reader draws in the
+// right half of the band and NOT by its pointer: ToyboxIcons.h declares every
+// icon `static` at namespace scope, so this file's `icon_saved_32.bits` is a
+// different array from the screen builder's and a pointer comparison silently
+// never matches. The left half holds the back chevron.
 const FakeTarget::Blit* saveMarkIn(const Rendered& out) {
-  return out.target.blits.size() == 1 ? &out.target.blits[0] : nullptr;
+  const FakeTarget::Blit* found = nullptr;
+  for (const auto& blit : out.target.blits) {
+    if (blit.rect.x < device().screen().width / 2) continue;
+    if (found != nullptr) return nullptr;
+    found = &blit;
+  }
+  return found;
 }
 
 // Whether a solid paper fill sits under `rect`. The chip is that fill, and
@@ -19476,6 +19483,7 @@ void interceptChoicesCarryTheirIndex() {
 }  // namespace crossnexttest
 #include "flashcards_ui.inc"
 #include "freecell_ui.inc"
+#include "headerback_ui.inc"
 #include "mahjong_ui.inc"
 
 // --- Home's CrossNext appearances -------------------------------------------
@@ -20087,6 +20095,7 @@ int main() {
   flashtest::run();
   mahjongtest::run();
   freecelltest::run();
+  headerbacktest::run();
 
   crossnexttest::g2048EveryScreenHasItsChevron();
   crossnexttest::g2048ArrowsRouteTheirDirection();

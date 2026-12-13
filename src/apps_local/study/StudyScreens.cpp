@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "../../components/icons/listIcons.h"
+#include "../ui/ToyboxBackChrome.h"
 #include "../ui/ToyboxFormat.h"
 
 namespace studyui {
@@ -22,6 +23,8 @@ void chrome(toybox::Screen& screen, const char* title) {
   header.subtitleText.align = fui::TextAlign::Right;
   header.borderEdges = fui::EdgesNone;
   toybox::absoluteChrome(screen);
+  // The chevron is Back: a tap on it arrives as the Back key does.
+  toybox::addHeaderBack(header);
   toybox::headerBand(screen, header);
 }
 

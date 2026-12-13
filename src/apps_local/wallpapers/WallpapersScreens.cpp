@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "../ui/ToyboxBackChrome.h"
 #include "../ui/ToyboxIcons.h"
 #include "../ui/ToyboxText.h"
 #include "WallpapersCore.h"
@@ -248,6 +249,8 @@ void chrome(toybox::Screen& screen, const char* title, const char* rightLabel, c
     header.subtitleText = screen.theme().smallText;
     header.subtitleText.color = fui::Color::White;
   }
+  // The chevron is Back: a tap on it arrives as the Back key does.
+  toybox::addHeaderBack(header);
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{toybox::kGutter * 3, toybox::kMargin, toybox::kMargin, toybox::kMargin});
 }

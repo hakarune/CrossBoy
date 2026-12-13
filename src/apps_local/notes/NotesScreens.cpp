@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "../ui/ToyboxBackChrome.h"
 #include "../ui/ToyboxText.h"
 
 namespace notesui {
@@ -36,7 +37,8 @@ fui::TextStyle plain(const fui::FontId font, const fui::TextAlign align = fui::T
 // cannot grow, and the Toybox cuts above toybox_10 carry no ellipsis glyph at
 // all -- an overflow there draws as a name that simply stops.
 void chrome(toybox::Screen& screen, const char* title, const char* rightLabel = nullptr,
-            const freeink::Icon* trailing = nullptr, const fui::FontId nameCut = toybox::kDisplayFont) {
+            const freeink::Icon* trailing = nullptr, const fui::FontId nameCut = toybox::kDisplayFont,
+            const bool back = true) {
   fui::TextStyle titleStyle = screen.theme().titleText;
   // FIXED, and not a function of the content. It used to run through
   // fittedTitle, so a note called "Packing for Lisbon" dropped the band a whole
@@ -63,6 +65,9 @@ void chrome(toybox::Screen& screen, const char* title, const char* rightLabel = 
     header.trailingStyles = toybox::rowStyles();
   }
   toybox::absoluteChrome(screen);
+  // The chevron is Back: a tap on it arrives as the Back key does. Not on the
+  // note drawn as the sleep screen, which is a picture and takes no taps.
+  if (back) toybox::addHeaderBack(header);
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{toybox::kBodyGutter, toybox::kMargin, toybox::kMargin, toybox::kMargin});
 }
@@ -836,7 +841,7 @@ int notePageOfItem(const fui::DrawTarget& target, const fui::DeviceContext& devi
 }
 
 void buildNote(toybox::Screen& screen, const NoteModel& model) {
-  chrome(screen, model.title, nullptr, model.menuIcon, toybox::kBodyFont);
+  chrome(screen, model.title, nullptr, model.menuIcon, toybox::kBodyFont, !model.asleep);
   const fui::DeviceContext& device = screen.device();
   const int16_t width = pageWidth(device);
   const int16_t footerY = static_cast<int16_t>(device.height - toybox::kMargin - kFooterHeight);

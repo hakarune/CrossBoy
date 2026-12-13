@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate the CrossPlay mark: the on-device 1-bit bitmap and the vector beside it.
+Generate the CrossBoy mark: the on-device 1-bit bitmap and the vector beside it.
 
 docs/identity.md fixes the mark as corner brackets around a screen, and fixes
 site/assets/logo.svg as the drawing of record. This script is that same shape
@@ -31,55 +31,81 @@ import zlib
 
 SIZE = 120
 
-# The mark, in device pixels. site/assets/logo.svg draws it on a 32-unit
-# viewBox; every number below is that drawing at 3.75x, rounded to whole pixels
-# so no edge lands mid-pixel.
-STROKE = 10  # 2.6 units
-INSET = 5  # 2.6 units of centreline, minus half the stroke
-ARM = 39  # 10.4 units: the 7.8 run plus a half stroke at BOTH ends --
-          # the outer edge and the square linecap. Getting this wrong by one
-          # half-stroke makes the device brackets stubbier than the site's.
-BLOCK = 58  # 15.2 units
-BLOCK_RADIUS = 6  # 1.6 units
+# CrossBoy's mark: a handheld seen face on. docs/identity.md's bracket mark was
+# CrossPlay's; this fork is the games build, and a Game Boy silhouette is what a
+# person reads as "games" before they read a word. Everything is described once,
+# in device pixels, as primitives the bitmap and the vector both draw from, so
+# the two cannot drift.
+#
+# Each primitive is sampled at pixel centres, which keeps every axis-aligned
+# edge exact and gives the round parts (buttons, the corner) a clean 1-bit edge
+# with no grey for the panel to lose.
 
-BLOCK_X0 = (SIZE - BLOCK) // 2
-BLOCK_X1 = BLOCK_X0 + BLOCK  # exclusive
+BODY = (22, 3, 98, 117)  # x0, y0, x1, y1 (exclusive)
+BODY_R = 6  # three ordinary corners
+BODY_R_BIG = 22  # the one swept corner, bottom right
+WALL = 5  # the outline's thickness
+BEZEL = (31, 13, 89, 63)
+BEZEL_R = 3
+BEZEL_R_BIG = 12  # the bezel echoes the swept corner
+SCREEN = (39, 20, 81, 55)
+DPAD_C = (43, 84)
+DPAD_ARM = 11  # centre to tip
+DPAD_W = 7  # bar thickness
+BUTTONS = ((77, 88, 6), (89, 78, 6))  # cx, cy, r: B low, A high
+PILLS = ((46, 101, 54, 104), (57, 101, 65, 104))  # select, start
+SPEAKER = [((71 + 5 * i, 110), (77 + 5 * i, 104)) for i in range(3)]
+SPEAKER_W = 2.6
 
 
-def rects():
-    """The mark as a list of (x0, y0, x1, y1) half-open rectangles."""
-    out = []
-    near = INSET
-    far = SIZE - INSET - STROKE  # left edge of the right-hand stroke
-    for x_corner in (near, far):
-        for y_corner in (near, far):
-            # The arm runs away from the corner, back towards the middle.
-            x_arm = x_corner if x_corner == near else x_corner + STROKE - ARM
-            y_arm = y_corner if y_corner == near else y_corner + STROKE - ARM
-            # horizontal arm
-            out.append((x_arm, y_corner, x_arm + ARM, y_corner + STROKE))
-            # vertical arm
-            out.append((x_corner, y_arm, x_corner + STROKE, y_arm + ARM))
-    return out
+def _rounded(x, y, box, r, r_big):
+    """Point inside a rounded rectangle whose bottom-right corner is r_big."""
+    x0, y0, x1, y1 = box
+    if not (x0 <= x < x1 and y0 <= y < y1):
+        return False
+    px, py = x + 0.5, y + 0.5
+    for cx, cy, rad, sx, sy in (
+        (x0 + r, y0 + r, r, -1, -1),
+        (x1 - r, y0 + r, r, 1, -1),
+        (x0 + r, y1 - r, r, -1, 1),
+        (x1 - r_big, y1 - r_big, r_big, 1, 1),
+    ):
+        if (px - cx) * sx > 0 and (py - cy) * sy > 0:
+            return (px - cx) ** 2 + (py - cy) ** 2 <= rad * rad
+    return True
+
+
+def _segment(x, y, a, b, w):
+    px, py = x + 0.5, y + 0.5
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    qx, qy = ax + t * dx - px, ay + t * dy - py
+    return qx * qx + qy * qy <= (w / 2) ** 2
 
 
 def is_ink(x, y):
     """True where the mark is black."""
-    for x0, y0, x1, y1 in rects():
+    inner = (BODY[0] + WALL, BODY[1] + WALL, BODY[2] - WALL, BODY[3] - WALL)
+    if _rounded(x, y, BODY, BODY_R, BODY_R_BIG) and not _rounded(
+        x, y, inner, BODY_R - 2, BODY_R_BIG - WALL
+    ):
+        return True
+    if _rounded(x, y, BEZEL, BEZEL_R, BEZEL_R_BIG) and not _rounded(x, y, SCREEN, 0, 0):
+        return True
+    cx, cy = DPAD_C
+    h = DPAD_W // 2
+    if (cx - DPAD_ARM <= x < cx + DPAD_ARM and cy - h <= y < cy + h + 1) or (
+        cx - h <= x < cx + h + 1 and cy - DPAD_ARM <= y < cy + DPAD_ARM
+    ):
+        return True
+    for bx, by, r in BUTTONS:
+        if (x + 0.5 - bx) ** 2 + (y + 0.5 - by) ** 2 <= r * r:
+            return True
+    for x0, y0, x1, y1 in PILLS:
         if x0 <= x < x1 and y0 <= y < y1:
             return True
-    # The centre block, with rounded corners.
-    if BLOCK_X0 <= x < BLOCK_X1 and BLOCK_X0 <= y < BLOCK_X1:
-        r = BLOCK_RADIUS
-        # Distance into the block from whichever corner is nearest.
-        dx = min(x - BLOCK_X0, BLOCK_X1 - 1 - x)
-        dy = min(y - BLOCK_X0, BLOCK_X1 - 1 - y)
-        if dx < r and dy < r:
-            # Sample the pixel's centre against the corner arc.
-            ox, oy = (r - 0.5) - dx, (r - 0.5) - dy
-            return ox * ox + oy * oy <= r * r
-        return True
-    return False
+    return any(_segment(x, y, a, b, SPEAKER_W) for a, b in SPEAKER)
 
 
 def header():
@@ -101,7 +127,7 @@ def header():
             packed.append(byte)
 
     out = "#pragma once\n#include <cstdint>\n\n"
-    out += "// The CrossPlay mark: corner brackets around a screen (docs/identity.md).\n"
+    out += "// The CrossBoy mark: a handheld seen face on (scripts/generate_logo.py).\n"
     out += "// Generated by scripts/generate_logo.py -- edit the script, not this file.\n"
     out += f"// Image dimensions: {SIZE}x{SIZE}\n"
     # Formatted the way clang-format would leave it: no trailing space at a line
@@ -114,33 +140,43 @@ def header():
     return out
 
 
-def svg():
-    near, far = INSET, SIZE - INSET - STROKE
-    half = STROKE / 2
-    paths = []
-    for x_corner, xdir in ((near, 1), (far, -1)):
-        for y_corner, ydir in ((near, 1), (far, -1)):
-            cx = x_corner + half
-            cy = y_corner + half
-            run = ARM - STROKE
-            paths.append(
-                f'    <path d="M{cx:g} {cy + ydir * run:g}V{cy:g}h{xdir * run:g}" />'
-            )
-    body = "\n".join(paths)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label="CrossPlay">
-  <title>CrossPlay</title>
-  <!--
-    The same mark as site/assets/logo.svg, drawn at the size the device panel
-    uses so the vector and the 1-bit bitmap beside it are the one shape.
+def _rounded_path(box, r, r_big):
+    x0, y0, x1, y1 = box
+    return (
+        f"M{x0 + r} {y0}H{x1 - r}A{r} {r} 0 0 1 {x1} {y0 + r}V{y1 - r_big}"
+        f"A{r_big} {r_big} 0 0 1 {x1 - r_big} {y1}H{x0 + r}A{r} {r} 0 0 1 {x0} {y1 - r}"
+        f"V{y0 + r}A{r} {r} 0 0 1 {x0 + r} {y0}Z"
+    )
 
-    Generated by scripts/generate_logo.py. Edit the script, not this file, and
-    remember that site/assets/logo.svg and site/assets/favicon.svg carry the
-    same shape off the device -- change one and change the others.
+
+def svg():
+    inner = (BODY[0] + WALL, BODY[1] + WALL, BODY[2] - WALL, BODY[3] - WALL)
+    sx0, sy0, sx1, sy1 = SCREEN
+    cx, cy = DPAD_C
+    h = DPAD_W // 2
+    parts = [
+        f'  <path fill-rule="evenodd" d="{_rounded_path(BODY, BODY_R, BODY_R_BIG)}'
+        f'{_rounded_path(inner, BODY_R - 2, BODY_R_BIG - WALL)}" />',
+        f'  <path fill-rule="evenodd" d="{_rounded_path(BEZEL, BEZEL_R, BEZEL_R_BIG)}'
+        f'M{sx0} {sy0}H{sx1}V{sy1}H{sx0}Z" />',
+        f'  <rect x="{cx - DPAD_ARM}" y="{cy - h}" width="{2 * DPAD_ARM}" height="{DPAD_W}" />',
+        f'  <rect x="{cx - h}" y="{cy - DPAD_ARM}" width="{DPAD_W}" height="{2 * DPAD_ARM}" />',
+    ]
+    parts += [f'  <circle cx="{bx}" cy="{by}" r="{r}" />' for bx, by, r in BUTTONS]
+    parts += [f'  <rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" />' for x0, y0, x1, y1 in PILLS]
+    parts += [
+        f'  <path d="M{a[0]} {a[1]}L{b[0]} {b[1]}" stroke="currentColor" stroke-width="{SPEAKER_W}" stroke-linecap="round" />'
+        for a, b in SPEAKER
+    ]
+    body = "\n".join(parts)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label="CrossBoy" fill="currentColor">
+  <title>CrossBoy</title>
+  <!--
+    The handheld mark, drawn at the size the device panel uses so the vector and
+    the 1-bit bitmap beside it are the one shape. Generated by
+    scripts/generate_logo.py: edit the script, not this file.
   -->
-  <rect x="{BLOCK_X0}" y="{BLOCK_X0}" width="{BLOCK}" height="{BLOCK}" rx="{BLOCK_RADIUS}" fill="currentColor" />
-  <g fill="none" stroke="currentColor" stroke-width="{STROKE}" stroke-linecap="square">
 {body}
-  </g>
 </svg>
 """
 

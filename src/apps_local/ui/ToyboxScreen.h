@@ -31,6 +31,7 @@
 #include <Icon.h>
 
 #include "../../../lib/GfxRenderer/RevealedInteractions.h"
+#include "../../components/HeaderBackTapTarget.h"
 #include "ToyboxText.h"
 #include "ToyboxTokens.h"
 
@@ -270,6 +271,14 @@ inline freeink::ui::HeaderProps bandFitted(Screen& screen, const freeink::ui::He
 // twenty-four copies of this chrome across the apps, every one of them ends in
 // this function, and a rule added to one copy at a time is a rule the
 // twenty-fifth copy will not have.
+// The header's back chevron, as an action no app routes. A header carrying it
+// records the chevron's box in HeaderBackTapTarget, and MappedInputManager then
+// reads a tap there as Button::Back -- the same door as the Back key and the
+// left-edge swipe, so an app gets a tappable way out without one line of its
+// own routing (src/components/HeaderBackTapTarget.h). Set it with
+// toybox::addHeaderBack() in ToyboxBackChrome.h.
+constexpr freeink::ui::ActionId kHeaderBack = 0xFB00;
+
 inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
   namespace fui = freeink::ui;
   // Absolute chrome, done HERE so no screen can forget it. It was an opt-in
@@ -379,7 +388,19 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
     }
   }
 
+  // Where the chevron lands is the component's to say, so it is asked rather
+  // than worked out again. Every band either records its chevron or clears the
+  // target: a screen without one must not inherit the last screen's rect and
+  // turn taps on its top-left corner into Back.
+  fui::HeaderLayout layout;
+  if (fitted.layoutOut == nullptr) fitted.layoutOut = &layout;
   screen.header(fitted, titleRect);
+  const fui::Rect back = fitted.layoutOut->leading;
+  if (props.leadingAction == kHeaderBack && back.width > 0) {
+    HeaderBackTapTarget::set(back.x, back.y, back.width, back.height);
+  } else {
+    HeaderBackTapTarget::clear();
+  }
 }
 
 // The rect headerBand() painted, asked for rather than reconstructed.

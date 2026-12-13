@@ -1,7 +1,8 @@
 // FREECELL's screens. Included by test_ui.cpp just above main(), after
 // crossnexttest and mahjongtest, so it uses that file's Rendered, CHECK,
-// device() and crossnexttest's chevron and panel helpers, and mahjongtest's
-// centreOf.
+// device() and crossnexttest's chevron and panel helpers. It carries its own
+// centreOf: clang-format sorts the includes alphabetically, which puts this
+// file ahead of mahjong_ui.inc.
 
 #include "../../src/apps_local/freecell/FreeCellScreens.h"
 
@@ -9,7 +10,17 @@ namespace freecelltest {
 
 using crossnexttest::chevronRoutes;
 using crossnexttest::insidePanel;
-using mahjongtest::centreOf;
+
+bool centreOf(const Rendered& out, const fui::ActionId action, int& x, int& y) {
+  for (size_t i = 0; i < out.interactions.count(); ++i) {
+    const auto& hit = out.interactions.data()[i];
+    if (hit.action != action) continue;
+    x = hit.rect.x + hit.rect.width / 2;
+    y = hit.rect.y + hit.rect.height / 2;
+    return true;
+  }
+  return false;
+}
 
 void fcBuild(Rendered& out, const fui::DeviceContext& ctx, const freecellui::Model& model) {
   crossnexttest::buildOn<freecellui::Model, freecellui::build>(out, ctx, model);

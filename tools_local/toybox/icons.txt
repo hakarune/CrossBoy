@@ -1,9 +1,20 @@
-# WARNING before regenerating: the committed ToyboxIcons.h holds two icons this
-# manifest cannot rebuild. icon_yahtzee_32 and icon_connectfour_32 match no SVG
-# in the vendored Lucide pin (checked against every icon in it), so their source
-# was never committed and a straight regeneration drops them from the shelf.
-# Until the sources are recovered, regenerate to a scratch file and splice new
-# icons in by hand, the way seasalt's were.
+# CUSTOM: connectfour, picross, tictactoe and hangman have no Lucide shape, so
+# they are drawn in Lucide's line style in tools_local/toybox/custom/<name>.svg
+# (named relative to --svgdir, which is how gen_icons.py joins them)
+# and rasterised the same way. Picross no longer borrows Wallpapers' picture,
+# Tic Tac Toe no longer looks like Connections' grid, and Connect Four's lost
+# source is replaced by one that is committed.
+connectfour = ../../../../../../tools_local/toybox/custom/connectfour
+picross     = ../../../../../../tools_local/toybox/custom/picross
+tictactoe   = ../../../../../../tools_local/toybox/custom/tictactoe
+hangman     = ../../../../../../tools_local/toybox/custom/hangman
+
+# WARNING before regenerating: the committed ToyboxIcons.h holds one icon this
+# manifest cannot rebuild. icon_yahtzee_32 matches no SVG in the vendored Lucide
+# pin (checked against every icon in it), so its source was never committed and
+# a straight regeneration drops it from the shelf. Until it is recovered or
+# redrawn under custom/, regenerate to a scratch file and splice new icons in by
+# hand, the way seasalt's were.
 
 # Icons for the shelf, generated into src/apps_local/ui/ToyboxIcons.h by
 # tools_local/toybox/gen_toybox_icons.sh. Format: alias = lucide-name.
@@ -31,7 +42,7 @@ hearts      = heart
 # metaphor for it. `audio-waveform` was the obvious pun on the name and was
 # rejected for reading as a media player, and `gauge` for reading as a dial the
 # panel deliberately does not have.
-wavelength  = sliders-vertical
+wavelength  = rainbow   # the board is a half-dial spectrum; sliders read as a settings panel
 
 # The multiplayer mark. One symbol, everywhere two devices talk to each other:
 # the PLAY NEARBY row of every game and the shared link screen. Recognition is
@@ -304,7 +315,6 @@ go_trash     = trash-2      # the square button on the RESUME row. It throws the
 # rather than another grid. `grid-2x2`/`hash` are already spoken for and read as
 # the same boxed lattice; `pencil`/`paintbrush` are tools, which this file bans
 # for a game (see the sudoku note above).
-picross     = image
 
 # ---------------------------------------------------------------------------
 # FOREHEAD, and its seventeen category marks.
@@ -321,7 +331,7 @@ picross     = image
 # for interior detail), `megaphone` (a cone with arcs, too near `radio`, which
 # is the multiplayer mark and must never be echoed), `lightbulb` (says "idea",
 # which is every puzzle in the folder).
-forehead = hourglass
+forehead    = scan-face # a face being guessed at; the hourglass was the timer, not the game
 trivia   = brain            # the one thing every question is asking you for
 
 # The category marks, 32px, drawn in the picker's rows the way the shelf draws
@@ -488,14 +498,12 @@ readingstats = chart-no-axes-column-increasing
 # game is about. `square-x` was the other candidate and reads as a close button,
 # which is the `x` trap icons.txt warns about. Spliced into ToyboxIcons.h by
 # hand per the warning at the top of this file.
-tictactoe = grid-2x2-x
 
 # HANGMAN: a letter standing on a baseline rule, which IS the game's blanks row.
 # The shelf's other word games are already taken: `spell-check` is WORDLE and
 # `grid-2x2` is CONNECTIONS. `case-upper` ("AB") and `whole-word` were the other
 # candidates and both read as text-editing controls rather than as a game.
 # Spliced into ToyboxIcons.h by hand per the warning at the top of this file.
-hangman = baseline
 
 # GAME BOY: a flat handheld gamepad, a D-pad and two buttons, which is what the
 # app's own touch controls look like. `joystick` is the GAMES FOLDER's icon so a
