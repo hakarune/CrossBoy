@@ -108,6 +108,7 @@ the line in the right-hand column.
 | `lib/hal/HalDisplay.{h,cpp}` | Turbo passthroughs |
 | `src/network/OtaUpdater.cpp`, `platformio.ini` `[crossboy] version` | the fork's version and tag shape |
 | `.gitmodules` | SDK from `hakarune/freeink-sdk`, branch `gb/main` |
+| `LICENSE`, `licenses/README.md`, `scripts/build_release_license.py` | CrossBoy is GPL-3.0-or-later since 2026-12-13: root `LICENSE` is the GPL text, upstream's MIT notice moved to `licenses/MIT-CrossPoint-CrossPlay.txt`. If upstream edits its MIT `LICENSE`, apply the edit to that file and keep ours at the root. Never drop the MIT notice |
 | `src/network/CrossPointWebServer.{h,cpp}` | the Wallpapers surface and its routes removed |
 | `src/activities/network/CrossPointWebServerActivity.*` | the LocalSend receiver in File Transfer |
 | `test/*.py`, a few `test/*/` C++ tests, `scripts/*.py` | read and write files as UTF-8 and build paths portably, so they run on Windows. Upstream's versions fail there; prefer ours, or redo the same change |

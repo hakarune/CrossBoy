@@ -512,7 +512,17 @@ upstream, who owns each, and the commands.
 
 ## Credit and licence
 
-CrossBoy is MIT, like both projects it forks. This repository is a GitHub fork
+**CrossBoy is free software under the GNU GPL, version 3 or later**
+([LICENSE](LICENSE)): you may use, study, change and share it, and anything
+you distribute that is built from it must be shared under the same terms, with
+its source. The code it builds on from CrossPoint and CrossPlay stays under
+their MIT licence, whose notice is kept in
+[licenses/MIT-CrossPoint-CrossPlay.txt](licenses/MIT-CrossPoint-CrossPlay.txt);
+[licenses/README.md](licenses/README.md) has the full picture, library by
+library. The built firmware was already GPLv3 before the switch, because it
+links wolfSSL.
+
+This repository is a GitHub fork
 of [ma-r-s/crossplay](https://github.com/ma-r-s/crossplay), which is itself a
 fork of
 [crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader);

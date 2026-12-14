@@ -1,6 +1,14 @@
 # Firmware licenses
 
-CrossPoint's original code uses the MIT license in the root `LICENSE` file.
+**CrossBoy is GPL-3.0-or-later** (root `LICENSE`, the full GNU GPL v3 text).
+That covers CrossBoy's own code, its changes to upstream files, and the project
+as a whole. The code it is built on from CrossPoint and CrossPlay stays under
+their MIT license, kept in `MIT-CrossPoint-CrossPlay.txt` with their copyright
+notices; MIT permits including it in a GPL project, and those notices must be
+kept. Everything below is CrossPoint's licence analysis, still accurate for the
+libraries.
+
+CrossPoint's original code uses the MIT license in `MIT-CrossPoint-CrossPlay.txt`.
 Third-party code and assets keep their own licenses.
 The combined firmware executable uses GPLv3 because it includes wolfSSL.
 

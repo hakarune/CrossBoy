@@ -75,7 +75,10 @@ def build_license(environment: str, repository: str, packages_dir: Path) -> str:
         "Use the SDK revision and library source packages listed in this file.\n"
         "platformio.ini selects the platform, flags, and dependency patch scripts.\n"
     )
-    text += section("CrossPoint MIT license", (PROJECT_DIR / "LICENSE").read_text())
+    # FORK CHANGE (CrossBoy): the root LICENSE is the GPL-3.0 text now; the MIT
+    # notice moved to licenses/MIT-CrossPoint-CrossPlay.txt, which the loop
+    # below includes with every other file in licenses/.
+    text += section("CrossBoy license (GPL-3.0-or-later)", (PROJECT_DIR / "LICENSE").read_text())
     for path in sorted((PROJECT_DIR / "licenses").iterdir()):
         if path.is_file():
             text += section(f"licenses/{path.name}", path.read_text(encoding="utf-8"))

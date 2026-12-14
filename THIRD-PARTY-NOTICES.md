@@ -1,6 +1,9 @@
 # Third-party notices
 
-CrossPlay is MIT (see [LICENSE](LICENSE)). It also ships other people's work,
+CrossBoy is GPL-3.0-or-later (see [LICENSE](LICENSE)); the CrossPoint and
+CrossPlay code it builds on is MIT (see
+[licenses/MIT-CrossPoint-CrossPlay.txt](licenses/MIT-CrossPoint-CrossPlay.txt)).
+It also ships other people's work,
 some of it compiled into the firmware where a licence file cannot travel beside
 it. This is that list.
 
@@ -12,7 +15,7 @@ it rather than copying it twice.
 **CrossPoint Reader**, MIT, Copyright (c) Dave Allie and the CrossPoint
 contributors. Most of the code in this repository is theirs; the reader, the
 EPUB engine, sync, the file browser and the network stack in particular. Full
-text in [LICENSE](LICENSE), upstream at
+text in [licenses/MIT-CrossPoint-CrossPlay.txt](licenses/MIT-CrossPoint-CrossPlay.txt), upstream at
 [crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader).
 
 **FreeInk SDK**, vendored at `freeink-sdk/`. Its own licence travels with it.
