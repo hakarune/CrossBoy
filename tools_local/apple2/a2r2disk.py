@@ -12,12 +12,15 @@ search for both. Each A2R becomes one image beside its input (or in --out):
             nonstandard formats and simple copy protection survive. The
             emulator reads it but cannot save to it.
 
-Only 5.25" A2R 2.x and 3.x files are read, and only whole tracks 0-34: data
+Only 5.25" A2R files are read (1.x, 2.x and 3.x), and only whole tracks 0-34: data
 on half or quarter tracks, timing-based protection and 13-sector (DOS 3.2)
 disks do not survive the trip, and the script says so when it sees them.
 Python 3 standard library only; nothing is fetched or sent anywhere.
 
-The A2R layout follows Applesauce's published A2R 2.x and 3.x specs.
+The A2R layout follows Applesauce's published A2R 2.x and 3.x specs. A2R 1.x
+has no published spec any more; as found in real files it is A2R 2.x's STRM
+records with big-endian numbers, in a DATA chunk, with the metadata in an INFO
+chunk after it, and both chunk sizes big-endian too.
 """
 import argparse
 import os
@@ -79,6 +82,10 @@ def _u16(b, o):
     return b[o] | (b[o + 1] << 8)
 
 
+def _u32be(b, o):
+    return (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]
+
+
 def _u32(b, o):
     return b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)
 
@@ -87,6 +94,8 @@ def parse_a2r(blob):
     if len(blob) < 16 or blob[4:8] != b"\xff\x0a\x0d\x0a":
         raise A2RError("not an A2R file (bad header)")
     magic = blob[0:4]
+    if magic == b"A2R1":
+        return _parse_a2r1(blob)
     if magic == b"A2R2":
         version = 2
     elif magic == b"A2R3":
@@ -119,8 +128,46 @@ def parse_a2r(blob):
                 if "\t" in line:
                     k, v = line.split("\t", 1)
                     a2r.meta[k.strip()] = v.strip()
+    _check_drive(a2r)
+    return a2r
+
+
+def _check_drive(a2r):
+    if a2r.drive_type in (2, 5):
+        raise A2RError("a 3.5-inch disk; the APPLE II app plays 5.25-inch disks only")
     if a2r.drive_type != 1:
         raise A2RError(f"not a 5.25-inch single-sided capture (drive type {a2r.drive_type})")
+
+
+def _parse_a2r1(blob):
+    """A2R 1.x: eight bytes after the header, then big-endian chunks."""
+    a2r = A2R()
+    a2r.version = 1
+    a2r.drive_type = 1  # 1.x predates 3.5-inch support
+    pos = 16
+    while pos + 8 <= len(blob):
+        cid = blob[pos:pos + 4]
+        size = _u32be(blob, pos + 4)
+        body = blob[pos + 8:pos + 8 + size]
+        if len(body) < size:
+            raise A2RError(f"chunk {cid!r} runs past the end of the file")
+        pos += 8 + size
+        if cid == b"DATA":
+            o = 0
+            while o < len(body) and body[o] != 0xFF:
+                if o + 10 > len(body):
+                    raise A2RError("DATA capture header cut short")
+                loc, kind = body[o], body[o + 1]
+                length, loop = _u32be(body, o + 2), _u32be(body, o + 6)
+                a2r.captures.append(Capture(loc, kind, body[o + 10:o + 10 + length], 125.0, loop))
+                o += 10 + length
+        elif cid in (b"INFO", b"META"):
+            for line in body.decode("utf-8", "replace").splitlines():
+                if "\t" in line:
+                    k, v = line.split("\t", 1)
+                    a2r.meta[k.strip()] = v.strip()
+    if not a2r.captures:
+        raise A2RError("A2R 1.x file with no captures")
     return a2r
 
 
@@ -397,15 +444,38 @@ def convert(a2r, want=None):
         nib += best_turn if best_turn is not None else b"\xff" * NIB_TRACK
     if thirteen and not any(t not in res.missing for t in range(TRACKS)):
         res.notes.append("looks like a 13-sector DOS 3.2 disk, which needs a boot ROM the app does not use")
-    if off_track:
-        res.notes.append(f"{len(off_track)} half/quarter-track captures were left out")
-    if any(c.location // 4 >= TRACKS and c.location % 4 == 0 for c in a2r.captures):
-        res.notes.append("data past track 34 was left out")
+    # Applesauce captures every quarter track and out to track 39 as a matter
+    # of course; that is only worth a word when something did not read, or
+    # when the tracks past 34 really hold sectors.
+    if off_track and res.missing:
+        res.notes.append("the disk has half/quarter-track captures, which this conversion leaves out")
+    past = 0
+    for cap in a2r.captures:
+        t = cap.location // 4
+        if cap.location % 4 == 0 and t >= TRACKS and cap.data:
+            past += bool(find_sectors(capture_nibbles(cap)[0], t))
+    if past:
+        res.notes.append("sectors past track 34 were left out (the app's drive has 35 tracks)")
+    res.notes += machine_notes(a2r.meta)
     kind = want or ("dsk" if not res.missing else "nib")
     res.kind = kind
     res.image = bytes(dsk) if kind == "dsk" else bytes(nib)
     assert len(res.image) == (DSK_BYTES if kind == "dsk" else NIB_BYTES)
     return res
+
+
+def machine_notes(meta):
+    """The app is an Apple II+ with 64KB. The A2R metadata says what a disk
+    needs (requires_machine like "2|2+|2e", requires_ram like "48K")."""
+    notes = []
+    machines = [m.strip().lower() for m in meta.get("requires_machine", "").split("|") if m.strip()]
+    if machines and not any(m in ("2", "2+") for m in machines):
+        notes.append(f"needs an Apple {', '.join(machines).upper().replace('2', 'II')}; the app is an Apple II+, so it may not run")
+    ram = [r.strip().upper() for r in meta.get("requires_ram", "").split("|") if r.strip()]
+    sizes = [int(r[:-1]) for r in ram if r.endswith("K") and r[:-1].isdigit()]
+    if sizes and min(sizes) > 64:
+        notes.append(f"needs {min(sizes)}KB of memory; the app has 64KB")
+    return notes
 
 
 # --- files ---------------------------------------------------------------------
@@ -429,7 +499,8 @@ def sources(paths):
             with zipfile.ZipFile(p) as z:
                 members = [m for m in z.namelist() if m.lower().endswith(".a2r") and not m.startswith("__MACOSX")]
                 if not members:
-                    print(f"skip {p}: no .a2r inside")
+                    kinds = sorted({os.path.splitext(m)[1].lower() or m for m in z.namelist()})
+                    print(f"skip {p}: no .a2r inside ({', '.join(kinds)})")
                 for m in members:
                     yield f"{p}:{m}", safe_stem(m), os.path.dirname(os.path.abspath(p)), z.read(m)
         elif p.lower().endswith(".a2r"):
@@ -471,7 +542,9 @@ def main(argv=None):
         if title:
             line += f"  ({title})"
         print(line)
-        if res.missing:
+        if res.missing and all(res.missing.get(t) == SECTORS for t in range(TRACKS)):
+            print("      no standard 16-sector track read at all")
+        elif res.missing:
             bad = ", ".join(f"{t}:{n}" for t, n in sorted(res.missing.items()))
             print(f"      unread sectors (track:count): {bad}")
         for note in res.notes:

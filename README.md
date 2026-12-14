@@ -130,7 +130,9 @@ It writes `Oregon Trail.dsk` beside the zip when every sector reads cleanly,
 and a `.nib` (raw disk bytes, which keep simple copy protection) when some do
 not. A folder can be given instead of a file. Protection that depends on
 half tracks or exact timing does not survive the conversion, so a few
-originals will not boot.
+originals will not boot. 3.5-inch disks (Apple IIgs era) are skipped, and the
+script warns about 13-sector DOS 3.2 disks and about disks whose labels say
+they need an Apple IIe, IIc or IIgs, or more than 64KB.
 
 The emulator (CPU, memory, Disk II, video and its text font) is CrossRetro's
 own, written for this firmware.

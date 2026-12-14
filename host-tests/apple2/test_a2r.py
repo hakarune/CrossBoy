@@ -141,6 +141,19 @@ def a2r2(tracks):
             + b"STRM" + struct.pack("<I", len(st)) + bytes(st))
 
 
+def a2r1(tracks, meta):
+    """The 1.x layout as found in real files: eight unexplained bytes, then
+    big-endian DATA and INFO chunks."""
+    data = bytearray()
+    for loc, d, rot in tracks:
+        data += struct.pack(">BBII", loc, 1, len(d), rot) + d
+    data += b"\xff"
+    info = "".join(f"{k}\t{v}\n" for k, v in meta.items()).encode()
+    return (b"A2R1\xff\x0a\x0d\x0a" + bytes.fromhex("01008d00a5010000")
+            + b"DATA" + struct.pack(">I", len(data)) + bytes(data)
+            + b"INFO" + struct.pack(">I", len(info)) + info)
+
+
 def build(image, version, rng, speed=1.0, corrupt=None, half_tracks=False):
     tick = 62.5 if version == 3 else 125.0
     tracks = []
@@ -150,6 +163,8 @@ def build(image, version, rng, speed=1.0, corrupt=None, half_tracks=False):
         tracks.append((t * 4, data, rot))
         if half_tracks and t < 34:
             tracks.append((t * 4 + 2, data[:2000], rot))
+    if version == 1:
+        return a2r1(tracks, {"title": "Old Disk"})
     return a2r3(tracks, {"title": "Test Disk"}) if version == 3 else a2r2(tracks)
 
 
@@ -159,11 +174,16 @@ def main():
     rng = random.Random(1979)
     image = bytes(rng.randrange(256) for _ in range(a.DSK_BYTES))
 
-    for version, speed in ((3, 1.0), (3, 1.03), (2, 0.98)):
+    for version, speed in ((3, 1.0), (3, 1.03), (2, 0.98), (1, 1.01)):
         blob = build(image, version, rng, speed)
         res = a.convert(a.parse_a2r(blob))
         check(res.kind == "dsk", f"A2R{version} at speed {speed} comes out as .dsk", f"missing {res.missing}")
         check(res.image == image, f"A2R{version} at speed {speed} gives the image back byte for byte")
+
+    old = a.parse_a2r(build(image, 1, rng))
+    check(old.version == 1 and old.meta.get("title") == "Old Disk", "A2R1 metadata is read from its INFO chunk")
+    clean = a.convert(old)
+    check(clean.notes == [], "a clean disk gets no notes", str(clean.notes))
 
     # One spoiled sector: a .nib, and the rest of the disk still reads in it.
     blob = build(image, 3, rng, corrupt=(17, 5), half_tracks=True)
@@ -218,6 +238,9 @@ def main():
     check(a.safe_stem(".hidden.a2r") == "hidden", "a leading dot is dropped, or the app would hide the disk")
     check(a.flux_deltas(bytes([255, 255, 10, 7, 255, 0])) == [520, 7, 255], "255 continues a spacing, as the spec says")
 
+    check(a.machine_notes({"requires_machine": "2|2+|2e", "requires_ram": "48K"}) == [], "a II+ disk gets no machine note")
+    n = a.machine_notes({"requires_machine": "2e|2c|2gs", "requires_ram": "128K"})
+    check(len(n) == 2 and "IIE" in n[0] and "128KB" in n[1], "a IIe-only 128K disk is flagged", str(n))
     print(f"a2r: {checks} checks, {failed} failed")
     return 1 if failed else 0
 
