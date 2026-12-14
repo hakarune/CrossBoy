@@ -7,6 +7,9 @@
 # Lucide names below for those aliases are history: regenerating from this
 # manifest alone puts the old icons back, so run import_svg_icons.py after it.
 
+# apple2 (the APPLE II row) is pixel art drawn by tools_local/toybox/apple2_icon.py,
+# which writes it into ToyboxIcons.h itself; it has no line here.
+
 # CUSTOM: connectfour, picross, tictactoe and hangman have no Lucide shape, so
 # they are drawn in Lucide's line style in tools_local/toybox/custom/<name>.svg
 # (named relative to --svgdir, which is how gen_icons.py joins them)
