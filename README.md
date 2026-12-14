@@ -492,8 +492,15 @@ of [ma-r-s/crossplay](https://github.com/ma-r-s/crossplay), which is itself a
 fork of
 [crosspoint-reader/crosspoint-reader](https://github.com/crosspoint-reader/crosspoint-reader);
 it shares both their commit histories and merges from them rather than
-re-implementing anything. It stands on CrossPlay, CrossPoint and the
-[FreeInk SDK](https://freeink.org/). CrossPoint's own README is kept at
+re-implementing anything. It stands on CrossPlay (by ma-r-s), CrossPoint
+(Dave Allie and its contributors) and the [FreeInk SDK](https://freeink.org/).
+CrossBoy is an independent fork: none of those projects runs or endorses it,
+and CrossBoy uses none of their servers.
+
+Flashcards, Reading Quest, 2048, Othello, The Intercept, Home's Carousel,
+Framed and Bookshelf styles and Study's long-card paging are ported from
+**CrossNext** by manuelx900
+([manuelx900/CrossNext](https://github.com/manuelx900/CrossNext), MIT). CrossPoint's own README is kept at
 [docs/crosspoint-readme.md](docs/crosspoint-readme.md).
 
 The Game Boy app is a port of **Ink-boy** by thebitsworld
@@ -516,8 +523,14 @@ Wordle's answers and its list of accepted guesses are the New York Times' too;
 again none are shipped, and they are fetched, when you ask, from
 [mfilej/wrdl](https://github.com/mfilej/wrdl) and, for the newest days, from
 the Times' own daily answer.
-Trivia's questions are built from the community
+Trivia's full pack, when you build it yourself, comes from the community
 [Jeopardy! clue dataset](https://github.com/jwolle1/jeopardy_clue_dataset).
+Wikipedia articles are the Wikipedia contributors' (CC BY-SA 4.0), from a
+[Kiwix](https://www.kiwix.org/) ZIM file you download.
+Mahjong's tile faces are reduced from
+[FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles)
+(public domain, CC0). File Transfer speaks the
+[LocalSend](https://localsend.org) protocol (MIT) with CrossBoy's own code.
 Underhand's cards are the text of Underhand (Spoopy Squad, Cornell GDIAC, 2017),
 used with its authors' permission; none of its art or sound is.
 Type is Jersey 25 and Instrument Serif, both SIL OFL. The Calculator's

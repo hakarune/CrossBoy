@@ -126,6 +126,16 @@ screens. See `docs/apps/crossnext-ports.md`.
 
 ## Content on the SD card and in the browser build
 
+**Mahjong tile faces**, public domain (CC0), from
+[FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles),
+the Regular set, reduced to 1-bit bitmaps in
+`src/apps_local/mahjong/MahjongTileArt.h` by `tools_local/mahjong/gen_tile_art.py`.
+No credit is required; it is given anyway.
+
+**LocalSend protocol**, from [localsend/protocol](https://github.com/localsend/protocol)
+(MIT). File Transfer's receiver (`src/apps_local/localsend/`) is CrossBoy's own
+implementation of it; no LocalSend code is copied.
+
 **Connections** puzzles are the New York Times'. CrossPlay ships none of them.
 The app fetches a board at runtime, at the user's request, from a third-party
 mirror.
