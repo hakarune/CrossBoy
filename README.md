@@ -24,10 +24,11 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
 | **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **32 games and 9 apps**, six of the games
+Between them the shelf holds **33 games and 11 apps**, six of the games
 CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
-still works, and all of it is listed below -- you do not have to go and read
-their feature lists to find out what this firmware does.
+still works, apart from the apps CrossBoy removed for privacy, and all of it is
+listed below -- you do not have to go and read their feature lists to find out
+what this firmware does.
 
 ### Why it exists
 
@@ -234,6 +235,7 @@ leaving this page.
 | **Mahjong**      | Four sets and a pair, against three device players. Hong Kong scoring.       |
 | **Mahjong Solitaire** | Match free pairs off a stacked layout. Every deal can be cleared.       |
 | **FreeCell**     | The Windows patience, with its numbered deals: deal 1 is deal 1.             |
+| **Train Tracks** | Connect the two stations with a single continuous set of train tracks that matches every edge count. |
 
 ### Apps
 
@@ -248,6 +250,8 @@ leaving this page.
 | **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. |
 | **Flashcards**  | Anki and CSV decks imported from the card, reviewed with Study's scheduler. |
 | **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card. |
+| **Pomodoro** | A focus timer: 15, 25 or 60 minutes, or type your own. Counts down inside a ring that empties as time passes, and rings the buzzer where the device has one. |
+| **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
@@ -374,6 +378,22 @@ frontlight, night mode or the reader's touch controls.
 [docs/picco.md](docs/picco.md) has what is and is not known, and
 `CROSSPOINT_SIM_ENV=simulator_picco ./scripts_local/sim-shot.sh` runs the
 desktop simulator's Picco profile.
+
+### EEGO Reader A4 and A4 Lite (experimental)
+
+The **EEGO Reader A4** and **A4 Lite** are ESP32-S3 readers with a 552x768
+panel, the one CrossPlay board that is not 480x800, so the games lay out at
+their own size there. Each release carries `crossplay-<version>-eego_a4-full.bin`
+for a first install at `0x0` and `firmware-eego_a4.bin` for updates; the site's
+Install button offers it, marked experimental. **Back up the reader's own
+firmware first**, because nobody here can give you a copy:
+
+    esptool.py --chip esp32s3 --baud 921600 read_flash 0x0 0x1000000 eego-a4-stock.bin
+
+Nobody working on CrossPlay owns one, so no CrossPlay image has run on a real
+unit yet. [docs/eego.md](docs/eego.md) has what is known and what a first owner
+should check, and `CROSSPOINT_SIM_ENV=simulator_eego_a4 ./scripts_local/sim-shot.sh`
+runs the desktop simulator's EEGO profile.
 
 Every release is flashed to a real X4 Pro and a real Sticky before it ships.
 That is still a small field record, so if you install it, please

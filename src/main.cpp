@@ -91,7 +91,7 @@ static constexpr uint64_t kTimerWakeMicros = static_cast<uint64_t>(CROSSPLAY_TIM
 
 #include "components/UITheme.h"
 #include "fontIds.h"
-#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+#if defined(BOARD_HAS_PSRAM) && !defined(SIMULATOR)
 #include "network/WolfsslPsramAllocators.h"
 #endif
 #include "apps_local/gameboy/GameBoyLibrary.h"
@@ -771,7 +771,7 @@ void setup() {
 
   powerManager.begin();
 
-#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+#if defined(BOARD_HAS_PSRAM) && !defined(SIMULATOR)
   useWolfsslPsramAllocators();
 #endif
 

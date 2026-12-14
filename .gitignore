@@ -137,3 +137,4 @@ dist/
 # tools_local/crossboy/fetch-reference.sh, which recreates it from scratch.
 /reference/*
 !/reference/README.md
+.pio-cache/
