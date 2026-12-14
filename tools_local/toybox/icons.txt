@@ -1,3 +1,12 @@
+# CROSSBOY, 2026-12-13: the owner's own icons, in `New Icons/` at the repo
+# root, replace 24 of the shelf's game icons: 2048, D&Diagrams, Forehead, Hex,
+# Insider, Jaipur, Knucklebones, Murdle, Picross, Connections, Tic Tac Toe,
+# Wavelength, Wordle, Battleship, Checkers, Chess, Connect Four, Go, Mahjong
+# Solitaire, Mahjong, Minesweeper, Othello, Train Tracks, Yahtzee.
+# tools_local/toybox/import_svg_icons.py writes them into ToyboxIcons.h. The
+# Lucide names below for those aliases are history: regenerating from this
+# manifest alone puts the old icons back, so run import_svg_icons.py after it.
+
 # CUSTOM: connectfour, picross, tictactoe and hangman have no Lucide shape, so
 # they are drawn in Lucide's line style in tools_local/toybox/custom/<name>.svg
 # (named relative to --svgdir, which is how gen_icons.py joins them)

@@ -53,7 +53,6 @@
 #include "study/StudyActivity.h"
 #include "sudoku/SudokuActivity.h"
 #include "tictactoe/TicTacToeActivity.h"
-#include "toybattle/ToyBattleActivity.h"
 #include "traintracks/TrainTracksActivity.h"
 #include "trivia/TriviaActivity.h"
 #include "ui/ToyboxIcons.h"

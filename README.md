@@ -269,11 +269,15 @@ quick way to see what the shelf feels like without a device.
 
 ### Two devices, nothing to type
 
-Twelve of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
-Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Go, Hex, Toy Battle and
-Mahjong. Put
+Eleven of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
+Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Go, Hex and Mahjong. Put
 two devices next to each other and they find one another. No pairing screen, no
 room code, no account, no router, no internet.
+
+Two more games are in the firmware's source but **hidden from the shelf** to
+save flash: **Toy Battle** (which also plays over PLAY NEARBY) and
+**Underhand**. Each comes back by restoring its row and `#include` in
+`src/apps_local/Shelf.cpp`.
 
 ### Why it is shaped like this
 
