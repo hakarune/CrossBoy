@@ -82,7 +82,7 @@ struct RadioInputs {
   Heap heap;
   bool connectionBusy = false;
   bool hasBond = false;  // a remote has been chosen (Config::peerAddr): a book or Home starts the radio only for one
-  // CROSSBOY: the Game Boy app holds the radio for a gamepad. One radio, one
+  // CROSSRETRO: the Game Boy app holds the radio for a gamepad. One radio, one
   // owner -- while this is set the page turner is not the owner, so the book's
   // conditions, the user's page-turner setting and the idle timer all stop
   // applying. A player holding a controller and looking at a game is not idle
@@ -94,7 +94,7 @@ struct RadioInputs {
 // radio asks here.
 constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activeProfile()) {
   const bool stackFits = in.heap.freeBytes >= profile.startFreeBytes && in.heap.largestBlock >= profile.minimumLargest;
-  // CROSSBOY: a gamepad lease decides the two POLICY phases, and only those.
+  // CROSSRETRO: a gamepad lease decides the two POLICY phases, and only those.
   // Idle ("may this screen ask for the radio") and Running ("may it stay up")
   // are about who wants it; BeforeStart and JustStarted are about whether the
   // heap can hold the stack, which no lease can change. A card handed to USB

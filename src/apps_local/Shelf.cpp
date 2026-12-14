@@ -43,8 +43,8 @@
 #include "othello/OthelloActivity.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
-#include "quest/ReadingQuestActivity.h"
 #include "pomodoro/PomodoroActivity.h"
+#include "quest/ReadingQuestActivity.h"
 #include "readingstats/ReadingStatsActivity.h"
 #include "rss/RssActivity.h"
 #include "seasalt/SeaSaltActivity.h"
@@ -111,7 +111,7 @@ constexpr shelf::Item kGames[] = {
     {"2048", &icon_g2048_32, &Game2048Activity::create},
     {"OTHELLO", &icon_othello_32, &OthelloActivity::create},
     {"THE INTERCEPT", &icon_intercept_32, &InterceptActivity::create},
-    // CrossBoy's own. Appended.
+    // CrossRetro's own. Appended.
     {"MAHJONG", &icon_mahjong_32, &MahjongActivity::create},
     {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
     {"FREECELL", &icon_freecell_32, &FreeCellActivity::create},

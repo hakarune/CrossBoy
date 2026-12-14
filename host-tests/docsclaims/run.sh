@@ -292,7 +292,7 @@ for rel in ["README.md", "AGENTS.md"] + [
 # sent contributors there while staying green.
 _r = subprocess.run(["git", "-C", root, "symbolic-ref", "--short",
                      "refs/remotes/origin/HEAD"], capture_output=True, text=True)
-# Keep the full branch path: CrossBoy's default is crossboy/main, and taking
+# Keep the full branch path: CrossRetro's default is crossretro/main, and taking
 # the last segment turned that into "main" and made every branch check lie.
 _full_prefix = "refs/remotes/origin/"
 _short_prefix = "origin/"

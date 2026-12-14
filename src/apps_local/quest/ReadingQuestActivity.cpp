@@ -1033,7 +1033,7 @@ void ReadingQuestActivity::loop() {
   rememberStoryPosition();
   if (profileDirty && !failed && !navigation.hasPending() && !pendingTouch.hasPending() &&
       uint32_t(millis() - profileChangedAt) >= 1500)
-    savePendingChanges();  // CrossNext defers this to idle work; CrossBoy has none.
+    savePendingChanges();  // CrossNext defers this to idle work; CrossRetro has none.
 #ifdef __EMSCRIPTEN__
   if (processSimulatorReading()) return;
   if (simulatorReading.result() == questsim::ReadingResult::Scanning) navigation.clear();
@@ -1318,7 +1318,7 @@ void ReadingQuestActivity::render(RenderLock&&) {
   target.setClipRect(fui::makeRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()));
   if (!grayShown) {
     if (partial)
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);  // CrossBoy has no windowed refresh
+      renderer.displayBuffer(HalDisplay::FAST_REFRESH);  // CrossRetro has no windowed refresh
     else if (view == questui::View::ReadingReturn)
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     else

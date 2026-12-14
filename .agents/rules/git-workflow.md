@@ -1,6 +1,6 @@
 ## Git Workflow and Repository Awareness
 
-> **CrossBoy:** the trunk is `crossboy/main`; `origin` is `hakarune/CrossBoy`,
+> **CrossRetro:** the trunk is `crossretro/main`; `origin` is `hakarune/CrossRetro`,
 > `upstream` is `ma-r-s/crossplay`, and `xteink`/`develop` are inherited.
 > The upstream-oriented wording below predates this fork.
 

@@ -1,8 +1,8 @@
 # GAUNTLET REPORT
 
 Run: 2026-12-09
-Branch: `gauntlet/2026-12-09`, created from `crossboy/main` at `99850bf4`.
-The branch is merged back into `crossboy/main` and deleted at the end of the
+Branch: `gauntlet/2026-12-09`, created from `crossretro/main` at `99850bf4`.
+The branch is merged back into `crossretro/main` and deleted at the end of the
 run, so the repository is left with one branch.
 
 ## Audit limitation (read this first)
@@ -27,7 +27,7 @@ stable.
 | GB-ORIENT | Landscape orientation not restored after menu/settings | VERIFIED (main-thread) | 1 | 0 |
 | GB-SAVE | Unreadable/truncated save treated as new; save mutex unchecked | VERIFIED (main-thread) | 1 | 0 |
 | TEST-UI | UI host suite could not compile the Game Boy screens | VERIFIED (main-thread) | 1 | 0 |
-| DOCS | CrossBoy identity, status, contributor/agent, technical and high-impact app docs | VERIFIED (main-thread) | 1 | 0 |
+| DOCS | CrossRetro identity, status, contributor/agent, technical and high-impact app docs | VERIFIED (main-thread) | 1 | 0 |
 | BUILD-WARN | Wallpapers enum-compare and Underhand narrowing warnings | VERIFIED (main-thread) | 1 | 0 |
 | GB-STORE | ControllerStore lookup broke after forgetting a non-last pad | ALREADY-FIXED in baseline (`920754a9`); suite 185 checks | 0 in this run | 0 |
 | GB-HOST-REGRESSION | FreeRTOS include broke the Game Boy host suite | ALREADY-FIXED in baseline (`7fd5e8c4`); suite passes | 0 in this run | 0 |
@@ -42,11 +42,11 @@ stable.
 ### GATE (`23870fcb`)
 
 - Removed the unicode em-dash added to `walnut_cgb_impl.c`; `nodash` passes.
-- `docsclaims` now keeps the full default branch (`crossboy/main`) from
-  `git symbolic-ref --short` (`origin/crossboy/main`), normalizes Windows
+- `docsclaims` now keeps the full default branch (`crossretro/main`) from
+  `git symbolic-ref --short` (`origin/crossretro/main`), normalizes Windows
   relpaths to `/` so `docs/crosspoint-readme.md` stays exempt, and skips only
   the inherited `crossplay-emulator.yml` xteink trigger. Contributor docs now
-  target `crossboy/main`.
+  target `crossretro/main`.
 
 ### GB-TURBO (`ce2be9be`)
 
@@ -91,13 +91,13 @@ stable.
 - README status, duplicate paragraph and delta counts; release notes now say
   gamepads and Turbo are implemented but unverified on hardware.
 - `install.md` is marked as CrossPlay's inherited guide; `SECURITY.md` reports
-  to `hakarune/CrossBoy` and names `crossboy/main`; `docs/crossboy/README.md`
+  to `hakarune/CrossRetro` and names `crossretro/main`; `docs/crossretro/README.md`
   says the device code compiles but has not run on hardware.
 - `CHECKPOINTS.md` records the built images and the `0352e7c` SDK pin;
-  `PROGRESS.md` and `docs/crossboy/changes.md` no longer say the device code was
+  `PROGRESS.md` and `docs/crossretro/changes.md` no longer say the device code was
   never compiled or that the Controllers screen is unwritten.
 - `AGENTS.md`, `.agents/**`, contributor docs and `scripts_local/README.md` now
-  point at `crossboy/main`, `hakarune/CrossBoy` and the local scripts, and state
+  point at `crossretro/main`, `hakarune/CrossRetro` and the local scripts, and state
   that the inherited workspace/scope rules are CrossPlay/CrossPoint's.
 - Technical docs: section format 75 and the ImHex pattern, the mDNS name and
   hotspot SSID, 35 languages, current shelf/shot counts, `scripts_local/` paths,
@@ -194,10 +194,10 @@ Branch `gauntlet/2026-12-09`, based on `99850bf4`:
 - `a78d8e06` chore(gauntlet): TEST-UI verified
 - `50abff68` fix(BUILD-WARN): make the sleep-mode mirror and the guide inset warning-free
 - `57afbe86` chore(gauntlet): BUILD-WARN verified
-- `d9e8dc6d` docs(DOCS): carry CrossBoy identity and current status through the docs
+- `d9e8dc6d` docs(DOCS): carry CrossRetro identity and current status through the docs
 - `c14bce86` chore(gauntlet): DOCS verified
 - `a6877d94` docs(DOCS): update the Game Boy settings format and check counts
 - `fc598acb` chore(gauntlet): final state and report
 
-The branch is fast-forwarded into `crossboy/main` and deleted after this report
+The branch is fast-forwarded into `crossretro/main` and deleted after this report
 is committed. No push was made.

@@ -1,10 +1,10 @@
 # GAUNTLET STATE
 
 Run date: 2026-12-09
-Branch: `gauntlet/2026-12-09` (created from `crossboy/main` at `99850bf4`; the run
-will be merged back into `crossboy/main` and the branch deleted at the end so the
+Branch: `gauntlet/2026-12-09` (created from `crossretro/main` at `99850bf4`; the run
+will be merged back into `crossretro/main` and the branch deleted at the end so the
 repository is left with one branch, as requested)
-Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
+Starting HEAD: `99850bf4` (local main; `origin/crossretro/main` is `920754a9`)
 
 ## Environment / verification commands
 
@@ -33,7 +33,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 - `host-tests/ui`: **FAIL** -- `ControllerMap.h:21` cannot find `HidGamepad.h`.
 - `host-tests/docsclaims`: **FAIL 4/136** -- upstream README environment-less
   command, inherited workflow branch, two contributor branch instructions; the
-  suite also parses `crossboy/main` as `main`.
+  suite also parses `crossretro/main` as `main`.
 - `host-tests/nodash`: **FAIL 1/1** -- em-dash in
   `src/apps_local/gameboy/core/walnut_cgb_impl.c:164` added by the latest commit.
 - `host-tests/forkoverrides`: PASS.
@@ -51,7 +51,7 @@ Starting HEAD: `99850bf4` (local main; `origin/crossboy/main` is `920754a9`)
 | GB-ORIENT | Landscape orientation not restored after menu/settings | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `7e1a8230`. |
 | GB-SAVE | Save read failure/truncation treated as a new save; save mutex creation unchecked | `GameBoyActivity.cpp` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `54a3c87a`. |
 | TEST-UI | UI host suite cannot compile Game Boy screens | `host-tests/ui/run.sh` | P1 | STATIC | VERIFIED by main-thread re-run; auditor harness stalled. Commit `3cc8c70a`. |
-| DOCS | Documentation drift: CrossBoy identity, status, contributor/agent instructions, technical and high-impact app docs | `README.md`, `SECURITY.md`, `docs/**`, `AGENTS.md`, `.agents/**`, `scripts_local/README.md`, `.gitattributes` | P1/P2 | STATIC | VERIFIED by docsclaims/nodash main-thread re-run; auditor harness stalled. Commit `d9e8dc6d`. Lower app-doc nits deferred (see report). |
+| DOCS | Documentation drift: CrossRetro identity, status, contributor/agent instructions, technical and high-impact app docs | `README.md`, `SECURITY.md`, `docs/**`, `AGENTS.md`, `.agents/**`, `scripts_local/README.md`, `.gitattributes` | P1/P2 | STATIC | VERIFIED by docsclaims/nodash main-thread re-run; auditor harness stalled. Commit `d9e8dc6d`. Lower app-doc nits deferred (see report). |
 | BUILD-WARN | Build is not warning-free: narrowing, enum-compare; michi UB warning | `UnderhandScreens.cpp`, `WallpapersActivity.cpp`, `go/michi/board.h` | P2 | STATIC | VERIFIED for the narrowing/enum warnings; final incremental build has 0 warnings. The pre-existing michi `-Waggressive-loop-optimizations` warning remains when that vendored file compiles and is logged as deferred. Commit `50abff68`. |
 | GB-STORE | ControllerStore lookup broke after forgetting a non-last pad | `ControllerStore.cpp`, `test_controllerstore.cpp` | P1 | STATIC | ALREADY-FIXED in baseline (`920754a9`); suite 185 checks passes |
 | GB-HOST-REGRESSION | FreeRTOS include broke the Game Boy host suite | `walnut_cgb_impl.c` | P0 | STATIC | ALREADY-FIXED in baseline (`7fd5e8c4`); suite passes |
@@ -71,13 +71,13 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
 ## Progress log
 
 - Branch cleanup from the previous user request is complete: only
-  `crossboy/main` remained before this run; `gauntlet/2026-12-09` was created
+  `crossretro/main` remained before this run; `gauntlet/2026-12-09` was created
   from it. The temporary shallow fetch side effect was already repaired with
   `git fetch --unshallow origin`; the repository is not shallow.
 - Baseline recorded. `pio check -e x4pro` crashed (cppcheck launch
   `FileNotFoundError`); clang-format is absent. Lint is not runnable here.
 - GATE: fixed the nodash em-dash, docsclaims branch parsing (full
-  `crossboy/main`, forward-slash relpaths), the inherited `crossplay-emulator.yml`
+  `crossretro/main`, forward-slash relpaths), the inherited `crossplay-emulator.yml`
   skip, and the contributor branch text. `docsclaims` 135 checks 0 failed,
   `nodash` 1/0, gameboy suite passes, x4pro SUCCESS. Commit `23870fcb`.
   Auditor note: four fresh auditor subagents ran the tests and build but stalled
@@ -113,7 +113,7 @@ in `GAUNTLET_REPORT.md` under "Newly noticed / deferred" and were not touched.
   same two Windows-only baseline failures. Commit `d9e8dc6d`. Lower-severity
   app-doc nits are listed as deferred in the final report.
 - DOCS follow-up `a6877d94`: updated the settings format count to V5 and the
-  app-logic check count to 1,092 in `docs/crossboy/changes.md` and `PROGRESS.md`.
+  app-logic check count to 1,092 in `docs/crossretro/changes.md` and `PROGRESS.md`.
 
 ## Final verification (Pass 2)
 

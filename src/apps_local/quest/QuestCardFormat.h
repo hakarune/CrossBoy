@@ -21,7 +21,7 @@ struct Entry {
   const uint8_t* bits = nullptr;
 };
 
-// Checks a whole crossboy-art.bin held in `data` and fills `entries` (kEntries
+// Checks a whole crossretro-art.bin held in `data` and fills `entries` (kEntries
 // of them, pointing into `data`). False for a wrong magic or count, a depth
 // other than 1 or 2, a byte count that does not match the size, or an entry
 // that runs past the end; `entries` is untouched then.

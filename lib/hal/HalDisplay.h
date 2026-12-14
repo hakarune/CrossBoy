@@ -135,7 +135,7 @@ class HalDisplay {
   uint16_t getDisplayWidthBytes() const;
   uint32_t getBufferSize() const;
 
-  // CROSSBOY: Turbo passthroughs, used only by the Game Boy app. The SDK's
+  // CROSSRETRO: Turbo passthroughs, used only by the Game Boy app. The SDK's
   // defaults are no-ops and stock is all zeroes, so passing zeroes (which is
   // what the app does when turbo is off) leaves every other refresh untouched.
   void setFastRefreshTuning(uint8_t tsset, uint8_t pll);

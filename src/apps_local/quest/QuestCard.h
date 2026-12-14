@@ -3,9 +3,9 @@
 // Reading Quest's pictures and words, read from the card instead of flash.
 //
 // CrossNext compiles about 60 KB of saga covers, 150 KB of keepsakes, 10 KB of
-// action icons and 120 KB of English text into the firmware. CrossBoy's app
+// action icons and 120 KB of English text into the firmware. CrossRetro's app
 // slot cannot spare that, so tools_local/quest/pack_sd.py writes them to
-// /apps/reading-adventure-v2/crossboy-art.bin and text-<lang>.bin, and the
+// /apps/reading-adventure-v2/crossretro-art.bin and text-<lang>.bin, and the
 // activity reads both whole into PSRAM when it opens (about 340 KB of the 8 MB)
 // and frees them when it closes. Drawing never touches the card.
 //
@@ -17,7 +17,7 @@
 
 namespace questcard {
 
-inline constexpr const char* kArtPath = "/apps/reading-adventure-v2/crossboy-art.bin";
+inline constexpr const char* kArtPath = "/apps/reading-adventure-v2/crossretro-art.bin";
 
 // Reads the file into PSRAM. Safe to call again; true once loaded.
 bool loadArt();

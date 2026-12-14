@@ -148,7 +148,7 @@ resolved, and one naming the wrong pack is worse than none.
 
 ## Getting the pack
 
-CrossBoy hosts no pack and fetches nothing from the upstream project. Three
+CrossRetro hosts no pack and fetches nothing from the upstream project. Three
 ways, in the order the app looks:
 
 1. **Your own file.** A `pack.dat` (the format in

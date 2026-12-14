@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Assemble CrossBoy's GitHub Pages site into one folder.
+"""Assemble CrossRetro's GitHub Pages site into one folder.
 
     python3 tools_local/pages/assemble.py OUT_DIR
 
-pages/ holds what CrossBoy wrote (the landing page, SEND A LINK, Wikipedia,
+pages/ holds what CrossRetro wrote (the landing page, SEND A LINK, Wikipedia,
 and the Study page's four text files). The Study page's large files are the
 ones the inherited site/ already carries, so they are copied in here at
 publish time rather than kept twice in the repository:

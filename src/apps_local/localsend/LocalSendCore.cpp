@@ -58,7 +58,7 @@ size_t buildInfoJson(char* out, size_t capacity, const char* alias, const char* 
   JsonDocument doc;
   doc["alias"] = alias;
   doc["version"] = "2.1";
-  doc["deviceModel"] = "CrossBoy";
+  doc["deviceModel"] = "CrossRetro";
   doc["deviceType"] = "headless";
   doc["fingerprint"] = fingerprint;
   doc["port"] = kPort;

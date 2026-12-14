@@ -77,12 +77,12 @@ nothing publishes it. They were one file until 2026-09-04, which is why
 v1.12.21's release page ran to 20,402 characters and carried six earlier
 releases under "What WAS new in ...".
 
-**`crossboy-release-notes.md` is a THIRD file, and it is CrossBoy's.** The two
+**`crossretro-release-notes.md` is a THIRD file, and it is CrossRetro's.** The two
 above are CrossPlay's: `release-body.md` is gated by `host-tests/release`
 against `[crossplay] version`, and `release_notes.py` and `ship.sh` both write
-it. CrossBoy publishes from a different repository under a different version
-(`[crossboy] version`), so overwriting CrossPlay's body would both break that
-gate and claim CrossPlay's release as CrossBoy's. It is written by hand, which
+it. CrossRetro publishes from a different repository under a different version
+(`[crossretro] version`), so overwriting CrossPlay's body would both break that
+gate and claim CrossPlay's release as CrossRetro's. It is written by hand, which
 is why it is not in the paragraph below.
 
 Neither is written by hand. `scripts_local/release_notes.py` rewrites the block
@@ -144,17 +144,17 @@ qualifying suffix (`study-deck-format.md`, `trivia-pack-format.md`). Not every
 app has a doc; one earns a doc when something about it would be rediscovered
 the hard way otherwise.
 
-**CrossBoy's own documentation lives in [crossboy/](crossboy/README.md)**: the
+**CrossRetro's own documentation lives in [crossretro/](crossretro/README.md)**: the
 build requirements, the upstream chain and how to merge from it, the complete
 record of what this fork changed, and the rules for AI assistants. A directory
-rather than four root files because CrossBoy is a fork of a fork of a fork and
+rather than four root files because CrossRetro is a fork of a fork of a fork and
 "which upstream owns this" is the question that keeps coming up; keeping its
 answers together is what makes them findable. Before any upstream merge, the
-root [UPDATING.md](../UPDATING.md) says what CrossBoy removed and changed and
+root [UPDATING.md](../UPDATING.md) says what CrossRetro removed and changed and
 must not lose.
 
 **How the work itself is run lives in [workflow/](workflow/)**: CrossPlay's
-process, inherited and not used by CrossBoy -- the board and its cards, the
+process, inherited and not used by CrossRetro -- the board and its cards, the
 orchestrator's runbook, the contract every worker session holds to, and the
 record of what Mario himself reported as against what our own side found. It is the directory that answers "who found this", which the rest of
 these docs assume rather than state.

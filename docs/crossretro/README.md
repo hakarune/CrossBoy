@@ -1,9 +1,9 @@
-# CrossBoy
+# CrossRetro
 
 Game Boy emulation, BLE gamepad support and a Turbo refresh mode for the
 Xteink X4 Pro, on top of CrossPlay, on top of CrossPoint Reader.
 
-These files are CrossBoy's own documentation. Everything else in `docs/`
+These files are CrossRetro's own documentation. Everything else in `docs/`
 is inherited and describes the reader.
 
 | File | Read it when |
@@ -38,7 +38,7 @@ And at the tree root:
    origin, with Walnut-CGB (Mr. Paul) adding colour and parts from SameBoy
    (Lior Halphon). Ink-boy is where they reached this tree from.
    See [upstreams.md](upstreams.md).
-4. **CrossBoy is local and private first.** It removed CrossPlay's apps and
+4. **CrossRetro is local and private first.** It removed CrossPlay's apps and
    hooks that talked to its author's servers and every default server address.
    [UPDATING.md](../../UPDATING.md) lists them; `host-tests/forkguard` keeps
    them out.

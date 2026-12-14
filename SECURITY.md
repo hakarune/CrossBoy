@@ -1,12 +1,12 @@
 # Security
 
-CrossBoy is firmware. It runs on a device you own, talks to the network, and
+CrossRetro is firmware. It runs on a device you own, talks to the network, and
 listens on a radio, so it is worth saying plainly what to do if you find a
 problem and what this project can honestly promise.
 
 ## Reporting something
 
-Open a [private security advisory](https://github.com/hakarune/CrossBoy/security/advisories/new).
+Open a [private security advisory](https://github.com/hakarune/CrossRetro/security/advisories/new).
 That reaches me and nobody else, and it lets us talk before anything is public.
 
 If you would rather not use GitHub, a normal issue is fine for anything that is
@@ -53,10 +53,10 @@ more people, and they are better placed to fix it.
 - **Reading an article contacts that article's site.** RSS fetches the page
   itself. Only if you put a reader service in `/.crosspoint/reader-service.txt`
   does a third party (for example `r.jina.ai`) learn what you open.
-- **Only the `crossboy/main` branch is supported.** There is no long-term
+- **Only the `crossretro/main` branch is supported.** There is no long-term
   support branch and no backported fixes; the fix goes in the next release.
 
 ## Supported versions
 
-The latest release. CrossBoy tracks CrossPlay and CrossPoint and carries one
-branch for its own work, `crossboy/main`.
+The latest release. CrossRetro tracks CrossPlay and CrossPoint and carries one
+branch for its own work, `crossretro/main`.

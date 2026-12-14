@@ -389,11 +389,11 @@ check(not re.search(r"[ \t]+$", logo, re.MULTILINE),
       "the generated header has no trailing whitespace for the formatter to strip")
 check(logo.rstrip().endswith("};"), "the generated header closes the way clang-format leaves it")
 
-# The device mark is CrossBoy's handheld, not the site's bracket mark, so the
+# The device mark is CrossRetro's handheld, not the site's bracket mark, so the
 # two are no longer one shape and are not compared. What still matters is that
 # the bitmap and the vector beside it agree, which --check above covers, and
 # that the vector says whose mark it is.
-check('aria-label="CrossBoy"' in read("src/images/logo.svg"), "the device vector is labelled CrossBoy")
+check('aria-label="CrossRetro"' in read("src/images/logo.svg"), "the device vector is labelled CrossRetro")
 
 for rel in ("src/activities/boot_sleep/BootActivity.cpp", "src/activities/boot_sleep/SleepActivity.cpp"):
     src = read(rel)

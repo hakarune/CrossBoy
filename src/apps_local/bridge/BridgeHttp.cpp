@@ -62,7 +62,7 @@ const char* caRoots(const Endpoint& endpoint) {
 // The firmware version, as HttpDownloader's requests carry it. Version alone
 // names no device, and nothing else about the device is ever sent.
 void identify(freeink::SecureHttpClient& http, const std::string& /*url*/) {
-  http.setUserAgent("CrossBoy-ESP32-" CROSSPOINT_VERSION);
+  http.setUserAgent("CrossRetro-ESP32-" CROSSPOINT_VERSION);
 }
 
 // TLS wants ~35KB free with a 20KB block (the KOSync numbers, measured with

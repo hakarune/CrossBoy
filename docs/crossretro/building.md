@@ -1,9 +1,9 @@
-# Building CrossBoy
+# Building CrossRetro
 
 What a machine needs to build this firmware, what the gate is, and which parts
 cannot be built in Termux on Android (where a good deal of it was written).
 
-## What CrossBoy targets
+## What CrossRetro targets
 
 **Xteink X4 Pro only.** ESP32-S3: dual-core Xtensa, 16 MB flash, 8 MB PSRAM,
 480x800 touch e-ink on a UC8279 controller.
@@ -36,9 +36,9 @@ The ESP32 platform pin is not advisory. It is a URL to a specific release zip,
 and PlatformIO will download roughly 1 GB of toolchain on first build.
 
 ```bash
-git clone --recursive https://github.com/hakarune/CrossBoy.git
-cd CrossBoy
-git checkout crossboy/main
+git clone --recursive https://github.com/hakarune/CrossRetro.git
+cd CrossRetro
+git checkout crossretro/main
 git submodule update --init --recursive   # freeink-sdk at gb/main
 pio run -e x4pro
 ```
@@ -49,9 +49,9 @@ without being pushed -- see [upstreams.md](upstreams.md).
 
 > **Check which branch you are on before you build or review anything.**
 >
-> CrossBoy's work is on **`crossboy/main`**. The repository is a GitHub fork of
+> CrossRetro's work is on **`crossretro/main`**. The repository is a GitHub fork of
 > CrossPlay, and a fork's branch list and default branch both start as the
-> parent's: `hakarune/CrossBoy` inherited `xteink` and five `app/*` branches
+> parent's: `hakarune/CrossRetro` inherited `xteink` and five `app/*` branches
 > from `ma-r-s/crossplay`, and its default branch WAS `xteink` until it was
 > changed by hand.
 >
@@ -62,12 +62,12 @@ without being pushed -- see [upstreams.md](upstreams.md).
 > the wrong branch is a wasted review.
 >
 > ```bash
-> git rev-parse --abbrev-ref HEAD    # expect: crossboy/main
-> git log --oneline -1               # expect a CrossBoy commit, not "chore: emulator rebuilt"
+> git rev-parse --abbrev-ref HEAD    # expect: crossretro/main
+> git log --oneline -1               # expect a CrossRetro commit, not "chore: emulator rebuilt"
 > ```
 >
 > If GitHub offers a pull request after you push, it is proposing to send
-> CrossBoy's commits to CrossPlay. Dismiss it; this fork is not a contribution
+> CrossRetro's commits to CrossPlay. Dismiss it; this fork is not a contribution
 > upstream is waiting for.
 
 ## The gate
@@ -120,19 +120,19 @@ PYTHONUTF8=1 PYTHONIOENCODING=utf-8 pio.exe run -e x4pro
 
 Known on Windows: the `installer` suite is skipped without a `.venv-study`
 (the Study page's Python tests), and the `site` suite fails on game cards
-missing from CrossPlay's own website, which CrossBoy does not publish.
+missing from CrossPlay's own website, which CrossRetro does not publish.
 
 ## The website (GitHub Pages)
 
-CrossBoy's pages are `pages/`: SEND A LINK, Wikipedia, Study. Publishing is
+CrossRetro's pages are `pages/`: SEND A LINK, Wikipedia, Study. Publishing is
 `.github/workflows/pages.yml`, which runs `tools_local/pages/assemble.py` to
 add the Study page's large files from `site/` and unpack the Python runtime.
 Try it locally:
 
 ```bash
 python3 tools_local/pages/assemble.py /tmp/pages-out
-mkdir -p /tmp/serve && cp -r /tmp/pages-out /tmp/serve/CrossBoy
-python3 -m http.server -d /tmp/serve 8000   # then open http://127.0.0.1:8000/CrossBoy/
+mkdir -p /tmp/serve && cp -r /tmp/pages-out /tmp/serve/CrossRetro
+python3 -m http.server -d /tmp/serve 8000   # then open http://127.0.0.1:8000/CrossRetro/
 ```
 
 On Windows, Python's `http.server` serves `.js` as `text/plain` and the Study
@@ -150,7 +150,7 @@ bash host-tests/forkguard/run.sh    # nothing removed came back; no upstream hos
 
 Then the gate. [UPDATING.md](../../UPDATING.md) is the full procedure.
 
-## Running CrossBoy's own suites directly
+## Running CrossRetro's own suites directly
 
 Useful while working on one thing, and all of these run anywhere a host
 compiler does, Android included:
@@ -161,7 +161,7 @@ bash freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py   # panel driv
 python3 host-tests/nodash/check_nodash.py           # typography gate
 bash host-tests/docsclaims/run.sh                   # docs vs code censuses
 
-# the page-turner radio suite, including CrossBoy's radio-ownership tests
+# the page-turner radio suite, including CrossRetro's radio-ownership tests
 cmake -S lib/BlePageTurner/test -B build/bt && cmake --build build/bt && ctest --test-dir build/bt
 ```
 
@@ -174,7 +174,7 @@ cmake -S lib/BlePageTurner/test -B "$TMPDIR/bt" && cmake --build "$TMPDIR/bt" -j
 
 ## What cannot be built in Termux on Android
 
-A substantial part of CrossBoy was written in Termux, which **cannot build
+A substantial part of CrossRetro was written in Termux, which **cannot build
 firmware at all**: PlatformIO's ESP32 toolchains have no Android build. Do not
 try to install PlatformIO there.
 
@@ -237,6 +237,6 @@ the tree root; the project is formatted with it, so let Zed use it rather than
 its own defaults.
 
 If you use an AI assistant in Zed, read
-[docs/crossboy/agents.md](agents.md) first -- it has the rules that keep an
+[docs/crossretro/agents.md](agents.md) first -- it has the rules that keep an
 agent from quietly breaking this tree, and the list of things in it that look
 like bugs and are not.

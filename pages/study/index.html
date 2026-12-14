@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your Anki deck, on the reader &middot; CrossBoy</title>
+<title>Your Anki deck, on the reader &middot; CrossRetro</title>
 <meta name="description" content="Drop an Anki .apkg export, check how it converts, then write the deck to the reader's SD card. Everything happens in this tab; nothing is uploaded anywhere.">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="study.css">
@@ -13,11 +13,11 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="topbar">
-  <a class="wordmark" href="../"><span>CrossBoy</span></a>
+  <a class="wordmark" href="../"><span>CrossRetro</span></a>
   <nav class="topnav" id="topnav" aria-label="Sections">
     <a href="../link/">Send a link</a>
     <a href="../wikipedia/">Wikipedia</a>
-    <a class="topnav-out" href="https://github.com/hakarune/CrossBoy"><span>GitHub</span></a>
+    <a class="topnav-out" href="https://github.com/hakarune/CrossRetro"><span>GitHub</span></a>
   </nav>
 </div>
 
@@ -140,7 +140,7 @@
     </section>
 
     <!-- Step 3: the preview ---------------------------------------------- -->
-    <!-- CrossBoy: the in-browser device preview needs CrossPlay's emulator
+    <!-- CrossRetro: the in-browser device preview needs CrossPlay's emulator
          build, which this fork does not host. The elements study.js expects
          are kept, hidden, so the rest of the page runs unchanged. -->
     <section class="wiz-step" id="stepTry">
@@ -197,7 +197,7 @@
     <p class="wiz-fine">
       Runs the repository's own tools via <a href="https://pyodide.org">Pyodide</a>,
       served from this site, no CDN &middot; also available as a
-      <a href="https://github.com/hakarune/CrossBoy/blob/crossboy/main/docs/apps/study.md">command-line tool</a>
+      <a href="https://github.com/hakarune/CrossRetro/blob/crossretro/main/docs/apps/study.md">command-line tool</a>
       &middot; Anki is a trademark of Ankitects; no affiliation
     </p>
     <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false">Invert</button>
@@ -217,7 +217,7 @@
     toggle.setAttribute('aria-pressed', String(dark));
   }
   try {
-    var saved = localStorage.getItem('crossboy-theme');
+    var saved = localStorage.getItem('crossretro-theme');
     if (saved) root.setAttribute('data-theme', saved);
   } catch (e) {}
   sync();
@@ -225,7 +225,7 @@
     var current = root.getAttribute('data-theme') || (prefersDark() ? 'dark' : 'light');
     var next = current === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
-    try { localStorage.setItem('crossboy-theme', next); } catch (e) {}
+    try { localStorage.setItem('crossretro-theme', next); } catch (e) {}
     sync();
   });
 })();

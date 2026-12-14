@@ -1,4 +1,4 @@
-# PLAN.md — CrossBoy for the Xteink X4 Pro
+# PLAN.md — CrossRetro for the Xteink X4 Pro
 
 A personal fork of **CrossPlay** (itself a fork of CrossPoint Reader) that adds:
 
@@ -76,7 +76,7 @@ and 3 don't depend on anything but item 1. Items 5 and 6 depend on item 4.
 
 **If an item fails 3 audit cycles:**
 - Leave its work on a branch `wip/<item>`.
-- Return to `crossboy/main` and log the failure in `PROGRESS.md`.
+- Return to `crossretro/main` and log the failure in `PROGRESS.md`.
 - Continue with the next item that doesn't depend on it.
 - If everything left depends on it, stop.
 
@@ -103,9 +103,9 @@ If the session restarts, reads `PROGRESS.md` first and resume from there.
 - Flash a device.
 - `git push`, or anything with `gh` that changes GitHub.
 - `git reset --hard`, `git clean -fdx`, a force anything, or history rewrites on
-  `crossboy/main`.
+  `crossretro/main`.
 - Delete files outside the repo, its `.pio/`, or the PlatformIO venv.
-- Change anything outside the CrossBoy folder, except the PlatformIO install
+- Change anything outside the CrossRetro folder, except the PlatformIO install
   under `~/.platformio` and `~/.venvs/pio`.
 
 **Done.** When all items are done or blocked, write a final summary at the top
@@ -117,8 +117,8 @@ everything in "Needs Trevor", and the next decisions. Then stop.
 ## 1. Setup and baseline
 
 **Tasks**
-1. Fork `ma-r-s/crossplay` to Trevor's GitHub as **CrossBoy** and clone it
-   (done by the setup prompt; skip if `origin` already points at CrossBoy).
+1. Fork `ma-r-s/crossplay` to Trevor's GitHub as **CrossRetro** and clone it
+   (done by the setup prompt; skip if `origin` already points at CrossRetro).
 2. Fork `ma-r-s/freeink-sdk` to Trevor's GitHub (also done by the setup prompt).
    Repoint `.gitmodules` `freeink-sdk` at his fork, keeping branch
    `fix/sd-free-space` as the base, and create branch `gb/main`. Work items 4
@@ -127,8 +127,8 @@ everything in "Needs Trevor", and the next decisions. Then stop.
    URL at `ma-r-s/crossplay`. Left alone, the device would "update" back to stock
    CrossPlay and lose everything here. This is an existing seam, so update its
    row in `LOCAL_SCOPE.md`.
-4. Set the version suffix in `platformio.ini` so builds read `-crossboy` (for example
-   `<crossplay version>-crossboy.0`).
+4. Set the version suffix in `platformio.ini` so builds read `-crossretro` (for example
+   `<crossplay version>-crossretro.0`).
 5. Build `pio run -e x4pro`. Run the simulator (`scripts_local/sim.sh`) and the
    existing host tests (`scripts_local/check.sh`).
 

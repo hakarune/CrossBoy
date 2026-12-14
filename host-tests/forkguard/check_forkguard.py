@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep what CrossBoy removed removed, and keep the upstream author's hosts out.
+"""Keep what CrossRetro removed removed, and keep the upstream author's hosts out.
 
 Two checks, both aimed at the one moment they matter: right after a merge
 from CrossPlay or CrossPoint (UPDATING.md).
@@ -7,7 +7,7 @@ from CrossPlay or CrossPoint (UPDATING.md).
 1. Nothing listed in removed.txt is back in the tree (tracked, or new and
    not ignored). Upstream still edits these files; git then reports a
    modify/delete conflict, and "take theirs" quietly restores an app.
-2. No firmware source, device web page or CrossBoy page names a host of the
+2. No firmware source, device web page or CrossRetro page names a host of the
    upstream author's (ma-r-s.com and its subdomains) inside a string. Comments
    may mention them as history; code may not call them.
 """
@@ -73,11 +73,11 @@ for p in files:
             check(False, f"{p}:{number} names an upstream host in code: {stripped[:120]}")
 check(scanned > 500, f"only {scanned} files scanned; the scan roots moved")
 
-# The device's QR codes must point at CrossBoy's own pages.
+# The device's QR codes must point at CrossRetro's own pages.
 site_urls = (REPO / "src/apps_local/SiteUrls.h").read_text(encoding="utf-8")
-check('"hakarune.github.io/CrossBoy"' in site_urls, "SiteUrls.h no longer points at hakarune.github.io/CrossBoy")
+check('"hakarune.github.io/CrossRetro"' in site_urls, "SiteUrls.h no longer points at hakarune.github.io/CrossRetro")
 releases = (REPO / "src/network/ReleaseSources.h").read_text(encoding="utf-8")
-check("repos/hakarune/CrossBoy/releases" in releases, "ReleaseSources.h no longer asks CrossBoy's releases")
+check("repos/hakarune/CrossRetro/releases" in releases, "ReleaseSources.h no longer asks CrossRetro's releases")
 
 print(f"{checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

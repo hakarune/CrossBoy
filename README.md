@@ -1,20 +1,21 @@
-<h1 align="center">CrossBoy</h1>
+<h1 align="center">CrossRetro</h1>
 
 <p align="center">
-  <strong>A Game Boy, a gamepad and a faster screen, on an e-reader.</strong><br>
+  <strong>Retro games and old computers, on an e-reader.</strong><br>
   Firmware for the Xteink X4 Pro: everything CrossPoint reads and CrossPlay
-  plays, plus an emulator.
+  plays, plus a Game Boy emulator, with more retro systems on the way.<br>
+  <em>Formerly CrossBoy (renamed 2026-12-13).</em>
 </p>
 
 <p align="center">
-  <a href="#what-crossboy-adds">What CrossBoy adds</a> &middot;
-  <a href="#what-crossboy-inherits">What it inherits</a> &middot;
+  <a href="#what-crossretro-adds">What CrossRetro adds</a> &middot;
+  <a href="#what-crossretro-inherits">What it inherits</a> &middot;
   <a href="#install-it">Install it</a> &middot;
-  <a href="docs/crossboy/README.md">Developer docs</a> &middot;
+  <a href="docs/crossretro/README.md">Developer docs</a> &middot;
   <a href="#upstream-crossplay-and-crosspoint">Upstreams</a>
 </p>
 
-CrossBoy is firmware for the **Xteink X4 Pro**, an e-ink device with an 800x480
+CrossRetro is firmware for the **Xteink X4 Pro**, an e-ink device with an 800x480
 touch panel and two physical buttons. It is the third link in a chain, and each
 link added one thing:
 
@@ -22,11 +23,11 @@ link added one thing:
 | --- | --- |
 | [**CrossPoint**](https://crosspointreader.com/) | made these devices good at **reading**: the EPUB engine, sync, the file browser |
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
-| **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
+| **CrossRetro** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
 Between them the shelf holds **33 games and 11 apps**, six of the games
-CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
-still works, apart from the apps CrossBoy removed for privacy, and all of it is
+CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
+still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
 what this firmware does.
 
@@ -36,7 +37,7 @@ E-ink is good at waiting, which is why a chess position or a flashcard suits it.
 A Game Boy is the opposite: it wants to redraw sixty times a second, and this
 panel takes about 680 milliseconds a frame.
 
-CrossBoy is the attempt anyway, and most of its work is about that gap. The
+CrossRetro is the attempt anyway, and most of its work is about that gap. The
 emulator runs at full speed and the screen shows what it can; Turbo pushes the
 panel to roughly three frames a second by driving it outside its rated timings;
 and because a thumb on glass is a poor D-pad, a Bluetooth controller can drive
@@ -58,14 +59,14 @@ device:
 
 [PROGRESS.md](PROGRESS.md) is the per-item status,
 [CHECKPOINTS.md](CHECKPOINTS.md) the hardware test plan, and
-[docs/crossboy/changes.md](docs/crossboy/changes.md) the complete record of
+[docs/crossretro/changes.md](docs/crossretro/changes.md) the complete record of
 what changed and what is knowingly missing.
 
-## What CrossBoy adds
+## What CrossRetro adds
 
 ### A Game Boy, with your own ROMs
 
-Put `.gb` and `.gbc` files in **`/Games/GB/`** on the SD card. **CrossBoy ships
+Put `.gb` and `.gbc` files in **`/Games/GB/`** on the SD card. **CrossRetro ships
 no ROMs**; these are your own dumps. The folder is created on first use and the
 web portal's file manager can reach it, so you can upload from a phone without
 taking the card out.
@@ -160,7 +161,7 @@ mid-game cannot leave the reader running in turbo.
 
 ### Private by default
 
-Nothing on a CrossBoy reader talks to a server of CrossBoy's or of the
+Nothing on a CrossRetro reader talks to a server of CrossRetro's or of the
 projects underneath it. Compared with CrossPlay:
 
 - **Removed:** the device report, the Live, Instapaper, Hacker News, xkcd and
@@ -168,16 +169,16 @@ projects underneath it. Compared with CrossPlay:
   (KOReader sync, Study sync). Sync now goes only where you point it.
 - **Wikipedia** comes from a [Kiwix](https://www.kiwix.org/) ZIM file you
   download and convert yourself; the steps are on
-  [hakarune.github.io/CrossBoy/wikipedia](https://hakarune.github.io/CrossBoy/wikipedia/).
+  [hakarune.github.io/CrossRetro/wikipedia](https://hakarune.github.io/CrossRetro/wikipedia/).
 - **Trivia** fetches about a thousand questions from
   [Open Trivia DB](https://opentdb.com) on the device, or reads your own pack
   from `/trivia`.
 - **RSS** reads articles on the device, shows a post's **pictures**, and takes
   links from your phone with **SEND A LINK**: a page on
-  [hakarune.github.io/CrossBoy/link](https://hakarune.github.io/CrossBoy/link/)
+  [hakarune.github.io/CrossRetro/link](https://hakarune.github.io/CrossRetro/link/)
   hands the address over Bluetooth, no server involved.
 - **Study's** Anki converter runs in your browser at
-  [hakarune.github.io/CrossBoy/study](https://hakarune.github.io/CrossBoy/study/).
+  [hakarune.github.io/CrossRetro/study](https://hakarune.github.io/CrossRetro/study/).
 
 [What it does over the network](#what-it-does-over-the-network) has the
 details; [UPDATING.md](UPDATING.md) lists exactly what was removed and changed,
@@ -193,9 +194,9 @@ all handled. A word with a character no key can guess is skipped rather than
 silently shortened, and an empty or missing folder falls back to a built-in list
 and says so on screen.
 
-## What CrossBoy inherits
+## What CrossRetro inherits
 
-All of this comes from CrossPlay and CrossPoint and is present in CrossBoy
+All of this comes from CrossPlay and CrossPoint and is present in CrossRetro
 unchanged. It is listed here so you can see what the firmware does without
 leaving this page.
 
@@ -262,9 +263,9 @@ browser are theirs and stay theirs.
 ### Try the games in your browser
 
 CrossPlay's own site, [crossplay.ma-r-s.com](https://crossplay.ma-r-s.com), runs
-CrossPlay's firmware in the browser. **It is CrossPlay, not CrossBoy**, and it
+CrossPlay's firmware in the browser. **It is CrossPlay, not CrossRetro**, and it
 is run by CrossPlay's author, not by this project: the Game Boy app and
-CrossBoy's games are not in it, and apps CrossBoy removed still are. It is a
+CrossRetro's games are not in it, and apps CrossRetro removed still are. It is a
 quick way to see what the shelf feels like without a device.
 
 ### Two devices, nothing to type
@@ -297,7 +298,7 @@ short version of one of them:
 
 ## Install it
 
-> **CrossBoy is for the Xteink X4 Pro only.** CrossPlay underneath it also
+> **CrossRetro is for the Xteink X4 Pro only.** CrossPlay underneath it also
 > supports the Seeed reTerminal Sticky and the M5Stack PaperMono / Lite, and
 > those builds still compile here, but the Game Boy app, the gamepad and Turbo
 > were written and reasoned about for the X4 Pro. Turbo refuses to arm on any
@@ -310,7 +311,7 @@ short version of one of them:
 > the browser installers read the chip off the device before writing anything,
 > and stop with "Nothing was written" if it is a C3.
 
-**There is no CrossBoy release to download yet.** Until one exists you build
+**There is no CrossRetro release to download yet.** Until one exists you build
 it yourself -- see [Build it](#build-it) -- and install the `.bin` by hand:
 
 Open [**crosspointreader.com/install**](https://crosspointreader.com/install) in
@@ -319,7 +320,7 @@ Chrome or Edge on a computer, choose **X4 Pro**, then **Advanced options** and
 is worth doing once rather than by OTA, because the partition table only
 changes on a full serial flash.
 
-Once installed, CrossBoy checks `github.com/hakarune/CrossBoy` for updates
+Once installed, CrossRetro checks `github.com/hakarune/CrossRetro` for updates
 rather than CrossPlay's releases. **Do not install a CrossPlay build over the
 top** unless you mean to: it would replace this firmware and take the Game Boy
 app with it.
@@ -331,7 +332,7 @@ CrossPlay over the top puts the device back where it was.
 If you want the firmware underneath this one instead, CrossPlay's
 [releases](https://github.com/ma-r-s/crossplay/releases) and its own site
 install it; it is the better choice if you do not specifically want the
-emulator or CrossBoy's privacy changes.
+emulator or CrossRetro's privacy changes.
 
 [**docs/install.md**](docs/install.md) covers the rest: installing by hand with
 esptool, updating a device you already flashed, a **USB-locked X4 Pro** (the
@@ -347,9 +348,9 @@ X4, which had a front button row the X4 Pro dropped. Back here is a swipe and
 Confirm exists only on the Sticky, which
 [docs/buttons.md](docs/buttons.md) explains.
 
-### BOOX Picco (experimental) -- CrossPlay's, not CrossBoy's
+### BOOX Picco (experimental) -- CrossPlay's, not CrossRetro's
 
-> Inherited device support. CrossBoy's own work is X4 Pro only and none of it
+> Inherited device support. CrossRetro's own work is X4 Pro only and none of it
 > has been near a Picco; this section is kept because the builds still exist.
 
 
@@ -433,7 +434,7 @@ Most of the shelf never touches the network. Of the parts that do:
   in `/.crosspoint/reader-service.txt`. Jina AI / Elastic sees your real
   public IP address alongside the exact URL of every article you open.
 - **SEND A LINK uses Bluetooth, not a server.** The
-  [send-a-link page](https://hakarune.github.io/CrossBoy/link/) is a plain
+  [send-a-link page](https://hakarune.github.io/CrossRetro/link/) is a plain
   file on GitHub Pages; the address you type goes from your browser straight
   to the reader, which listens only while its SEND A LINK screen is open.
 - **Pictures in RSS posts** are fetched from wherever the post points, only
@@ -448,8 +449,8 @@ Most of the shelf never touches the network. Of the parts that do:
 ## Build it
 
 ```bash
-git clone --recursive https://github.com/hakarune/CrossBoy.git
-cd CrossBoy
+git clone --recursive https://github.com/hakarune/CrossRetro.git
+cd CrossRetro
 git submodule update --init --recursive   # freeink-sdk, and nothing builds without it
 pio run -e x4pro                          # the firmware
 pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRTOS shim
@@ -459,7 +460,7 @@ pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRT
 **It builds** on Windows and Linux (see
 [Status](#status-what-works-and-what-has-not-been-tested)); what has never
 happened is a device running it.
-[**docs/crossboy/building.md**](docs/crossboy/building.md) is CrossBoy's own
+[**docs/crossretro/building.md**](docs/crossretro/building.md) is CrossRetro's own
 build guide: the toolchain versions, how to read `check.sh`'s verdict, which
 suites run where, and what to do first on a machine that can actually compile.
 
@@ -475,7 +476,7 @@ owns and what it turns down, [docs/shelf.md](docs/shelf.md) for the shelf
 contract, and [docs/building-apps.md](docs/building-apps.md) for how an app is
 put together. [docs/README.md](docs/README.md) indexes the rest, including
 [docs/workflow/](docs/workflow/), which is how the work itself is run.
-`pages/` is CrossBoy's own website (GitHub Pages: SEND A LINK, Wikipedia,
+`pages/` is CrossRetro's own website (GitHub Pages: SEND A LINK, Wikipedia,
 Study), published by `.github/workflows/pages.yml` through
 `tools_local/pages/assemble.py`. `site/` is CrossPlay's website, kept because it
 merges from upstream and because the Study page borrows its large files; it is
@@ -483,12 +484,12 @@ not published here.
 
 ## Upstream: CrossPlay and CrossPoint
 
-CrossBoy is a GitHub fork of [**CrossPlay**](https://github.com/ma-r-s/crossplay),
+CrossRetro is a GitHub fork of [**CrossPlay**](https://github.com/ma-r-s/crossplay),
 which is itself a fork of
 [**CrossPoint Reader**](https://github.com/crosspoint-reader/crosspoint-reader).
 It shares their commit history and merges from them. About three quarters of
-the tree is theirs, untouched; roughly 12% of the files are CrossBoy's own, 7%
-are theirs with CrossBoy changes, and 162 of CrossPlay's files were removed
+the tree is theirs, untouched; roughly 12% of the files are CrossRetro's own, 7%
+are theirs with CrossRetro changes, and 162 of CrossPlay's files were removed
 (counted 2026-12-13; [UPDATING.md](UPDATING.md) has the table).
 
 | | |
@@ -498,21 +499,21 @@ are theirs with CrossBoy changes, and 162 of CrossPlay's files were removed
 | **FreeInk SDK** | [freeink.org](https://freeink.org/), the hardware layer under all three |
 
 **Issues and pull requests about the reader and CrossPlay's games belong
-upstream, not here.** CrossBoy's own scope is the Game Boy app, the gamepad,
+upstream, not here.** CrossRetro's own scope is the Game Boy app, the gamepad,
 Turbo, the games and apps it added, and its privacy changes. If GitHub offers to open a pull request after you push to this fork, it
-is proposing to send CrossBoy's commits to CrossPlay -- that is not wanted;
+is proposing to send CrossRetro's commits to CrossPlay -- that is not wanted;
 dismiss it.
 
 **Before merging from any upstream, read [UPDATING.md](UPDATING.md):** what
-CrossBoy removed and must stay removed, what it changed and must keep, and what
+CrossRetro removed and must stay removed, what it changed and must keep, and what
 it takes but does not use. `host-tests/forkguard` fails if a merge brings a
 removed app or an upstream server address back.
-[docs/crossboy/upstreams.md](docs/crossboy/upstreams.md) is the mechanics: every
+[docs/crossretro/upstreams.md](docs/crossretro/upstreams.md) is the mechanics: every
 upstream, who owns each, and the commands.
 
 ## Credit and licence
 
-**CrossBoy is free software under the GNU GPL, version 3 or later**
+**CrossRetro is free software under the GNU GPL, version 3 or later**
 ([LICENSE](LICENSE)): you may use, study, change and share it, and anything
 you distribute that is built from it must be shared under the same terms, with
 its source. The code it builds on from CrossPoint and CrossPlay stays under
@@ -529,8 +530,8 @@ fork of
 it shares both their commit histories and merges from them rather than
 re-implementing anything. It stands on CrossPlay (by ma-r-s), CrossPoint
 (Dave Allie and its contributors) and the [FreeInk SDK](https://freeink.org/).
-CrossBoy is an independent fork: none of those projects runs or endorses it,
-and CrossBoy uses none of their servers.
+CrossRetro is an independent fork: none of those projects runs or endorses it,
+and CrossRetro uses none of their servers.
 
 Flashcards, Reading Quest, 2048, Othello, The Intercept, Home's Carousel,
 Framed and Bookshelf styles and Study's long-card paging are ported from
@@ -545,7 +546,7 @@ and the two emulator cores it vendors came into this tree through it.
 Those cores are **Peanut-GB** by Mahyar Koshkouei
 ([deltabeard/Peanut-GB](https://github.com/deltabeard/Peanut-GB), MIT) and
 **Walnut-CGB** by Mr. Paul ([Mr-PauI](https://github.com/Mr-PauI), MIT), both
-vendored unmodified. CrossBoy ships no ROMs; the app plays your own dumps from
+vendored unmodified. CrossRetro ships no ROMs; the app plays your own dumps from
 `/Games/GB/` on the card.
 
 Trivia questions fetched on the device come from
@@ -565,7 +566,7 @@ Wikipedia articles are the Wikipedia contributors' (CC BY-SA 4.0), from a
 Mahjong's tile faces are reduced from
 [FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles)
 (public domain, CC0). File Transfer speaks the
-[LocalSend](https://localsend.org) protocol (MIT) with CrossBoy's own code.
+[LocalSend](https://localsend.org) protocol (MIT) with CrossRetro's own code.
 Underhand's cards are the text of Underhand (Spoopy Squad, Cornell GDIAC, 2017),
 used with its authors' permission; none of its art or sound is.
 Type is Jersey 25 and Instrument Serif, both SIL OFL. The Calculator's

@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wikipedia on the reader · CrossBoy</title>
+<title>Wikipedia on the reader · CrossRetro</title>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
-<header class="top"><a href="../">CrossBoy</a></header>
+<header class="top"><a href="../">CrossRetro</a></header>
 <main>
 <h1>Wikipedia, on the card.</h1>
 <p>The reader keeps Wikipedia on its SD card and reads it with no internet.
 The articles come from <a href="https://www.kiwix.org/">Kiwix</a>, who publish
 every Wikipedia as one file (a <b>ZIM</b>). You download the one you want, turn
 it into the reader's format on your computer, and copy it onto the card.
-Nothing here is hosted by CrossBoy, and nobody learns what you read.</p>
+Nothing here is hosted by CrossRetro, and nobody learns what you read.</p>
 
 <h2>1. Download a ZIM</h2>
 <p>From Kiwix's own server, <a href="https://download.kiwix.org/zim/wikipedia/">download.kiwix.org/zim/wikipedia</a>,
@@ -38,7 +38,7 @@ keeps the whole set in memory while it works, so it is meant for the <code>top</
 <p>You need <a href="https://www.python.org/downloads/">Python</a> 3.10 or newer and the
 <a href="https://github.com/facebook/zstd/releases">zstd</a> command-line tool on your PATH
 (Python 3.14 has zstd built in and needs no separate tool). Then, from a copy of the
-<a href="https://github.com/hakarune/CrossBoy">CrossBoy repository</a>:</p>
+<a href="https://github.com/hakarune/CrossRetro">CrossRetro repository</a>:</p>
 <pre>python3 tools_local/wikipedia/build_pack.py --zim wikipedia_en_top_nopic_2026-10.zim --out wikipedia</pre>
 <p>It reads the ZIM's language and date from the file and writes the pack into the folder
 <code>wikipedia</code>. A second language goes in a folder inside it named by its code, so for

@@ -1,5 +1,5 @@
-# FORK CHANGE: CrossBoy's own workflow, not upstream's. It runs in this fork.
-# Publishes pages/ to GitHub Pages (hakarune.github.io/CrossBoy). Plain files,
+# FORK CHANGE: CrossRetro's own workflow, not upstream's. It runs in this fork.
+# Publishes pages/ to GitHub Pages (hakarune.github.io/CrossRetro). Plain files,
 # plus the Study page's large files from site/ (tools_local/pages/assemble.py):
 # no build, no trackers. src/apps_local/SiteUrls.h holds the address the
 # reader's QR codes point at.
@@ -7,7 +7,7 @@ name: Pages
 
 on:
   push:
-    branches: [crossboy/main]
+    branches: [crossretro/main]
     paths:
       - "pages/**"
       - "site/study/**"

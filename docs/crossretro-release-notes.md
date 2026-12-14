@@ -1,16 +1,16 @@
-# CrossBoy release notes
+# CrossRetro release notes
 
-CrossBoy's own releases. CrossPlay's are in
+CrossRetro's own releases. CrossPlay's are in
 [release-notes.md](release-notes.md) and are not these: the two carry separate
 version numbers on purpose, because a device compares a release's tag against
 the string compiled into it and the two forks publish from different places.
 
 Install from crosspointreader.com/install, X4 Pro, Advanced options, Custom
-`.bin`. CrossBoy publishes `firmware.bin` for the X4 Pro and nothing else.
+`.bin`. CrossRetro publishes `firmware.bin` for the X4 Pro and nothing else.
 
-## 1.17.0-crossboy.0
+## 1.17.0-crossretro.0
 
-The first CrossBoy release. Everything CrossPlay had, plus:
+The first CrossRetro release. Everything CrossPlay had, plus:
 
 ### Three new games
 
@@ -30,7 +30,7 @@ handled, and a line with a character no key can guess is skipped rather than
 silently shortened.
 
 **GAME BOY.** Your own `.gb` and `.gbc` dumps from `/Games/GB/`, with saves
-written beside them as `.sav`. CrossBoy ships no ROMs. Saves are written on a
+written beside them as `.sav`. CrossRetro ships no ROMs. Saves are written on a
 timer while you play, on quit, and before the device sleeps, so a flat battery
 costs at most a minute. The last game played gets a CONTINUE row at the top of
 the list.
@@ -90,6 +90,6 @@ the speed and the ghosting are CHECKPOINT 4. The switch is safe to leave off.
 
 ### Updating
 
-CrossBoy checks its own releases, not CrossPlay's. A CrossPlay build installed
-over CrossBoy would remove the Game Boy app and every CrossBoy setting, so
-"Check for updates" asks `github.com/hakarune/CrossBoy` and nothing else.
+CrossRetro checks its own releases, not CrossPlay's. A CrossPlay build installed
+over CrossRetro would remove the Game Boy app and every CrossRetro setting, so
+"Check for updates" asks `github.com/hakarune/CrossRetro` and nothing else.

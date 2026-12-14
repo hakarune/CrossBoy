@@ -1,6 +1,6 @@
 # The Wikipedia pack
 
-> **CrossBoy, 2026-12:** nothing is hosted. The `base` and `languages.json`
+> **CrossRetro, 2026-12:** nothing is hosted. The `base` and `languages.json`
 > addresses below were the upstream author's; in this fork the pack is built
 > locally with `build_pack.py --zim` and copied to the card.
 

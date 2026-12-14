@@ -1,4 +1,4 @@
-# Paths CrossBoy removed on purpose. An upstream merge that brings one back
+# Paths CrossRetro removed on purpose. An upstream merge that brings one back
 # (a modify/delete conflict resolved the wrong way, or a new upstream commit
 # that touches it) fails host-tests/forkguard. Why each one went, and what to
 # do when upstream changes it, is in UPDATING.md.

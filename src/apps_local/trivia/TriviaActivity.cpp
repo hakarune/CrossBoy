@@ -43,7 +43,7 @@ constexpr const char* kStatePath = "/trivia/pack.state";
 constexpr const char* kMetaPath = "/trivia/pack.meta";
 constexpr const char* kReportsPath = "/trivia/reports.dat";
 
-// A flagged question is hidden on this device and nowhere else: CrossBoy sends
+// A flagged question is hidden on this device and nowhere else: CrossRetro sends
 // no reports. The queue file is kept only so an older card's queue still opens.
 
 // The owner's pack folder from /trivia/source.txt, ending in '/', or "".

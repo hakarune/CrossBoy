@@ -1,8 +1,8 @@
 #pragma once
 
-// CrossNext's freeink fork has a richer button-focus layer than CrossBoy's
+// CrossNext's freeink fork has a richer button-focus layer than CrossRetro's
 // (Frame::buttonSelected, limitButtonActions, Interactions::buttonFocusRect).
-// These give the Quest the same answers from what CrossBoy's SDK does have: an
+// These give the Quest the same answers from what CrossRetro's SDK does have: an
 // interaction is focused when the side buttons moved onto it (StateFocused).
 
 #include <FreeInkUI.h>
@@ -23,7 +23,7 @@ bool buttonSelected(const Frame& frame, fui::ActionId action, int16_t value, boo
 }
 
 // CrossNext narrows side-button focus to a confirmation's own buttons.
-// CrossBoy's focus walks every interaction, which still reaches them; this is
+// CrossRetro's focus walks every interaction, which still reaches them; this is
 // accepted as a small difference rather than patching the shared SDK.
 template <typename Frame>
 void limitButtonActions(Frame&, std::initializer_list<fui::ActionId>) {}

@@ -17,14 +17,14 @@
 > upstream. If you are adding a fork-specific rule, put it in
 > [LOCAL_SCOPE.md](LOCAL_SCOPE.md) or `docs/`, not here.
 
-> **This checkout is CrossBoy, not CrossPlay.** `origin` is
-> `hakarune/CrossBoy`, `upstream` is `ma-r-s/crossplay`, and work lands on
-> `crossboy/main`. CrossBoy's own rules are in
-> [docs/crossboy/agents.md](docs/crossboy/agents.md); the first of them is
+> **This checkout is CrossRetro, not CrossPlay.** `origin` is
+> `hakarune/CrossRetro`, `upstream` is `ma-r-s/crossplay`, and work lands on
+> `crossretro/main`. CrossRetro's own rules are in
+> [docs/crossretro/agents.md](docs/crossretro/agents.md); the first of them is
 > **local and private first**: no code may call a server of this project's or
 > the upstream author's. Before any merge from upstream read
 > [UPDATING.md](UPDATING.md), and run `host-tests/forkguard` after it. `xteink` is inherited from CrossPlay. The `firmware-next/`
-> and `wt/` workspace instructions below are CrossPlay's; CrossBoy is a single
+> and `wt/` workspace instructions below are CrossPlay's; CrossRetro is a single
 > checkout and uses `scripts_local/` paths.
 
 Project: Open-source e-reader firmware for Xteink X4 (ESP32-C3) upstream; this
@@ -793,8 +793,8 @@ upstream    https://github.com/crosspoint-reader/crosspoint-reader.git (fetch/pu
 
 ### Git Operation Rules
 
-1. Integration branches and PR comparisons target **`crossboy/main`**, this
-   fork's default branch, and the remote is `origin` (`hakarune/CrossBoy`).
+1. Integration branches and PR comparisons target **`crossretro/main`**, this
+   fork's default branch, and the remote is `origin` (`hakarune/CrossRetro`).
    `upstream` is `ma-r-s/crossplay`; `xteink` and `develop` are inherited
    branches, not this one's. Add a `crosspoint` remote only if a tool asks for
    one; it is not configured by default.

@@ -1,5 +1,5 @@
-// CrossBoy's copy of site/study/study.js for GitHub Pages (pages/study/):
-// paths are relative so the page works under /CrossBoy/study/. The
+// CrossRetro's copy of site/study/study.js for GitHub Pages (pages/study/):
+// paths are relative so the page works under /CrossRetro/study/. The
 // in-browser device preview is not offered here (it needs CrossPlay's
 // emulator build, which this fork does not host).
 /* The installer page: a thin state machine over the worker.

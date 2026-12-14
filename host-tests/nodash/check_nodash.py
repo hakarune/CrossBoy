@@ -32,10 +32,10 @@ ALLOWED = {
     "host-tests/trivia/run.sh",
     # This file. It has to name the character to look for it.
     "host-tests/nodash/check_nodash.py",
-    # CrossBoy's brief, carried verbatim as the record of what was asked for.
+    # CrossRetro's brief, carried verbatim as the record of what was asked for.
     # Its one em-dash is in the H1, and that heading is a CHECKED CONSTANT: the
     # run that applies this plan verifies the first line reads
-    # "# PLAN.md — CrossBoy for the Xteink X4 Pro" before doing anything, and
+    # "# PLAN.md — CrossRetro for the Xteink X4 Pro" before doing anything, and
     # stops if it does not. Rewriting the punctuation would break the gate that
     # proves the plan in the tree is the plan that was handed over. Only the
     # heading is allowed to carry it; prose this fork writes about the plan goes

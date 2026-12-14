@@ -1,4 +1,4 @@
-# Rules for AI agents working on CrossBoy
+# Rules for AI agents working on CrossRetro
 
 Read this before editing. It is short on style advice and long on the specific
 traps in *this* tree, because that is what actually goes wrong.

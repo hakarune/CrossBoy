@@ -22,8 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 This MIT license covers the original CrossPoint and CrossPlay code that
-CrossBoy is built on, except where a file states other terms. CrossBoy as a
-whole, and every change and addition CrossBoy makes, is GPL-3.0-or-later (the
+CrossRetro is built on, except where a file states other terms. CrossRetro as a
+whole, and every change and addition CrossRetro makes, is GPL-3.0-or-later (the
 root LICENSE file). MIT allows that combination; this notice must stay. Third-party code, fonts, icons, and data keep their own licenses.
 The combined firmware executable uses GPLv3 because it includes wolfSSL.
 See licenses/README.md for notices, license texts, and source instructions.

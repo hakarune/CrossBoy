@@ -1,6 +1,6 @@
 # Toy Battle
 
-> **Not on CrossBoy's shelf.** CrossBoy leaves Toy Battle out of every build:
+> **Not on CrossRetro's shelf.** CrossRetro leaves Toy Battle out of every build:
 > it is little known, and it is the second-largest game in flash. Its code,
 > host tests and PLAY NEARBY GameId stay in the tree; restoring it is its row
 > and `#include` in `src/apps_local/Shelf.cpp`.

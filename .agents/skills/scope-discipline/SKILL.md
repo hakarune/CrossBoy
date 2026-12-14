@@ -5,9 +5,9 @@ description: Dedicated e-reader feature scope. Use when adding features, activit
 
 # Scope Discipline
 
-> **CrossBoy overrides this skill's inherited scope.** `LOCAL_SCOPE.md` overrides
+> **CrossRetro overrides this skill's inherited scope.** `LOCAL_SCOPE.md` overrides
 > `SCOPE.md`; games, apps and the Game Boy emulator are this fork's reason to
-> exist. Read `LOCAL_SCOPE.md`, `docs/shelf.md` and `docs/crossboy/agents.md`
+> exist. Read `LOCAL_SCOPE.md`, `docs/shelf.md` and `docs/crossretro/agents.md`
 > before applying the inherited "interactive apps are out" rule below.
 
 The mission: do one thing exceptionally well, focused reading on constrained
@@ -18,7 +18,7 @@ before adding surface. This is the gate to run before writing a new feature.
 
 Before adding a feature, activity, lib, setting, or dependency, answer in order:
 
-1. **Is it in `LOCAL_SCOPE.md` (which overrides `SCOPE.md` for CrossBoy)?**
+1. **Is it in `LOCAL_SCOPE.md` (which overrides `SCOPE.md` for CrossRetro)?**
    Upstream `SCOPE.md` excludes interactive apps and games; this fork exists to
    add them, so follow LOCAL_SCOPE.md. Other exclusions (media/audio playback,
    for example) still apply unless LOCAL_SCOPE.md says otherwise.

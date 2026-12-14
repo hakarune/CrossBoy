@@ -36,8 +36,8 @@ constexpr const char* kTag = "WIKI";
 constexpr const char* kCacheRoot = "/.crosspoint/wikipedia";
 // Which pack was opened last: its folder name, empty for the root's.
 constexpr const char* kChosenPath = "/.crosspoint/wikipedia/chosen";
-constexpr const char* kInstallUrl = crossboy_site::kWikipediaUrl;
-constexpr const char* kInstallUrlShown = crossboy_site::kWikipediaShown;
+constexpr const char* kInstallUrl = crossretro_site::kWikipediaUrl;
+constexpr const char* kInstallUrlShown = crossretro_site::kWikipediaShown;
 constexpr int kCachedArticles = 32;
 constexpr int16_t kPageSide = 18;
 constexpr int16_t kPageTop = 6;

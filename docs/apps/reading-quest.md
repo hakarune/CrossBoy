@@ -2,8 +2,8 @@
 
 A role-playing campaign you advance by reading. It is a port of CrossNext's
 Reading Quest ([manuelx900/CrossNext](https://github.com/manuelx900/CrossNext),
-branch `xteink`, MIT). This page covers what CrossBoy changed, the SD card it
-needs, and the two file formats CrossBoy adds.
+branch `xteink`, MIT). This page covers what CrossRetro changed, the SD card it
+needs, and the two file formats CrossRetro adds.
 
 ## What it is
 
@@ -32,7 +32,7 @@ itself.
 
 What this source cannot give the Quest:
 
-- **Pages are always 0.** CrossBoy logs seconds, not pages. No Quest rule needs
+- **Pages are always 0.** CrossRetro logs seconds, not pages. No Quest rule needs
   pages: goals are counted in minutes.
 - **A book counts as finished** when the session that reached its end is logged
   (the session's `finished` flag).
@@ -50,7 +50,7 @@ files go in one folder:
   graphics.bin  story.bin  rewards.bin       CrossNext's packs, built by
   guardians.bin  bestiary-outfits.bin        CrossNext's own builders and
   celebrations.bin  *.json manifests         copied unchanged (about 28 MB).
-  crossboy-art.bin                           CBQART01, below (about 220 KB).
+  crossretro-art.bin                           CBQART01, below (about 220 KB).
   text-<bcp47>.bin                           CBQTXT01, below, one per language
                                              (about 115 KB for English).
 ```
@@ -73,7 +73,7 @@ python tools_local/quest/pack_sd.py --crossnext ../CrossNext --out E:/
 
 `--out` is the card root (or any folder you copy to it). Flags:
 
-- `--skip-crossnext-packs` writes only `crossboy-art.bin` and `text-*.bin`.
+- `--skip-crossnext-packs` writes only `crossretro-art.bin` and `text-*.bin`.
   This takes seconds; the CrossNext packs take minutes.
 - `--write-headers` regenerates `src/apps_local/quest/QuestTextIds.h` and
   `QuestCardArtIndex.h`. Run it after any change that adds or drops a `STR_`
@@ -82,7 +82,7 @@ python tools_local/quest/pack_sd.py --crossnext ../CrossNext --out E:/
 
 ### Why the strings are on the card
 
-The Quest shows 2,834 strings, about 115 KB in English. CrossBoy's I18n tables
+The Quest shows 2,834 strings, about 115 KB in English. CrossRetro's I18n tables
 hold one 16-bit offset per string per language for 35 languages, and each
 language is capped at 64 KB. In those tables the Quest would cost about
 216 KB of offsets on top of the English text, and it would not fit the cap
@@ -90,7 +90,7 @@ at all. So the Quest's sources mark themselves with `.own-strings`, which
 `scripts/gen_i18n.py` skips, and `QuestText.h` redefines `tr()` within the
 Quest to look strings up in the loaded pack.
 
-## crossboy-art.bin (CBQART01)
+## crossretro-art.bin (CBQART01)
 
 The bitmaps CrossNext compiles into flash: 12 saga covers (176x112, 2 bits
 per pixel), 133 keepsakes and 15 action icons (1 bit per pixel). Little-endian:
@@ -138,13 +138,13 @@ a NUL, and every offset must land inside the blob.
 
 ## Loading
 
-When the Quest opens, both CrossBoy files are read whole into PSRAM (at most
+When the Quest opens, both CrossRetro files are read whole into PSRAM (at most
 1 MB each) and freed when it closes. CrossNext's packs are read on demand
 through their own caches, as in CrossNext.
 
 ## Differences from CrossNext
 
-- Name entry uses CrossBoy's keyboard (`KeyboardEntryActivity`), not
+- Name entry uses CrossRetro's keyboard (`KeyboardEntryActivity`), not
   CrossNext's built-in one.
 - Screens redraw with a fast full refresh, not a windowed one.
 - CrossNext's limit on which buttons a screen offers

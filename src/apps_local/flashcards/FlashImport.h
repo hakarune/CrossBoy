@@ -4,7 +4,7 @@
 // time so the activity can repaint progress and the watchdog is fed.
 //
 // Adapted from CrossNext's FlashImport (MIT, see THIRD-PARTY-NOTICES.md). The
-// differences: no images or audio (CrossBoy's Study draws text cards), deck
+// differences: no images or audio (CrossRetro's Study draws text cards), deck
 // format version 3 rather than CrossNext's 4, and the text and record work is
 // in FlashCore, where host-tests/flashcards can reach it.
 //

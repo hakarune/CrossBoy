@@ -64,13 +64,13 @@ class ReadingQuestActivity final : public Activity {
   bool commitDraft();
   void enterName();
   void showCampaign(questui::CampaignTab);
-  // CrossNext's six packs plus the two CrossBoy reads instead of flash.
+  // CrossNext's six packs plus the two CrossRetro reads instead of flash.
   bool cardReady() const { return questcard::artLoaded() && questtext::loaded(); }
   bool artReady() const {
     return cardReady() && assets.ready() && storyAssets.ready() && rewardAssets.ready() && enemyAssets.ready() &&
            outfitAssets.ready() && celebrationAssets.ready();
   }
-  // Opens CrossBoy's keyboard screen for the hero's name (CrossNext embeds
+  // Opens CrossRetro's keyboard screen for the hero's name (CrossNext embeds
   // its own keyboard in the name view).
   void editName();
   bool keyboardOpen = false;

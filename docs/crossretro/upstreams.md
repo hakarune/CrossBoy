@@ -1,10 +1,10 @@
-# Upstreams: where CrossBoy's code comes from, and how to stay current
+# Upstreams: where CrossRetro's code comes from, and how to stay current
 
-CrossBoy sits at the end of a chain of forks and vendors from seven other
+CrossRetro sits at the end of a chain of forks and vendors from seven other
 projects. This file is the map: who owns what, what was borrowed, what was
 changed, and how to pull each one forward without losing the fork's own work.
 
-If you only read one thing: **`crossboy/main` merges FROM upstreams and never
+If you only read one thing: **`crossretro/main` merges FROM upstreams and never
 pushes TO them.** Nothing in this tree is a pull request anybody upstream is
 waiting for.
 
@@ -21,7 +21,7 @@ crosspoint-reader/crosspoint-reader   (develop)        the original e-reader fir
     ma-r-s/crossplay                  (xteink)         + games, apps, X4 Pro/Sticky support
           |
           v   fork
-   hakarune/CrossBoy                   (crossboy/main) + Game Boy, BLE gamepad, Turbo
+   hakarune/CrossRetro                   (crossretro/main) + Game Boy, BLE gamepad, Turbo
 ```
 
 and alongside the firmware, a submodule and two vendored emulator cores:
@@ -64,7 +64,7 @@ Mr. Paul (Mr-PauI)    Walnut-CGB       2025-2026   MIT   Game Boy COLOR, built o
       |
 thebitsworld          Ink-boy                      MIT   put them on an e-ink ESP32
       |
-CrossBoy                                                 ported that onto this firmware
+CrossRetro                                                 ported that onto this firmware
 ```
 
 **Peanut-GB, by Mahyar Koshkouei, is the origin of the emulation.** It is a
@@ -73,7 +73,7 @@ cartridge mappers. Walnut-CGB is Mr. Paul's Game Boy Color extension of it, and
 reproduces Peanut-GB's grant alongside its own. Peanut-GB itself notes that at
 least two parts were taken from Lior Halphon's SameBoy, marked in comments.
 
-Ink-boy wrote none of that. What Ink-boy contributed, and what CrossBoy took
+Ink-boy wrote none of that. What Ink-boy contributed, and what CrossRetro took
 from it, is the ESP32 e-ink *integration*: the activity, the ROM library, the
 dithering approach, the settings file format, the turbo driver patch.
 
@@ -93,7 +93,7 @@ mirror discipline worth understanding before using it:
   what the fork owns.
 - **`xteink`** is CrossPlay's integration branch. `base` merges into it, never
   the reverse.
-- **`crossboy/main`** is ours. `git rev-list --count upstream/xteink..HEAD`
+- **`crossretro/main`** is ours. `git rev-list --count upstream/xteink..HEAD`
   says how far ahead; UPDATING.md has the 2026-12-13 count of what is whose.
 
 ```bash
@@ -105,7 +105,7 @@ Read the header of `scripts_local/sync.sh` before `--apply`. It merges in a
 throwaway worktree at the committed tip rather than in your working directory,
 for two reasons it learned the hard way, both written down there.
 
-CrossBoy adds one step on top. The chain has three levels, so pulling forward
+CrossRetro adds one step on top. The chain has three levels, so pulling forward
 is two merges, in order, and **never skip a level**:
 
 ```bash
@@ -114,13 +114,13 @@ git fetch crosspoint
 git checkout base && git merge --ff-only crosspoint/develop
 git checkout xteink && git merge base
 
-# b) CrossPlay -> CrossBoy
+# b) CrossPlay -> CrossRetro
 git fetch upstream
 git checkout xteink && git merge --ff-only upstream/xteink    # if ours is behind theirs
-git checkout crossboy/main && git merge xteink
+git checkout crossretro/main && git merge xteink
 ```
 
-Merging `crosspoint/develop` straight into `crossboy/main` would work and
+Merging `crosspoint/develop` straight into `crossretro/main` would work and
 should not be done: it destroys the `base..xteink` diff that tells you which
 changes are CrossPlay's and which are ours, and that diff is the only cheap way
 to answer "is this bug mine or theirs".
@@ -166,7 +166,7 @@ machine. It is the single easiest way to publish a broken tree.
 
 ```bash
 git -C freeink-sdk push origin gb/main    # first
-git push origin crossboy/main             # second
+git push origin crossretro/main             # second
 ```
 
 ### 4 and 5: the vendored emulator cores
@@ -209,8 +209,8 @@ reading and rewriting.
 To recreate or update it:
 
 ```bash
-bash tools_local/crossboy/fetch-reference.sh          # shallow, at the pin
-bash tools_local/crossboy/fetch-reference.sh --full   # with history
+bash tools_local/crossretro/fetch-reference.sh          # shallow, at the pin
+bash tools_local/crossretro/fetch-reference.sh --full   # with history
 ```
 
 Run it with `bash` rather than directly: Android shared storage cannot set an
@@ -221,7 +221,7 @@ exec bit, so the file is not executable in a checkout made there.
 Two pieces of PLAN.md's work were left undone on purpose, and both need that
 reference tree:
 
-1. **`_diffWindow`**, Ink-boy's changed-rectangle fast refresh. CrossBoy
+1. **`_diffWindow`**, Ink-boy's changed-rectangle fast refresh. CrossRetro
    already has `displayWindow()` doing that job, so taking this is a merge of
    two implementations at panel-register level, and it needs the panel to judge
    against. The SDK API and the app's call site both exist and are no-ops; see
@@ -246,11 +246,11 @@ Short, because the long version is in `sync.sh` and `merge_state.sh`.
 2a. `bash host-tests/forkguard/run.sh` -- nothing removed came back.
 3. Run the gate. In Termux it cannot run whole; see [building.md](building.md).
 4. Check the submodule pin is pushed before the superproject.
-5. Check `platformio.ini`'s `[crossboy] version` survived the merge. It is
+5. Check `platformio.ini`'s `[crossretro] version` survived the merge. It is
    fork-only and sits next to `[crosspoint]` and `[crossplay]`, which is
    exactly the shape a careless conflict resolution drops.
 6. Check `src/network/ReleaseSources.h` still points at
-   `hakarune/CrossBoy`. If a merge restores upstream's URL, the next "check for
+   `hakarune/CrossRetro`. If a merge restores upstream's URL, the next "check for
    updates" offers a stock CrossPlay build that would overwrite this firmware.
 
 Items 5 and 6 are the two that have no test and would ship silently.

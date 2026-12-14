@@ -42,7 +42,7 @@ Restart g_restart;
 bool start() {
   if (g_running) return true;
   // The page turner and the Game Boy's gamepad own the radio everywhere else
-  // (docs/crossboy/agents.md, rule 4). Outside a book their radio is already
+  // (docs/crossretro/agents.md, rule 4). Outside a book their radio is already
   // off; this makes sure, and a held gamepad lease means somebody is using it.
   if (bleturner::gamepadLeaseHeld()) {
     LOG_ERR("LINK", "a gamepad holds Bluetooth");

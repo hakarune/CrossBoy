@@ -12,7 +12,7 @@
  *  3. Where the state is allocated follows the free-memory rules, falls back
  *     to PSRAM, and nothing leaks on success, init failure or destroy.
  */
-/* CROSSBOY: the bridge moved to src/apps_local/gameboy/core/ with the rest of
+/* CROSSRETRO: the bridge moved to src/apps_local/gameboy/core/ with the rest of
  * the emulator glue, so this path is the one thing changed in this file. It is
  * still INCLUDED rather than linked, because the checks below read the
  * bridge's statics. run.sh therefore does not compile the bridge separately

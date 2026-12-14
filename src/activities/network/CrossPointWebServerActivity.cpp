@@ -16,7 +16,7 @@
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
-#include "apps_local/localsend/LocalSendScreen.h"  // FORK CHANGE (CrossBoy)
+#include "apps_local/localsend/LocalSendScreen.h"  // FORK CHANGE (CrossRetro)
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/DeviceHostname.h"
@@ -124,7 +124,7 @@ void CrossPointWebServerActivity::onExit() {
   LOG_DBG("WEBACT", "Free heap at onExit start: %d bytes", ESP.getFreeHeap());
 
   state = WebServerActivityState::SHUTTING_DOWN;
-  localSend.reset();  // FORK CHANGE (CrossBoy): drops a partial file, closes its sockets
+  localSend.reset();  // FORK CHANGE (CrossRetro): drops a partial file, closes its sockets
   // Closes the listening socket and any queued client connections; they must go
   // before the radio teardown below frees the netif they hang off.
   webServer.reset();
@@ -362,7 +362,7 @@ void CrossPointWebServerActivity::startWebServer() {
   if (webServer->isRunning()) {
     state = WebServerActivityState::SERVER_RUNNING;
     LOG_DBG("WEBACT", "Web server started successfully");
-    // FORK CHANGE (CrossBoy): LocalSend on 53317 for as long as the portal is up.
+    // FORK CHANGE (CrossRetro): LocalSend on 53317 for as long as the portal is up.
     localSend.reset(new localsend::Receiver());
     if (!localSend->begin()) localSend.reset();
     lastWifiBars = isApMode ? 0 : barsForRssi(WiFi.RSSI(), 0);
@@ -388,7 +388,7 @@ void CrossPointWebServerActivity::startWebServer() {
 void CrossPointWebServerActivity::loop() {
   // Handle different states
   if (state == WebServerActivityState::SERVER_RUNNING) {
-    if (pumpLocalSend()) return;  // FORK CHANGE (CrossBoy)
+    if (pumpLocalSend()) return;  // FORK CHANGE (CrossRetro)
 
     // Handle DNS requests for captive portal (AP mode only)
     if (isApMode && dnsServer) {
@@ -470,7 +470,7 @@ void CrossPointWebServerActivity::loop() {
           yield();
           // Pump input inside this blocking loop so exit events remain responsive.
           mappedInput.update(true);
-          if (pumpLocalSend()) return;  // FORK CHANGE (CrossBoy)
+          if (pumpLocalSend()) return;  // FORK CHANGE (CrossRetro)
           // Home remains available now; other configured actions are deferred
           // to the next main-loop pass.
           if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
@@ -505,7 +505,7 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
     if (state == WebServerActivityState::SERVER_RUNNING) {
       GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
                         connectedSSID.c_str());
-      // FORK CHANGE (CrossBoy): an incoming LocalSend offer takes the body.
+      // FORK CHANGE (CrossRetro): an incoming LocalSend offer takes the body.
       if (localSend && localsend::wantsScreen(*localSend)) {
         localsend::drawScreen(renderer, mappedInput, *localSend,
                               metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight);
@@ -628,7 +628,7 @@ void CrossPointWebServerActivity::renderWifiIndicator(int subHeaderTop) const {
   }
 }
 
-// FORK CHANGE (CrossBoy): serves LocalSend and routes the buttons its prompt
+// FORK CHANGE (CrossRetro): serves LocalSend and routes the buttons its prompt
 // needs. True when it consumed this pass's input, so Back on the prompt
 // declines rather than leaving File Transfer.
 bool CrossPointWebServerActivity::pumpLocalSend() {

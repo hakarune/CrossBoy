@@ -284,7 +284,7 @@ void naming(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
        true, fui::TextAlign::Center);
   const auto controls = wide ? rect(left.right() + GAP, r.y, r.right() - left.right() - GAP, r.height) : r;
   const auto footer = rect(controls.x, r.bottom() - 54, controls.width, 54);
-  // CrossNext draws an on-screen keyboard here. CrossBoy opens its own
+  // CrossNext draws an on-screen keyboard here. CrossRetro opens its own
   // keyboard screen instead (ReadingQuestActivity::editName), so this is one
   // button where the keys were.
   const auto keys = rect(controls.x, footer.y - GAP - 54, controls.width, 54);

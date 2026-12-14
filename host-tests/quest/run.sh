@@ -3,9 +3,9 @@
 #
 #   host-tests/quest/run.sh
 #
-# test_card checks the CrossBoy side of the port: the two SD formats the
+# test_card checks the CrossRetro side of the port: the two SD formats the
 # firmware reads (tools_local/quest/pack_sd.py writes them) and the adapter
-# from CrossBoy's reading sessions to the Quest's totals. The rest are
+# from CrossRetro's reading sessions to the Quest's totals. The rest are
 # CrossNext's own campaign tests (MIT, host-tests/quest-campaign upstream),
 # ported with readingstats:: renamed questreading::. They hold the rules,
 # balance and save format to what CrossNext shipped. Upstream's

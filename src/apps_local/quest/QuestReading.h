@@ -1,6 +1,6 @@
 #pragma once
 
-// Where Reading Quest's minutes come from on the device: CrossBoy's own
+// Where Reading Quest's minutes come from on the device: CrossRetro's own
 // /.crosspoint/reading-sessions.dat, written by the reader's one Reading Stats
 // call and walked here with readingstats::SessionCursor. The Quest adds no
 // hook of its own into the reader.

@@ -1,6 +1,6 @@
 #pragma once
 // CrossNext's lib/GfxRenderer/ChromeRegion.h tracks a light or dark header band
-// for its output-polarity compensation. CrossBoy has no such setting: the
+// for its output-polarity compensation. CrossRetro has no such setting: the
 // toybox header is always the black band, so the Quest's kit reads a constant
 // "dark" here and records the band height for layout only.
 namespace questchrome {

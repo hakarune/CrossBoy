@@ -3,7 +3,7 @@
 // The part of CrossNext's src/apps_local/ui/PixelMenu (MIT) that Reading Quest
 // and its kit use: label casing, framed text and the row and button styles.
 // CrossNext's pixel header, list painter and battery are not here: the Quest
-// wears CrossBoy's toybox band (QuestWidgets.h navigation()).
+// wears CrossRetro's toybox band (QuestWidgets.h navigation()).
 
 #include <FreeInkUI.h>
 

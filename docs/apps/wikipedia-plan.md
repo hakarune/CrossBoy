@@ -1,10 +1,10 @@
 # Wikipedia on the reader: the experience first, then the machinery
 
-> **CrossBoy, 2026-12:** the hosted pack and the installer page this plan
+> **CrossRetro, 2026-12:** the hosted pack and the installer page this plan
 > describes ran on the upstream author's servers and are gone from this fork.
 > Packs are now built by you from a Kiwix ZIM with
 > `tools_local/wikipedia/build_pack.py` and copied to the card; the steps are on
-> [hakarune.github.io/CrossBoy/wikipedia](https://hakarune.github.io/CrossBoy/wikipedia/)
+> [hakarune.github.io/CrossRetro/wikipedia](https://hakarune.github.io/CrossRetro/wikipedia/)
 > (`pages/wikipedia/`). Read the hosting sections below as history.
 
 Status: v1 design, written 2026-09-10 before any code. The research behind

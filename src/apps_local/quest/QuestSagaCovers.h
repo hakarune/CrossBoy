@@ -4,8 +4,8 @@
 #include <algorithm>
 
 #include "QuestCard.h"
-// CrossNext compiled the twelve saga covers in here (60 KB of flash). CrossBoy
-// reads them from crossboy-art.bin; the drawing below is CrossNext's.
+// CrossNext compiled the twelve saga covers in here (60 KB of flash). CrossRetro
+// reads them from crossretro-art.bin; the drawing below is CrossNext's.
 namespace questcover {
 inline void draw(freeink::ui::DrawTarget& target, freeink::ui::Rect area, unsigned index) {
   namespace fui = freeink::ui;

@@ -64,7 +64,7 @@ Peer bond(uint8_t index);
 uint8_t foundCount();
 Peer found(uint8_t index);
 
-// CROSSBOY: gamepad state, forwarded from BleKeyboardHost. Level, not edges:
+// CROSSRETRO: gamepad state, forwarded from BleKeyboardHost. Level, not edges:
 // the newest unread decoded frame, and one not read is superseded by the next.
 // hasGamepad(): the linked device's report map described a gamepad.
 bool hasGamepad();

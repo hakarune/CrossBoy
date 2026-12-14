@@ -1,6 +1,6 @@
 # Trivia: report a question, filter what you get, sync the pack
 
-> **CrossBoy, 2026-12:** report sync and the hosted pack are removed from this
+> **CrossRetro, 2026-12:** report sync and the hosted pack are removed from this
 > fork (no upstream servers). Reports stay on the card; packs come from your own
 > file or folder or from Open Trivia DB; see [trivia.md](trivia.md#getting-the-pack).
 > The rest is the record as written.

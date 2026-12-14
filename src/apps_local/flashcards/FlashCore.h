@@ -4,7 +4,7 @@
 //
 // Ported from CrossNext's Flashcards (MIT, see THIRD-PARTY-NOTICES.md). Their
 // app imports Anki and CSV exports on the device and reviews them with the
-// Study FSRS engine. This port keeps that idea and reuses CrossBoy's own Study
+// Study FSRS engine. This port keeps that idea and reuses CrossRetro's own Study
 // code rather than copying it: an imported deck is written in Study's deck
 // format (docs/apps/study-deck-format.md, version 3), read back with
 // study::StudyDeck, and scheduled with study::Fsrs and study::Scheduler.

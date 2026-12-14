@@ -1,4 +1,4 @@
-// CROSSBOY, PLAN.md item 5's host test: "Radio ownership: entering and leaving
+// CROSSRETRO, PLAN.md item 5's host test: "Radio ownership: entering and leaving
 // the game restores page-turner mode."
 //
 // There is ONE radio. The Game Boy app borrows it for a gamepad and gives it

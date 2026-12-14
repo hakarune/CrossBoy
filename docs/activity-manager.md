@@ -1,6 +1,6 @@
 # Activity & ActivityManager Migration Guide
 
-> **This is upstream CrossPoint's C3 guidance.** CrossBoy is a dual-core
+> **This is upstream CrossPoint's C3 guidance.** CrossRetro is a dual-core
 > ESP32-S3 fork and its apps do use FreeRTOS tasks (Game Boy, Go, Hex), so the
 > single-core "do not use `xTaskCreate` inside activities" rule below is
 > upstream's, not this fork's.

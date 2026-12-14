@@ -2,8 +2,8 @@
 #include <FreeInkUIIcon.h>
 
 #include "QuestCard.h"
-// CrossNext compiled 150 KB of keepsakes in here; CrossBoy reads them from
-// crossboy-art.bin.
+// CrossNext compiled 150 KB of keepsakes in here; CrossRetro reads them from
+// crossretro-art.bin.
 namespace questkeepsake {
 inline void draw(freeink::ui::DrawTarget& target, freeink::ui::Rect r, int id) {
   if (id < 0 || unsigned(id) >= sizeof(questcard::kRequestKeepsake)) return;

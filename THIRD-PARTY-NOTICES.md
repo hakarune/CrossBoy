@@ -1,6 +1,6 @@
 # Third-party notices
 
-CrossBoy is GPL-3.0-or-later (see [LICENSE](LICENSE)); the CrossPoint and
+CrossRetro is GPL-3.0-or-later (see [LICENSE](LICENSE)); the CrossPoint and
 CrossPlay code it builds on is MIT (see
 [licenses/MIT-CrossPoint-CrossPlay.txt](licenses/MIT-CrossPoint-CrossPlay.txt)).
 It also ships other people's work,
@@ -74,7 +74,7 @@ Flashcards, also MIT. `AnkiSqlite.h`/`.cpp`, CrossNext's read-only SQLite
 reader for Anki collections (written without the SQLite runtime), is copied
 unchanged. `FlashCore.cpp` and `FlashImport.cpp` adapt CrossNext's importer,
 HTML-to-text and cloze code. Scheduling, the deck format, ZipFile and zstd are
-CrossBoy's existing Study, Epub and zstd code, under their own notices.
+CrossRetro's existing Study, Epub and zstd code, under their own notices.
 
 Reading Quest is a port of CrossNext's: the game under
 `src/apps_local/quest/`, its host tests under `host-tests/quest/`, and the
@@ -95,7 +95,7 @@ Peanut-GB and reproduces both grants in its own header.
 
 **Ink-boy**, MIT, by thebitsworld, from
 [hellominecraft913-dev/Ink-boy](https://github.com/hellominecraft913-dev/Ink-boy).
-CrossBoy's Game Boy app is a port of Ink-boy's: the activity, the game library,
+CrossRetro's Game Boy app is a port of Ink-boy's: the activity, the game library,
 the CGB dithering and the host smoke tests are adapted from it, and the two
 emulator cores above came into this tree through it. Reference only, never a
 merge source; the credit also appears in the app's About text and the README.
@@ -136,7 +136,7 @@ the Regular set, reduced to 1-bit bitmaps in
 No credit is required; it is given anyway.
 
 **LocalSend protocol**, from [localsend/protocol](https://github.com/localsend/protocol)
-(MIT). File Transfer's receiver (`src/apps_local/localsend/`) is CrossBoy's own
+(MIT). File Transfer's receiver (`src/apps_local/localsend/`) is CrossRetro's own
 implementation of it; no LocalSend code is copied.
 
 **Connections** puzzles are the New York Times'. CrossPlay ships none of them.
@@ -151,15 +151,15 @@ The device asks Open-Meteo when the app opens or is refreshed, and nothing of it
 is shipped in the firmware.
 
 **Open Trivia DB** questions, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
-from [opentdb.com](https://opentdb.com). CrossBoy ships none of them: Trivia
+from [opentdb.com](https://opentdb.com). CrossRetro ships none of them: Trivia
 fetches a set on the device when the owner asks, and the pack it writes stays
 on their card.
 
 **Kiwix ZIM files** and the Wikipedia text in them are the Wikipedia
 contributors', [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-CrossBoy ships none; the Wikipedia page tells the owner where to download one.
+CrossRetro ships none; the Wikipedia page tells the owner where to download one.
 
-**Pyodide** (MPL 2.0), on CrossBoy's GitHub Pages site, runs the Study
+**Pyodide** (MPL 2.0), on CrossRetro's GitHub Pages site, runs the Study
 converter in the browser. It is CrossPlay's copy from `site/pyodide/`, unpacked
 at publish time.
 

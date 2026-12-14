@@ -1,7 +1,7 @@
 #pragma once
 #include <Icon.h>
-// CrossNext compiled these icons in here. CrossBoy reads them from
-// crossboy-art.bin: each name is a real object that questcard::loadArt() fills
+// CrossNext compiled these icons in here. CrossRetro reads them from
+// crossretro-art.bin: each name is a real object that questcard::loadArt() fills
 // and releaseArt() blanks (0x0 draws nothing), so CrossNext's
 // `questaction::campaign` and `&questaction::campaign` in constexpr tables work
 // unchanged. The second column is the index in QuestCardArtIndex.h.

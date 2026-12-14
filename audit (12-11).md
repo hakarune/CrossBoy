@@ -1,4 +1,4 @@
-# CrossBoy full audit + test report -- 2026-12-11, HEAD `1975da5a`
+# CrossRetro full audit + test report -- 2026-12-11, HEAD `1975da5a`
 
 Auditor: Mistral Vibe session. Method: everything testable executed on the
 Windows host; no hardware, no simulator, no sanitizers (see Limits).
@@ -66,7 +66,7 @@ Test infrastructure (~24 files):
 1. `src/network/CrossPointWebServer.cpp:751` discovery beacon says
    `"crosspoint (on %s)"` and `src/util/FirmwareIdentity.h:5`
    `FAMILY = "crosspoint"`. Decide: keep for CrossPoint-protocol compatibility
-   (allowlist in the brand suite) or rename to CrossBoy. Recommendation: keep
+   (allowlist in the brand suite) or rename to CrossRetro. Recommendation: keep
    and allowlist -- renaming breaks discovery/OTA interop with CrossPoint
    tools -- but it is the fork-identity call.
 
@@ -75,9 +75,9 @@ Test infrastructure (~24 files):
 2. Brand suite's subprocess `grep` cannot parse the `\(` ERE pattern on
    Windows → false failure on `setUserAgent`. Fix: `git grep` or Python `re`.
 3. Autorelease suite fixtures reference the upstream CrossPlay workflow set →
-   needs fork adaptation (CrossBoy's actual workflow files differ).
+   needs fork adaptation (CrossRetro's actual workflow files differ).
 4. Bugflow suite expects the CrossPlay `firmware-next` workspace layout,
-   absent here → gate or rewrite for single-checkout CrossBoy.
+   absent here → gate or rewrite for single-checkout CrossRetro.
 
 **P3 -- minor:**
 

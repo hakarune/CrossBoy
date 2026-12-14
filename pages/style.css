@@ -1,4 +1,4 @@
-/* CrossBoy's pages: one small sheet, no web fonts, no trackers. */
+/* CrossRetro's pages: one small sheet, no web fonts, no trackers. */
 :root { color-scheme: light dark; --ink: #111110; --paper: #fbfaf7; --rule: #d8d5cc; --muted: #5d5a52; --accent: #1d4ed8; }
 @media (prefers-color-scheme: dark) { :root { --ink: #ecebe6; --paper: #151513; --rule: #34332f; --muted: #a6a398; --accent: #8ab4ff; } }
 * { box-sizing: border-box; }

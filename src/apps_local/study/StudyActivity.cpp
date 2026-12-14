@@ -2005,7 +2005,7 @@ void StudyActivity::render(RenderLock&&) {
     // is to put that page one phone-camera-scan away. QR-dominant layout,
     // chosen from three rendered variants (the numbered-steps arrangement
     // collapsed into overlaps on screen; the prose-first one buried the code).
-    constexpr const char* kInstallerUrl = crossboy_site::kStudyUrl;
+    constexpr const char* kInstallerUrl = crossretro_site::kStudyUrl;
     // Two ways in, and the screen has to hold both without either crowding the
     // other: the installer QR for a computer, and the sync door for a reader
     // that only has wi-fi. The door is anchored to the bottom and the QR block
@@ -2033,7 +2033,7 @@ void StudyActivity::render(RenderLock&&) {
       // Height 40, not 32: drawCenteredWrappedText draws nothing at all when
       // the box is shorter than the font's line box, and it fails silently.
       UITheme::drawCenteredWrappedText(renderer, Rect{0, static_cast<int16_t>(qrTop + qrSide + 8), width, 40},
-                                       kSmallFontId, crossboy_site::kStudyShown, 1);
+                                       kSmallFontId, crossretro_site::kStudyShown, 1);
     }
     // Paired, the words are all there is, so they get the QR's room: at 96px
     // this box fitted two lines of a three-line sentence and dropped the rest

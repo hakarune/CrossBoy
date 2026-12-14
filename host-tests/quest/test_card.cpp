@@ -1,5 +1,5 @@
-// Reading Quest's CrossBoy-side checks: the two card formats the firmware reads
-// (QuestCardFormat.cpp) and the adapter that turns CrossBoy's reading sessions
+// Reading Quest's CrossRetro-side checks: the two card formats the firmware reads
+// (QuestCardFormat.cpp) and the adapter that turns CrossRetro's reading sessions
 // into the totals the Quest scores against (QuestReadingCore.cpp).
 //
 // The packs here are built byte by byte in the layout tools_local/quest/
@@ -25,7 +25,7 @@ void put32(std::vector<uint8_t>& b, uint32_t v) {
   for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
 }
 
-// A complete crossboy-art.bin: kCoverCount covers, then the keepsakes and
+// A complete crossretro-art.bin: kCoverCount covers, then the keepsakes and
 // actions, every picture filled with its own index so a mix-up shows.
 std::vector<uint8_t> artPack() {
   struct E {

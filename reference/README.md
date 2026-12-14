@@ -5,7 +5,7 @@ ignored (`.gitignore`: `/reference/*`), and that is deliberate.
 
 ## What belongs here
 
-Read-only clones of OTHER projects that CrossBoy was written against but does
+Read-only clones of OTHER projects that CrossRetro was written against but does
 not build from. They live inside the tree so they travel with it between
 machines, and they are ignored so they never reach a commit.
 
@@ -32,14 +32,14 @@ from them. Port by reading and rewriting, and record what was taken.
 Two pieces of PLAN.md's work were deliberately left undone, and both name
 Ink-boy as the reference:
 
-1. **`_diffWindow`**, its changed-rectangle fast refresh. CrossBoy already has
+1. **`_diffWindow`**, its changed-rectangle fast refresh. CrossRetro already has
    `displayWindow()` doing the same job, so this is a merge of two
    implementations at panel-register level and needs the hardware to judge.
 2. **Two-finger touch.** Ink-boy reads two contacts so B and A can be held
    together; this fork's `MappedInputManager` exposes no multi-touch accessor.
 
-See [docs/crossboy/upstreams.md](../docs/crossboy/upstreams.md) for both, and
-[docs/crossboy/changes.md](../docs/crossboy/changes.md) for what was already
+See [docs/crossretro/upstreams.md](../docs/crossretro/upstreams.md) for both, and
+[docs/crossretro/changes.md](../docs/crossretro/changes.md) for what was already
 taken from it.
 
 ## Getting it, or getting rid of it
@@ -48,7 +48,7 @@ It does not have to be copied between machines. To recreate it at the pinned
 commit:
 
 ```bash
-tools_local/crossboy/fetch-reference.sh
+tools_local/crossretro/fetch-reference.sh
 ```
 
 To reclaim the space, delete `reference/inkboy` and run that script again when

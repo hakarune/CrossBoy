@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "BleKeyBinding.h"
-// Freestanding (no NimBLE, no FreeRTOS): the gamepad state type the CROSSBOY
+// Freestanding (no NimBLE, no FreeRTOS): the gamepad state type the CROSSRETRO
 // section below forwards from the SDK's BleKeyboardHost.
 #include "HidGamepad.h"
 
@@ -233,7 +233,7 @@ Peer found(uint8_t index);
 Peer linked();
 bool takeConnectFailure(char* out, size_t outLen);
 
-// --- CROSSBOY: gamepad mode ------------------------------------------------------
+// --- CROSSRETRO: gamepad mode ------------------------------------------------------
 //
 // ONE RADIO, ONE OWNER. There is a single NimBLE stack and a single
 // BleKeyboardHost behind it, so the Game Boy app does not get its own radio; it
@@ -263,7 +263,7 @@ bool takeRadioForGamepad();
 void releaseRadioForGamepad();
 bool gamepadLeaseHeld();
 
-// --- CROSSBOY: reading a gamepad ---------------------------------------------
+// --- CROSSRETRO: reading a gamepad ---------------------------------------------
 //
 // A gamepad is LEVEL state, not a stream of edges: what a game wants is "what
 // is held now", and a dropped frame is simply superseded by the next one. The

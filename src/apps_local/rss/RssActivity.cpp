@@ -932,8 +932,8 @@ void RssActivity::startLink() {
   }
   {
     RenderLock lock(*this);
-    phoneUrl_ = crossboy_site::kLinkUrl;
-    phoneReadable_ = crossboy_site::kLinkShown;
+    phoneUrl_ = crossretro_site::kLinkUrl;
+    phoneReadable_ = crossretro_site::kLinkShown;
     linkStatus_ = "Waiting for a link over Bluetooth.";
     phase_ = Phase::Link;
   }

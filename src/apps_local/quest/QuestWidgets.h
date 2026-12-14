@@ -250,8 +250,8 @@ inline void closeMark(toybox::Screen& s, fui::Rect r) {
   s.target().line({box.x, box.y}, {int16_t(box.right()), int16_t(box.bottom())}, 2, ink);
   s.target().line({box.x, int16_t(box.bottom())}, {int16_t(box.right()), box.y}, 2, ink);
 }
-// CrossBoy's toybox band, not CrossNext's pixel header: the black band from row
-// 0 with the back chevron every CrossBoy app wears (GameBoyScreens'
+// CrossRetro's toybox band, not CrossNext's pixel header: the black band from row
+// 0 with the back chevron every CrossRetro app wears (GameBoyScreens'
 // toyboxChrome), so the Quest reads as one of the shelf's apps. Content starts
 // under the band, its gap and its rule (toybox::kChromeHeight).
 inline fui::Rect content(toybox::Screen& s) {

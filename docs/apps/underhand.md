@@ -1,6 +1,6 @@
 # Underhand
 
-> **Not on CrossBoy's shelf.** CrossBoy leaves Underhand out of every build: it
+> **Not on CrossRetro's shelf.** CrossRetro leaves Underhand out of every build: it
 > is niche, and its card files are the largest single item in flash (~268 KB).
 > The code and its host tests stay in the tree so upstream merges stay clean;
 > restoring it is its row and `#include` in `src/apps_local/Shelf.cpp`.

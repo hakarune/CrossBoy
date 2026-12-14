@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Recreate reference/inkboy at the commit CrossBoy's Game Boy port was read
+# Recreate reference/inkboy at the commit CrossRetro's Game Boy port was read
 # against, so the reference does not have to be copied between machines.
 #
-#   tools_local/crossboy/fetch-reference.sh           # shallow, ~25 MB
-#   tools_local/crossboy/fetch-reference.sh --full    # with history, ~276 MB
+#   tools_local/crossretro/fetch-reference.sh           # shallow, ~25 MB
+#   tools_local/crossretro/fetch-reference.sh --full    # with history, ~276 MB
 #
 # Shallow is the default because this is a tree to READ. The history is only
 # worth fetching to answer "when did Ink-boy change this and why", which is a

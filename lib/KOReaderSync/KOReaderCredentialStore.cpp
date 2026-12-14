@@ -10,7 +10,7 @@ namespace {
 // pointing at any other kosync server (e.g. https://sync.koreader.rocks:443)
 // still works via the custom server URL setting.
 //
-// CROSSBOY: there is NO default server. Reading positions, the book's title,
+// CROSSRETRO: there is NO default server. Reading positions, the book's title,
 // author and file name go to whatever host is set here, so the device sends
 // nothing until the owner types one in (their own kosync, or a public one they
 // chose). An empty URL means sync is off. This is upstream's old default, kept

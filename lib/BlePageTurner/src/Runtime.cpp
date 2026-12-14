@@ -49,7 +49,7 @@ bool connectRequested = false;
 std::atomic<Why> startRefusal{Why::Ok};
 // The start in flight was asked for at Home (S3 profile): its heap rules differ. Set by the starter.
 std::atomic<bool> startFromHome{false};
-// CROSSBOY: the Game Boy app holds the radio for a gamepad (BlePageTurner.h).
+// CROSSRETRO: the Game Boy app holds the radio for a gamepad (BlePageTurner.h).
 // Atomic because the app's task sets it and tick() on the main loop reads it.
 std::atomic<bool> gamepadLease{false};
 // Written by the start (one at a time), read by the main loop once no start is in flight.
@@ -591,7 +591,7 @@ bool stopNow(const uint32_t timeoutMs) {
 }
 
 bool beforeSleep(const uint32_t timeoutMs) {
-  // CROSSBOY: belt and braces. The app releases its lease on the way out, but a
+  // CROSSRETRO: belt and braces. The app releases its lease on the way out, but a
   // lease that outlived its app would leave the reader's radio owned by a game
   // that is gone -- and the reader would never get page-turner mode back. Sleep
   // is the one place every path reaches, so it is dropped here unconditionally.

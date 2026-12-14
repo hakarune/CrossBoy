@@ -1,4 +1,4 @@
-# CROSSBOY, 2026-12-13: the owner's own icons, in `New Icons/` at the repo
+# CROSSRETRO, 2026-12-13: the owner's own icons, in `New Icons/` at the repo
 # root, replace 24 of the shelf's game icons: 2048, D&Diagrams, Forehead, Hex,
 # Insider, Jaipur, Knucklebones, Murdle, Picross, Connections, Tic Tac Toe,
 # Wavelength, Wordle, Battleship, Checkers, Chess, Connect Four, Go, Mahjong

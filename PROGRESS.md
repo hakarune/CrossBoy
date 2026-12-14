@@ -1,4 +1,4 @@
-# PROGRESS.md -- CrossBoy unattended run
+# PROGRESS.md -- CrossRetro unattended run
 
 Run started 2026-12-05, finished 2026-12-06. Termux on Android (aarch64).
 
@@ -34,7 +34,7 @@ turner's chosen remote; the lease is taken when the screen opens or a game
 starts and released on quit, exit and sleep. Item 5 is now software-complete;
 CHECKPOINT 3b has steps to flash. One more Termux blind spot surfaced at link:
 `ControllerStore` had a header and a file format but no `.cpp` anywhere --
-written on 2026-12-08. Full trail in docs/crossboy/changes.md.
+written on 2026-12-08. Full trail in docs/crossretro/changes.md.
 
 ---
 
@@ -48,7 +48,7 @@ wrong; four forwarders added and the row corrected), and `peanut_gb_impl.c`
 still sat behind Ink-boy's `CROSSINK_GAMEBOY` gate, which this fork never
 defines, so every `gb_*` symbol was missing at link. A third fix, found by
 reading: `saveCartRam()` could run on two tasks at once, so it is now
-serialized by a save mutex. Full audit trail in docs/crossboy/changes.md.
+serialized by a save mutex. Full audit trail in docs/crossretro/changes.md.
 
 ---
 
@@ -71,7 +71,7 @@ the emulator cores actually executing a ROM.
 All 116 suites, after the last commit: **102 passed, 14 failed.**
 
 The failure set was compared against the environmental baseline taken before
-any CrossBoy code was written, rather than eyeballed:
+any CrossRetro code was written, rather than eyeballed:
 
 - **13 of the 14 are the exact environmental set from the baseline** --
   `bugflow`, `cacheguard`, `checksh`, `freshness`, `fridge`, `gatepath`,
@@ -110,7 +110,7 @@ controller variant.
 
 ## Pushed
 
-- `crossboy/main` -> `hakarune/CrossBoy`
+- `crossretro/main` -> `hakarune/CrossRetro`
 - `freeink-sdk` `gb/main` -> `hakarune/freeink-sdk`, always pushed FIRST so the
   superproject's pin resolves. Verified reachable, so `clone --recursive` works.
 
@@ -121,8 +121,8 @@ No tags pushed. No releases. No `gh`. No force-pushes.
 See CHECKPOINTS.md for the detail. The short version:
 
 ```bash
-git clone --recursive https://github.com/hakarune/CrossBoy.git
-cd CrossBoy && git checkout crossboy/main
+git clone --recursive https://github.com/hakarune/CrossRetro.git
+cd CrossRetro && git checkout crossretro/main
 git submodule update --init --recursive
 pio run -e x4pro                 # EXPECT ERRORS: first ever compile of item 4
 pio run -e gh_release_x4pro
@@ -175,9 +175,9 @@ only misbehaves on the device.
    the blocker is that `normalizeTouchPoint()` is private and keyed to
    `BoardConfig`'s calibration. Three layers: an SDK accessor, a new
    `HalGPIO` seam, and a `MappedInputManager` seam. Worth doing, not done.
-3. **A CrossBoy release must bump the PATCH, not the suffix.**
-   `1.17.0-crossboy.0` parses as 1.17.0 under `sscanf("%d.%d.%d")`, so
-   `v1.17.0-crossboy.1` would compare equal and never be offered.
+3. **A CrossRetro release must bump the PATCH, not the suffix.**
+   `1.17.0-crossretro.0` parses as 1.17.0 under `sscanf("%d.%d.%d")`, so
+   `v1.17.0-crossretro.1` would compare equal and never be offered.
 4. **A pre-existing flake**, measured so it is not mistaken for a regression:
    the SDK's `testAutoReconnect` `isConnecting()` check fails about 1 run in 10,
    and it reproduces with this run's changes stashed.
@@ -202,7 +202,7 @@ used instead. **The real `check.sh` has never run on this work.**
 | rsvg-convert + pillow | Both present, so the Lucide icon generator RUNS here. |
 | PlatformIO | **Not installed, and deliberately not installed.** ESP32 toolchains do not run on Android. |
 | Host test build dir | `$TMPDIR` = `/data/data/com.termux/files/usr/tmp` (executable) |
-| Repo location | `/storage/emulated/0/Programs/Github/CrossBoy` (Android shared storage) |
+| Repo location | `/storage/emulated/0/Programs/Github/CrossRetro` (Android shared storage) |
 
 `~/github` is a symlink to `/storage/emulated/0/Programs/Github`, so the two
 working directories given to this run are **the same checkout**. There is no
@@ -217,7 +217,7 @@ is not moved.
 - Code is still written for the ESP32, following existing repo APIs and the
   patterns in `src/apps_local/`. Nothing here can catch an ESP32 compile error.
 - Host tests do run here and must pass.
-- Pushing is allowed this run: `crossboy/main` to `origin`, and the SDK
+- Pushing is allowed this run: `crossretro/main` to `origin`, and the SDK
   submodule's `gb/main` to `hakarune/freeink-sdk` (submodule first).
 - Never force-push, delete branches, push elsewhere, use `gh`, or flash a device.
 
@@ -264,7 +264,7 @@ done
   because there is no file to compare against. Flagged for Trevor.
 - `termux-wake-lock` acquired (re-acquired on session restart).
 
-## Baseline: the suites before any CrossBoy code
+## Baseline: the suites before any CrossRetro code
 
 Run before touching anything, so every later failure can be attributed. All 110
 suites: **99 passed, 14 failed**, and **13 of the 14 are environmental**.
@@ -312,12 +312,12 @@ pass now.
 ## Pushed
 
 Both pushes done, submodule first so the pinned SDK commit exists on GitHub
-before CrossBoy references it:
+before CrossRetro references it:
 
 - `freeink-sdk` `gb/main` -> `hakarune/freeink-sdk`, at `58ee439` (the commit the
   superproject already pinned). Verified reachable on the fork, so a
   `git clone --recursive` resolves.
-- `crossboy/main` -> `hakarune/CrossBoy`, at `35b000a5`.
+- `crossretro/main` -> `hakarune/CrossRetro`, at `35b000a5`.
 
 Items 1 to 3 were reviewed inline before the push rather than by subagents: an
 earlier attempt ran three auditor subagents in parallel, they were killed by a
@@ -325,10 +325,10 @@ session restart before reporting, and the spend bought nothing.
 
 ### What the inline review confirmed
 
-- Item 1: one OTA source and it is CrossBoy's; the five remaining
+- Item 1: one OTA source and it is CrossRetro's; the five remaining
   `ma-r-s/crossplay` hits in `src/` are three content-pack downloads, one
   comment and one footer link, none of which drives a firmware update; the
-  submodule pin is unchanged by this run; `[crossboy] version` parses as
+  submodule pin is unchanged by this run; `[crossretro] version` parses as
   1.16.1 under `sscanf("%d.%d.%d")` and `[crossplay]` is still present for
   `host-tests/release`.
 - Items 2 and 3 cost **zero** new upstream code seams. The only file they touch
@@ -349,10 +349,10 @@ session restart before reporting, and the spend bought nothing.
    file is a detailed alt text describing the actual rendering, and writing one
    for an image that does not exist would be inventing it. See "Deferred to
    build machine".
-2. **A CrossBoy release must bump the PATCH, not the suffix.** Item 7 did
-   bump it, to **1.17.0-crossboy.0**, so this is now a standing rule rather
-   than an open task: `1.17.0-crossboy.0` parses as 1.17.0 under
-   `sscanf("%d.%d.%d")`, so a later release tagged `v1.17.0-crossboy.1` would
+2. **A CrossRetro release must bump the PATCH, not the suffix.** Item 7 did
+   bump it, to **1.17.0-crossretro.0**, so this is now a standing rule rather
+   than an open task: `1.17.0-crossretro.0` parses as 1.17.0 under
+   `sscanf("%d.%d.%d")`, so a later release tagged `v1.17.0-crossretro.1` would
    also parse as 1.17.0, compare equal, and never be offered. The suffix after
    the three numbers is decorative. Move one of the numbers per release.
 
@@ -360,7 +360,7 @@ session restart before reporting, and the spend bought nothing.
 
 Done, except where noted.
 
-1. `origin` already points at `https://github.com/hakarune/CrossBoy.git`, so the
+1. `origin` already points at `https://github.com/hakarune/CrossRetro.git`, so the
    fork step was a no-op as the plan allows.
 2. `.gitmodules` repointed to `https://github.com/hakarune/freeink-sdk.git`,
    branch `gb/main`. **Deviation from the plan's wording:** the plan says to keep
@@ -371,27 +371,27 @@ Done, except where noted.
    `fix/sd-free-space` (`770e704`) instead would have silently changed the SDK
    under the firmware. The recorded gitlink is unchanged.
 3. OTA repointed. The URL list is `src/network/ReleaseSources.h`; `OtaUpdater.cpp`
-   carries the comment. One source now, `hakarune/CrossBoy`'s
+   carries the comment. One source now, `hakarune/CrossRetro`'s
    `releases/latest`. CrossPlay's site source is dropped rather than repointed,
    for two independent reasons: it answers with CrossPlay's releases, and it is
    somebody else's host to be sending this fork's device reports to.
    `host-tests/devreport` was updated to pin the two facts that survive a source
-   being added (every source names CrossBoy; no source is a host the device
+   being added (every source names CrossRetro; no source is a host the device
    reports to) rather than one literal URL. 418 checks, 0 failed.
-4. Version suffix: new `[crossboy] version` in `platformio.ini`, used by
+4. Version suffix: new `[crossretro] version` in `platformio.ini`, used by
    `[env:x4pro]` and `[env:gh_release_x4pro]`. Item 1 set it to
-   `1.16.1-crossboy.0`; **item 7 later bumped it to `1.17.0-crossboy.0`**, which
+   `1.16.1-crossretro.0`; **item 7 later bumped it to `1.17.0-crossretro.0`**, which
    is the current value.
    The numbers lead and the tag follows because `OtaUpdater::isUpdateNewer()`
    parses both sides with `sscanf("%d.%d.%d")` and refuses a tag that does not
    give three numbers. `[crossplay]` is left alone on purpose:
    `host-tests/release` reads that key by name to gate CrossPlay's release notes,
-   so moving it now would red-gate a suite over notes CrossBoy has not written.
+   so moving it now would red-gate a suite over notes CrossRetro has not written.
    **Carrying that gate over is item 7's job**, and it is the one loose end item
    1 leaves.
 5. `LOCAL_SCOPE.md` seam table updated: the `OtaUpdater.cpp` row now names
-   `ReleaseSources.h` beside it and says what CrossBoy changed and why, and the
-   `platformio.ini` row records the `[crossboy]` section.
+   `ReleaseSources.h` beside it and says what CrossRetro changed and why, and the
+   `platformio.ini` row records the `[crossretro]` section.
 
 ### The `grep -r "ma-r-s/crossplay" src/` acceptance check
 
@@ -406,8 +406,8 @@ updates:
 - `src/network/html/shared/Footer.html.inc`: a "Project" link in the web portal
   footer.
 
-Repointing the pack URLs at CrossBoy would break all three apps, because
-CrossBoy publishes no packs. Left as they are, and recorded here so the next
+Repointing the pack URLs at CrossRetro would break all three apps, because
+CrossRetro publishes no packs. Left as they are, and recorded here so the next
 reader does not have to re-derive it.
 
 ### The one real baseline failure, and the fix
@@ -713,7 +713,7 @@ Two things the mutation pass found, both worth keeping in view:
 2. **A false green.** A mutant reported "caught" whose search string had been
    mangled by shell quoting, so no mutation was ever applied. Re-run from a
    Python driver, where a missed anchor asserts rather than passing silently.
-   It is genuinely caught. The lesson is in `docs/crossboy/agents.md`.
+   It is genuinely caught. The lesson is in `docs/crossretro/agents.md`.
 
 15 mutants over the two commits, 13 caught, 2 documented as unreachable (one
 provably equivalent, one a guard no test can reach from the current tables).
@@ -858,15 +858,15 @@ them. CHECKPOINT 4 is the only way to confirm the speed and judge the ghosting.
 
 ## Item 7: release prep
 
-Done: `[crossboy] version` bumped to **1.17.0-crossboy.0**,
-`docs/crossboy-release-notes.md` written, and the README section the plan asks
+Done: `[crossretro] version` bumped to **1.17.0-crossretro.0**,
+`docs/crossretro-release-notes.md` written, and the README section the plan asks
 for (Custom .bin install, `/Games/GB/`, `/Games/hangman/`, Stadia pairing,
 Turbo).
 
-`docs/crossboy-release-notes.md` is a THIRD notes file on purpose, not an edit
+`docs/crossretro-release-notes.md` is a THIRD notes file on purpose, not an edit
 of CrossPlay's `release-body.md`: that one is gated by `host-tests/release`
 against `[crossplay] version` and rewritten by `release_notes.py`, so
-overwriting it would break the gate and claim CrossPlay's release as CrossBoy's.
+overwriting it would break the gate and claim CrossPlay's release as CrossRetro's.
 `docs/README.md` records that (docsclaims requires every doc in that directory
 to be named there).
 
@@ -887,6 +887,6 @@ NOT done, and both deliberately:
 - **`/storage/emulated/0/Download/PLAN.md` never existed.** The plan in the tree
   passes both specified gates but cannot be proved a byte copy. If the intended
   file differs, say so and the run's output will need re-reading against it.
-- **`[crossplay]` vs `[crossboy]` version split** (item 1 task 4 above). Item 7
-  has to decide whether CrossBoy's release notes gate moves onto `[crossboy]` or
+- **`[crossplay]` vs `[crossretro]` version split** (item 1 task 4 above). Item 7
+  has to decide whether CrossRetro's release notes gate moves onto `[crossretro]` or
   whether `host-tests/release` is retargeted.

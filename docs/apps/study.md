@@ -11,12 +11,12 @@ several decks; the deck screen switches between them.
 
 ## The no-terminal way
 
-CrossBoy's site has an installer page:
-**[hakarune.github.io/CrossBoy/study](https://hakarune.github.io/CrossBoy/study/)**
+CrossRetro's site has an installer page:
+**[hakarune.github.io/CrossRetro/study](https://hakarune.github.io/CrossRetro/study/)**
 (source in `pages/study/`). Export your deck from Anki (`File > Export`, .apkg,
 scheduling included), drop it on the page, check that every card renders, and
 write the deck to the SD card. (CrossPlay's own copy of the page also shows
-the cards on an emulated device; CrossBoy's does not carry the emulator.)
+the cards on an emulated device; CrossRetro's does not carry the emulator.)
 SYNC on the deck screen sends reviews back only to a bridge you run yourself
 (`server/study-bridge`), named in `/study/bridge.txt`; with no file, SYNC is
 off. Everything happens in the tab;

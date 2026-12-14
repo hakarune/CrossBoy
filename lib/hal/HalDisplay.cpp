@@ -164,7 +164,7 @@ uint16_t HalDisplay::getDisplayWidthBytes() const { return einkDisplay.getDispla
 
 uint32_t HalDisplay::getBufferSize() const { return einkDisplay.getBufferSize(); }
 
-// Turbo passthroughs (CROSSBOY): the Game Boy app drives the panel outside its
+// Turbo passthroughs (CROSSRETRO): the Game Boy app drives the panel outside its
 // stock limits on Fast refreshes only. All four forward to the SDK, whose
 // defaults are no-ops, so every other caller is unaffected. See
 // src/apps_local/gameboy/GameBoyActivity.cpp.

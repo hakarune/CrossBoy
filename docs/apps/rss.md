@@ -46,7 +46,7 @@ tell a reader.
   captions (the `title` text, else `alt`) as its words.
 - **SEND A LINK** (on SAVED) is read-later from another device. The reader
   turns Wi-Fi off, starts Bluetooth, and shows a QR code to
-  [hakarune.github.io/CrossBoy/link](https://hakarune.github.io/CrossBoy/link/),
+  [hakarune.github.io/CrossRetro/link](https://hakarune.github.io/CrossRetro/link/),
   a plain page that writes the address into one Bluetooth characteristic with
   Web Bluetooth (Chrome and Edge on Android and desktop; not iPhone or iPad).
   When a whole link has arrived the reader turns Bluetooth off, fetches the

@@ -11,9 +11,9 @@ for the deferred list and the device results still outstanding.
 ## Before any of it: get the tree
 
 ```bash
-git clone --recursive https://github.com/hakarune/CrossBoy.git
-cd CrossBoy
-git checkout crossboy/main
+git clone --recursive https://github.com/hakarune/CrossRetro.git
+cd CrossRetro
+git checkout crossretro/main
 git submodule update --init --recursive     # freeink-sdk at gb/main
 ```
 
@@ -76,12 +76,12 @@ Check, in order:
 - [ ] Calibre OPDS lists books: `http://10.1.1.10:8081/opds`.
 - [ ] The web portal loads, and an upload works.
 - [ ] An existing game plays. Chess or Solitaire; anything that was there before.
-- [ ] **Settings, About: the version reads `1.17.0-crossboy.0-x4pro`.** This is
+- [ ] **Settings, About: the version reads `1.17.0-crossretro.0-x4pro`.** This is
       the one genuinely new thing to look at. If it says anything else, the
-      `[crossboy]` section in `platformio.ini` is not reaching the env.
+      `[crossretro]` section in `platformio.ini` is not reaching the env.
 - [ ] **Settings, Check for updates.** It should report no update and NOT offer
       to install anything. It is now asking
-      `api.github.com/repos/hakarune/CrossBoy/releases/latest`, which has no
+      `api.github.com/repos/hakarune/CrossRetro/releases/latest`, which has no
       releases yet, so "no update" is the correct answer. If it offers a
       CrossPlay build, the OTA repoint failed and **do not install it** -- it
       would replace this firmware with stock CrossPlay.

@@ -17,7 +17,7 @@
 // offline development and as the fallback if the CDN is unreachable.
 // The version here must match fetch_pyodide.py's VERSION -- the two are
 // the same distribution, and test_web_glue.py fails if they drift.
-// CrossBoy (pages/study): the same-origin copy only. No CDN, so the page
+// CrossRetro (pages/study): the same-origin copy only. No CDN, so the page
 // asks nobody but GitHub Pages for anything. The publish step copies
 // site/pyodide/ next to study/ (tools_local/pages/assemble.py).
 var PYODIDE_BASES = [

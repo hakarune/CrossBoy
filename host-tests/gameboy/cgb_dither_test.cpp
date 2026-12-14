@@ -69,7 +69,7 @@ bool drawCgbFloydSteinberg(const uint8_t* source, uint8_t* framebuffer, const in
 }
 }  // namespace reference
 
-/* CROSSBOY: CgbDither.h lives in src/apps_local/gameboy/ here, which run.sh
+/* CROSSRETRO: CgbDither.h lives in src/apps_local/gameboy/ here, which run.sh
  * puts on the include path. The only change to this file. */
 #include "CgbDither.h"
 

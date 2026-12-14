@@ -1,7 +1,7 @@
 # Firmware licenses
 
-**CrossBoy is GPL-3.0-or-later** (root `LICENSE`, the full GNU GPL v3 text).
-That covers CrossBoy's own code, its changes to upstream files, and the project
+**CrossRetro is GPL-3.0-or-later** (root `LICENSE`, the full GNU GPL v3 text).
+That covers CrossRetro's own code, its changes to upstream files, and the project
 as a whole. The code it is built on from CrossPoint and CrossPlay stays under
 their MIT license, kept in `MIT-CrossPoint-CrossPlay.txt` with their copyright
 notices; MIT permits including it in a GPL project, and those notices must be

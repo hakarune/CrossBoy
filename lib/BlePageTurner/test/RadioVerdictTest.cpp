@@ -32,7 +32,7 @@ RadioInputs with(const Phase phase, F change) {
   return in;
 }
 
-// CROSSBOY: a gamepad lease, which is the Game Boy app saying the radio is its
+// CROSSRETRO: a gamepad lease, which is the Game Boy app saying the radio is its
 // business rather than the page turner's. Tested directly against radioVerdict
 // because the Runtime's heapInputs() does not carry the lease at all, so the
 // phase restriction below is the only layer a test can actually reach.

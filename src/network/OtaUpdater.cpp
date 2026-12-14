@@ -28,8 +28,8 @@ namespace {
 // S3. Upstream added a guard against exactly that (crosspoint-reader#2880),
 // which says how it ends without one.
 //
-// CROSSBOY: the same reasoning one level down. The URLs now name
-// hakarune/CrossBoy, because a CrossPlay build flashed over CrossBoy loses the
+// CROSSRETRO: the same reasoning one level down. The URLs now name
+// hakarune/CrossRetro, because a CrossPlay build flashed over CrossRetro loses the
 // Game Boy app and the gamepad stack -- same chip this time, so no guard
 // catches it. See ReleaseSources.h.
 }  // namespace
@@ -43,8 +43,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   // OOM there aborts. fetchUrl handles the verified-https GET, redirects, and
   // User-Agent (see HttpDownloader).
   //
-  // Sources in order: CrossBoy's own releases on GitHub, and only those.
-  // CrossPlay asks its site first so the check can be counted; CrossBoy has no
+  // Sources in order: CrossRetro's own releases on GitHub, and only those.
+  // CrossPlay asks its site first so the check can be counted; CrossRetro has no
   // site, so that source is gone rather than repointed (ReleaseSources.h says
   // why). The loop below still walks the list, because the list is what says
   // how many there are. One parser per attempt: a half-fed parser is not reset

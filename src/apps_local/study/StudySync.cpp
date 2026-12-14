@@ -104,7 +104,7 @@ bool insufficientHeap(std::string& message) {
 // (BridgeHttp.cpp has this twin; see docs/open-items.md for why Study still
 // carries its own transport.)
 void identify(freeink::SecureHttpClient& http, const std::string& /*url*/) {
-  http.setUserAgent("CrossBoy-ESP32-" CROSSPOINT_VERSION);
+  http.setUserAgent("CrossRetro-ESP32-" CROSSPOINT_VERSION);
 }
 
 // One request, buffered response. Returns HTTP status, 0 on transport error.

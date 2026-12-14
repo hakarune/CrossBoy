@@ -1,18 +1,18 @@
-# Updating CrossBoy from its upstreams
+# Updating CrossRetro from its upstreams
 
-What to do when CrossPlay, CrossPoint, the SDK or anything else CrossBoy is
+What to do when CrossPlay, CrossPoint, the SDK or anything else CrossRetro is
 built from releases something, and what this fork keeps, drops and changes
 when it does. Read it before any merge.
 
 The mechanics (branches, `scripts_local/sync.sh`, the submodule, the vendored
-emulator cores) are in [docs/crossboy/upstreams.md](docs/crossboy/upstreams.md).
+emulator cores) are in [docs/crossretro/upstreams.md](docs/crossretro/upstreams.md).
 This file is the policy: **what must survive a merge**.
 
 ## Where the code comes from
 
 | Upstream | How it arrives | Merge it? |
 | --- | --- | --- |
-| [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) | remote `crosspoint`, branch `develop`, by way of CrossPlay | Yes, through CrossPlay (never straight into `crossboy/main`) |
+| [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) | remote `crosspoint`, branch `develop`, by way of CrossPlay | Yes, through CrossPlay (never straight into `crossretro/main`) |
 | [CrossPlay](https://github.com/ma-r-s/crossplay) (ma-r-s) | remote `upstream`, branch `xteink` | Yes, with the rules below |
 | [freeink-sdk](https://github.com/ma-r-s/freeink-sdk) | submodule; our fork `hakarune/freeink-sdk`, branch `gb/main` | Yes, into `gb/main` |
 | [Peanut-GB](https://github.com/deltabeard/Peanut-GB), [Walnut-CGB](https://github.com/Mr-PauI) | single headers copied into `lib/PeanutGB`, `lib/WalnutCGB`, unmodified | Copy the new header in |
@@ -22,22 +22,30 @@ This file is the policy: **what must survive a merge**.
 ## How much of the tree is whose
 
 Counted on 2026-12-13 against the newest commits each upstream shares with
-`crossboy/main` (CrossPoint `b6b7a6c1`, CrossPlay `c3ea2419`), working tree
+`crossretro/main` (CrossPoint `b6b7a6c1`, CrossPlay `c3ea2419`), working tree
 included, line endings ignored:
 
 | Origin | Files | Lines |
 | --- | ---: | ---: |
 | CrossPoint, untouched | 855 (30%) | 272k (31%) |
 | CrossPoint, changed by CrossPlay only | 133 (5%) | 58k (7%) |
-| CrossPoint, changed by CrossBoy | 88 (3%) | 31k (4%) |
+| CrossPoint, changed by CrossRetro | 88 (3%) | 31k (4%) |
 | CrossPlay, untouched | 1,328 (47%) | 356k (41%) |
-| CrossPlay, changed by CrossBoy | 104 (4%) | 73k (8%) |
-| **CrossBoy's own** | 336 (12%) | 77k (9%) |
-| *Removed from CrossPlay by CrossBoy* | *162* | |
+| CrossPlay, changed by CrossRetro | 104 (4%) | 73k (8%) |
+| **CrossRetro's own** | 336 (12%) | 77k (9%) |
+| *Removed from CrossPlay by CrossRetro* | *162* | |
 
 So about 77% of the tree is taken from upstream as it is, and updates should
 keep flowing into it. The 192 changed files and 162 removals are the ones a
 merge can break, and this file lists them by group.
+
+**The rename.** This fork was called CrossBoy until 2026-12-13. Every
+`CrossBoy`/`crossboy` in the tree became `CrossRetro`/`crossretro`, including
+the branch (`crossretro/main`), the `[crossretro]` version section, the
+website (`hakarune.github.io/CrossRetro`) and Reading Quest's art file on the
+card (`crossretro-art.bin`). Commit messages before that date still say
+CrossBoy; nothing else should. Upstream never used the name, so merges are
+unaffected.
 
 ## Merge log
 
@@ -75,7 +83,7 @@ upstream's side.
 
 ## Rule 2: changed on purpose. Keep our side
 
-These files exist upstream and carry CrossBoy edits. In a conflict, start from
+These files exist upstream and carry CrossRetro edits. In a conflict, start from
 **ours** and take upstream's unrelated fixes by hand. After the merge, check
 the line in the right-hand column.
 
@@ -83,17 +91,17 @@ the line in the right-hand column.
 
 | File | Our change | Check after a merge |
 | --- | --- | --- |
-| `src/network/ReleaseSources.h` | update check asks `hakarune/CrossBoy` releases only | forkguard checks it. If this reverts, "check for update" offers a stock CrossPlay build that **overwrites the firmware** |
-| `src/network/HttpDownloader.cpp`, `src/main.cpp`, `OtaUpdateActivity.cpp`, `SdFirmwareUpdateActivity.cpp` | device-report calls removed; user agent `CrossBoy-ESP32-` | `grep -rn DeviceReport src` finds nothing |
+| `src/network/ReleaseSources.h` | update check asks `hakarune/CrossRetro` releases only | forkguard checks it. If this reverts, "check for update" offers a stock CrossPlay build that **overwrites the firmware** |
+| `src/network/HttpDownloader.cpp`, `src/main.cpp`, `OtaUpdateActivity.cpp`, `SdFirmwareUpdateActivity.cpp` | device-report calls removed; user agent `CrossRetro-ESP32-` | `grep -rn DeviceReport src` finds nothing |
 | `src/CrossPointSettings.h`, `src/SettingsList.{h,cpp}`, `SettingsActivity.cpp` | the `deviceReport` setting removed | the build fails if a caller came back, which is the point |
 | `lib/KOReaderSync/KOReaderCredentialStore.cpp`, `KOReaderSettingsActivity.cpp`, `english.yaml` (`STR_SET_CREDENTIALS_FIRST`) | no default sync server; empty means off | `getBaseUrl()` returns "" with no URL set |
 | `src/apps_local/study/StudySync.{h,cpp}`, `StudyActivity.cpp`, `StudyScreens.cpp` | sync only to the owner's bridge in `/study/bridge.txt` | no host in `StudySync.cpp` |
 | `src/apps_local/trivia/TriviaActivity.{h,cpp}` + new `TriviaBuild.*` | no report sync; packs from your file, `/trivia/source.txt`, or Open Trivia DB | no `ma-r-s` in the file (forkguard) |
 | `src/apps_local/rss/*` + new `src/apps_local/ReaderService.*` | articles read on the device; outside reader service opt-in only | `reader_service::prefix()` is "" with no file |
 | `src/apps_local/bridge/BridgeHttp.cpp` | report header and author hosts removed | forkguard |
-| `src/network/html/shared/Footer.html.inc` | the device web UI says CrossBoy, links to our site | forkguard |
+| `src/network/html/shared/Footer.html.inc` | the device web UI says CrossRetro, links to our site | forkguard |
 | `src/util/DeviceHostname.h` | comment about the removed device report dropped | |
-| `src/apps_local/wikipedia/WikipediaActivity.cpp`, `WikipediaScreens.cpp` + new `src/apps_local/SiteUrls.h` | QR codes and text point at `hakarune.github.io/CrossBoy` | forkguard checks `SiteUrls.h` |
+| `src/apps_local/wikipedia/WikipediaActivity.cpp`, `WikipediaScreens.cpp` + new `src/apps_local/SiteUrls.h` | QR codes and text point at `hakarune.github.io/CrossRetro` | forkguard checks `SiteUrls.h` |
 
 ### Features changed
 
@@ -104,11 +112,11 @@ the line in the right-hand column.
 | `platformio.ini` `[ble_page_turner]` | NimBLE **peripheral role on** (the two `..._DISABLED` flags removed) for SEND A LINK. A merge that restores them compiles SEND A LINK to "no Bluetooth" silently: check `src/apps_local/sendlink/BleLinkReceiver.cpp.o` has NimBLE symbols |
 | `src/apps_local/Shelf.cpp`, `src/apps_local/ui/ToyboxIcons.h`, `tools_local/toybox/icons.txt` | our apps added, the removed ones taken out. Upstream adds rows here for every new app; keep both, minus the removed apps |
 | `src/activities/home/*`, `src/components/CoverGridHomeUi.*`, `src/components/UITheme.*` | CrossNext Home styles |
-| `lib/BlePageTurner/*` | the gamepad radio lease ([docs/crossboy/changes.md](docs/crossboy/changes.md)) |
+| `lib/BlePageTurner/*` | the gamepad radio lease ([docs/crossretro/changes.md](docs/crossretro/changes.md)) |
 | `lib/hal/HalDisplay.{h,cpp}` | Turbo passthroughs |
-| `src/network/OtaUpdater.cpp`, `platformio.ini` `[crossboy] version` | the fork's version and tag shape |
+| `src/network/OtaUpdater.cpp`, `platformio.ini` `[crossretro] version` | the fork's version and tag shape |
 | `.gitmodules` | SDK from `hakarune/freeink-sdk`, branch `gb/main` |
-| `LICENSE`, `licenses/README.md`, `scripts/build_release_license.py` | CrossBoy is GPL-3.0-or-later since 2026-12-13: root `LICENSE` is the GPL text, upstream's MIT notice moved to `licenses/MIT-CrossPoint-CrossPlay.txt`. If upstream edits its MIT `LICENSE`, apply the edit to that file and keep ours at the root. Never drop the MIT notice |
+| `LICENSE`, `licenses/README.md`, `scripts/build_release_license.py` | CrossRetro is GPL-3.0-or-later since 2026-12-13: root `LICENSE` is the GPL text, upstream's MIT notice moved to `licenses/MIT-CrossPoint-CrossPlay.txt`. If upstream edits its MIT `LICENSE`, apply the edit to that file and keep ours at the root. Never drop the MIT notice |
 | `src/network/CrossPointWebServer.{h,cpp}` | the Wallpapers surface and its routes removed |
 | `src/activities/network/CrossPointWebServerActivity.*` | the LocalSend receiver in File Transfer |
 | `test/*.py`, a few `test/*/` C++ tests, `scripts/*.py` | read and write files as UTF-8 and build paths portably, so they run on Windows. Upstream's versions fail there; prefer ours, or redo the same change |
@@ -121,7 +129,7 @@ The complete list is always `git diff --name-only $(git merge-base HEAD upstream
 Merge these as upstream ships them. Conflicts here: take theirs.
 
 - **`site/`**, CrossPlay's own website (Vercel, its emulator, its install page,
-  "Word of mouth"). Not published by CrossBoy. Two parts are read: the Study
+  "Word of mouth"). Not published by CrossRetro. Two parts are read: the Study
   page's large files (`site/study/` fonts, `ft.*`, `tools.zip`, the sample deck)
   and `site/pyodide/`, copied into our GitHub Pages site at publish time by
   `tools_local/pages/assemble.py`. If upstream changes `site/study/study.js` or
@@ -133,7 +141,7 @@ Merge these as upstream ships them. Conflicts here: take theirs.
 - **`docs/workflow/`, `tools_local/board/`**: CrossPlay's own process
   (its board, its dispatcher). Not used here.
 - **`server/study-bridge/`**: kept, because Study sync needs a bridge, but
-  CrossBoy runs none. Each owner hosts their own.
+  CrossRetro runs none. Each owner hosts their own.
 
 ## Rule 4: new things upstream adds
 
@@ -143,7 +151,7 @@ They are welcome, and most are pure games. Before accepting a new app:
 1. `grep -rn "http\|ma-r-s\|BridgeHttp\|HttpDownloader\|fetchUrl" src/apps_local/<new>/`.
    Anything that talks to the network must use a host the user chooses, an
    opt-in third party with a clear notice, or nothing. A default host of the
-   upstream author's is a no: CrossBoy is local and private first.
+   upstream author's is a no: CrossRetro is local and private first.
 2. Add its row to `Shelf.cpp` next to theirs (the merge usually does), and
    its icon.
 3. Update the counts the docs gate checks: README "games and apps",
@@ -160,7 +168,7 @@ Rule 1, then `git rm` it.
 2. Fetch: `git fetch upstream crosspoint`.
 3. Merge CrossPlay: `git merge upstream/xteink`. (CrossPoint arrives inside it.
    To take CrossPoint ahead of CrossPlay, see upstreams.md: never merge
-   `crosspoint/develop` straight into `crossboy/main`.)
+   `crosspoint/develop` straight into `crossretro/main`.)
 4. Resolve with the rules above. Modify/delete on a Rule 1 path: `git rm`.
 5. `bash host-tests/forkguard/run.sh`: nothing removed came back, no upstream
    host in code.
@@ -168,7 +176,7 @@ Rule 1, then `git rm` it.
 7. The full gate: `./scripts_local/check.sh --tests`.
 8. The SDK submodule, if it moved: merge into `gb/main`, push the submodule
    **before** the superproject.
-9. The two checks with no test: `platformio.ini` still has `[crossboy] version`,
+9. The two checks with no test: `platformio.ini` still has `[crossretro] version`,
    and the BLE peripheral flags stayed removed.
 
 ### A known local wrinkle

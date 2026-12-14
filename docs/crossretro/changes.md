@@ -1,12 +1,12 @@
-# What CrossBoy changed
+# What CrossRetro changed
 
-The complete delta between CrossPlay's `xteink` branch and CrossBoy's
-`crossboy/main`: **34 commits, 104 files, 32,479 lines added and 115
+The complete delta between CrossPlay's `xteink` branch and CrossRetro's
+`crossretro/main`: **34 commits, 104 files, 32,479 lines added and 115
 removed** (at the audit on 2026-12-09). Regenerate the raw version any time with:
 
 ```bash
-git diff --stat xteink..crossboy/main
-git log --oneline xteink..crossboy/main
+git diff --stat xteink..crossretro/main
+git log --oneline xteink..crossretro/main
 git -C freeink-sdk log --oneline 58ee439..gb/main   # the SDK's own 7 commits
 ```
 
@@ -16,13 +16,13 @@ two upstreams tractable.
 
 ## December 2026: private by default, and fewer apps
 
-After the audit numbers above, CrossBoy stopped being purely additive. It
+After the audit numbers above, CrossRetro stopped being purely additive. It
 **removed** CrossPlay's Hacker News, xkcd, Wallpapers, Instapaper and Live apps,
 the device report, Trivia's report sync, `site/wikipedia` and two of the
 author's servers (162 files), dropped every default server address, and
 changed RSS (on-device reading, pictures, SEND A LINK over Bluetooth), Trivia
 (Open Trivia DB or your own pack), Wikipedia (Kiwix ZIM, converted at home) and
-Study (its page on CrossBoy's own GitHub Pages).
+Study (its page on CrossRetro's own GitHub Pages).
 
 [UPDATING.md](../../UPDATING.md) is the list of all of it, file by file, with
 what to do on the next merge, and the 2026-12-13 count of what is whose.
@@ -119,8 +119,8 @@ each is listed with what breaks if it does.
 
 | File | Change | If a merge reverts it |
 | --- | --- | --- |
-| `platformio.ini` | `[crossboy] version = 1.17.0-crossboy.0`; both x4pro envs use it | the build claims to be CrossPlay |
-| `src/network/ReleaseSources.h` | one URL: `hakarune/CrossBoy` releases | "check for updates" offers a stock CrossPlay build that would **overwrite this firmware** |
+| `platformio.ini` | `[crossretro] version = 1.17.0-crossretro.0`; both x4pro envs use it | the build claims to be CrossPlay |
+| `src/network/ReleaseSources.h` | one URL: `hakarune/CrossRetro` releases | "check for updates" offers a stock CrossPlay build that would **overwrite this firmware** |
 | `src/network/OtaUpdater.cpp` | version comparison for the fork's tag shape | updates compare wrongly |
 | `.gitmodules` | SDK points at `hakarune/freeink-sdk`, branch `gb/main` | `clone --recursive` gets upstream's SDK, and Turbo vanishes |
 | `src/apps_local/Shelf.cpp` | three new shelf entries | the apps exist but cannot be reached |
