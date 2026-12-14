@@ -61,6 +61,8 @@
 #include "wikipedia/WikipediaActivity.h"
 #include "wordle/WordleActivity.h"
 #include "yahtzee/YahtzeeActivity.h"
+// FORK CHANGE (CrossRetro): the BASIC interpreter app.
+#include "basic/BasicActivity.h"
 
 namespace {
 
@@ -138,6 +140,8 @@ constexpr shelf::Item kApps[] = {
     // Appended so no row above it moves.
     {"POMODORO", &icon_pomodoro_32, &PomodoroActivity::create},
     {"SIGN", &icon_sign_32, &SignActivity::create},
+    // Appended so no row above it moves.
+    {"BASIC", &icon_basic_32, &BasicActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

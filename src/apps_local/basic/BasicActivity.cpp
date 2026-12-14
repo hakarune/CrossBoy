@@ -1,0 +1,454 @@
+#include "BasicActivity.h"
+
+#include <HalStorage.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <cstdio>
+#include <cstring>
+
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+#include <esp_heap_caps.h>
+#endif
+
+#include "../../activities/util/KeyboardEntryActivity.h"
+#include "../../components/HeaderBackTapTarget.h"
+#include "../Shelf.h"
+#include "../ui/Toybox.h"
+#include "../ui/ToyboxFonts.h"
+#include "BasicPrograms.h"
+
+namespace {
+
+constexpr char kProgDir[] = "/Games/BASIC";
+constexpr char kExt[] = ".bas";
+constexpr char kTag[] = "BASIC";
+
+// The chrome band and the button hints strip, matching BaseTheme's metrics.
+constexpr int kChromeH = 44;
+constexpr int kHintsH = 40;
+// toybox::kButtonFontId (Jersey 14) for the terminal, kUiFontId (Jersey 20)
+// for the picker and the band.
+constexpr int kTerminalFont = 0x70B0'0009;
+constexpr int kPickerFont = 0x70B0'0002;
+constexpr int kTitleFont = 0x70B0'0002;
+
+bool endsWithBas(const char* name) {
+  const size_t length = std::strlen(name);
+  constexpr size_t extLength = 4;
+  if (length <= extLength) return false;
+  for (size_t i = 0; i < extLength; ++i) {
+    char a = name[length - extLength + i];
+    const char b = kExt[i];
+    if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
+    if (a != b) return false;
+  }
+  return true;
+}
+
+int ciCompare(const char* a, const char* b) {
+  while (*a != '\0' && *b != '\0') {
+    char ca = *a, cb = *b;
+    if (ca >= 'A' && ca <= 'Z') ca = static_cast<char>(ca - 'A' + 'a');
+    if (cb >= 'A' && cb <= 'Z') cb = static_cast<char>(cb - 'A' + 'a');
+    if (ca != cb) return ca < cb ? -1 : 1;
+    ++a;
+    ++b;
+  }
+  if (*a == *b) return 0;
+  return *a == '\0' ? -1 : 1;
+}
+
+// Trims ".bas" off a file name for the picker row.
+void rowName(const char* file, char* out, const size_t outSize) {
+  size_t n = std::strlen(file);
+  if (n > 4 && file[n - 4] == '.') n -= 4;
+  if (n >= outSize) n = outSize - 1;
+  std::memcpy(out, file, n);
+  out[n] = '\0';
+}
+
+}  // namespace
+
+std::unique_ptr<Activity> BasicActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<BasicActivity>(renderer, mappedInput);
+}
+
+BasicActivity::~BasicActivity() = default;
+
+void BasicActivity::onEnter() {
+  Activity::onEnter();
+  toybox::ensureFonts(renderer);
+  // Every interpreter allocation lands in PSRAM on the device, plain heap
+  // everywhere else. Set once; the hook outlives the activity, so the
+  // interpreter's destructor frees through the same route.
+  static bool allocatorSet = false;
+  if (!allocatorSet) {
+    allocatorSet = true;
+    basic::setAllocator(
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+        [](size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); },
+        [](void* p) { heap_caps_free(p); });
+#else
+        [](size_t n) { return malloc(n); }, [](void* p) { free(p); });
+#endif
+  }
+  screen = Screen::Picker;
+  scanFiles();
+  requestUpdate();
+}
+
+void BasicActivity::scanFiles() {
+  entryCount = 0;
+  selected = 0;
+  pickerTop = 0;
+
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  // Created if missing, so the folder is discoverable from the web portal's
+  // file manager before anybody has put a program in it, the way the Game Boy
+  // app's ROM folder is.
+  Storage.mkdir(kProgDir);
+  auto dir = Storage.open(kProgDir);
+  if (dir && dir.isDirectory()) {
+    auto name = makeUniqueNoThrow<char[]>(96);
+    if (!name) {
+      LOG_ERR(kTag, "OOM: scan buffer");
+    } else {
+      for (auto entry = dir.openNextFile(); entry && entryCount < kMaxEntries; entry = dir.openNextFile()) {
+        if (entry.isDirectory()) continue;
+        entry.getName(name.get(), 96);
+        if (!endsWithBas(name.get())) continue;
+        Entry& e = entries[entryCount];
+        rowName(name.get(), e.name, sizeof(e.name));
+        std::snprintf(e.path, sizeof(e.path), "%s/%s", kProgDir, name.get());
+        e.demo = false;
+        e.demoIndex = -1;
+        ++entryCount;
+      }
+    }
+  }
+#endif
+
+  // Alphabetical, card files first. A plain insertion sort: 24 rows, once.
+  for (int i = 1; i < entryCount; ++i) {
+    const Entry key = entries[i];
+    int j = i - 1;
+    while (j >= 0 && ciCompare(entries[j].name, key.name) > 0) {
+      entries[j + 1] = entries[j];
+      --j;
+    }
+    entries[j + 1] = key;
+  }
+
+  // The built-in demos, always present, so an empty card still opens something.
+  for (int i = 0; i < basic::demoCount() && entryCount < kMaxEntries; ++i) {
+    Entry& e = entries[entryCount];
+    std::snprintf(e.name, sizeof(e.name), "%s", basic::demoAt(i).name);
+    e.path[0] = '\0';
+    e.demo = true;
+    e.demoIndex = i;
+    ++entryCount;
+  }
+}
+
+void BasicActivity::openEntry(const int index) {
+  if (index < 0 || index >= entryCount) return;
+  selected = index;
+  terminal.clear();
+  viewBack = 0;
+  dirty = true;
+
+  const Entry& e = entries[index];
+  if (e.demo) {
+    if (!interpreter.load(basic::demoAt(e.demoIndex).source)) {
+      LOG_ERR(kTag, "the built-in program did not load");
+      return;
+    }
+  } else {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+    // Read through the interpreter's own hook, so a 64KB program never
+    // sits in internal DRAM. Freed through the same hook either way.
+    void* mem = basic::allocBytes(basic::kMaxProgramBytes + 1);
+    if (mem == nullptr) {
+      LOG_ERR(kTag, "OOM: %u program bytes", static_cast<unsigned>(basic::kMaxProgramBytes));
+      return;
+    }
+    char* text = static_cast<char*>(mem);
+    const size_t got = Storage.readFileToBuffer(e.path, text, basic::kMaxProgramBytes);
+    text[got] = '\0';
+    if (got == 0) {
+      LOG_ERR(kTag, "%s read as empty", e.path);
+      basic::freeBytes(mem);
+      return;
+    }
+    const bool loaded = interpreter.load(text);
+    basic::freeBytes(mem);
+    if (!loaded) return;
+#else
+    return;
+#endif
+  }
+  interpreter.run();
+  screen = Screen::Run;
+  requestUpdate();
+}
+
+void BasicActivity::stopRun() {
+  screen = Screen::Picker;
+  viewBack = 0;
+  inputPending = false;
+  requestUpdate();
+}
+
+void BasicActivity::pumpOnce() {
+  const int beforeCount = terminal.count();
+  const int beforeLen = terminal.currentLen();
+  const basic::Status st = interpreter.pump(4000);
+  const bool grew = terminal.count() != beforeCount || terminal.currentLen() != beforeLen;
+  dirty = dirty || grew;
+  if (grew) viewBack = 0;  // new output snaps the view back to the bottom
+
+  if (st == basic::Status::NeedInput) {
+    if (!inputPending) askInput();
+    return;
+  }
+  if (st != basic::Status::Running && (dirty || grew)) {
+    // A running program never repaints per PRINT: the e-ink refresh would
+    // swamp the loop. The terminal is drawn when the program stops, waits
+    // or ends, which is the only moment the reader can act on it anyway.
+    dirty = false;
+    requestUpdate();
+  }
+}
+
+void BasicActivity::askInput() {
+  inputPending = true;
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, "INPUT", "", 80, InputType::Text);
+  if (!keyboard) {
+    LOG_ERR(kTag, "OOM: input keyboard");
+    inputPending = false;
+    interpreter.requestBreak();
+    (void)interpreter.pump(1);
+    requestUpdate();
+    return;
+  }
+  startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
+    inputPending = false;
+    if (result.isCancelled) {
+      // Cancelling the keyboard breaks the program, the way Ctrl-C got you
+      // out of a stuck INPUT on a real MS BASIC.
+      interpreter.requestBreak();
+      (void)interpreter.pump(1);
+      requestUpdate();
+      return;
+    }
+    char line[96];
+    const std::string& text = std::get<KeyboardResult>(result.data).text;
+    const size_t n = text.size() < sizeof(line) - 1 ? text.size() : sizeof(line) - 1;
+    std::memcpy(line, text.c_str(), n);
+    line[n] = '\0';
+    interpreter.provideInput(line);
+    // The echo, and any re-prompt a bad value caused, are on the terminal.
+    requestUpdate();
+  });
+}
+
+void BasicActivity::bodyRect(int& top, int& bottom, int& left, int& right) const {
+  const int w = renderer.getScreenWidth();
+  const int h = renderer.getScreenHeight();
+  top = kChromeH + 4;
+  bottom = h - kHintsH - 4;
+  left = 4;
+  right = w - 4;
+}
+
+int BasicActivity::rowAt(const int tapY) const {
+  int top = 0, bottom = 0, left = 0, right = 0;
+  bodyRect(top, bottom, left, right);
+  constexpr int kRowH = 46;
+  if (tapY < top) return -1;
+  const int index = pickerTop + (tapY - top) / kRowH;
+  if (index >= entryCount) return -1;
+  return index;
+}
+
+void BasicActivity::drawChrome(const char* title) {
+  const int w = renderer.getScreenWidth();
+  int safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
+  renderer.getOrientedViewableTRBL(&safeTop, &safeRight, &safeBottom, &safeLeft);
+  renderer.fillRect(0, 0, w, kChromeH, true);
+  // The same hand-drawn back chevron CalculatorActivity draws, recorded in
+  // HeaderBackTapTarget so a tap on it arrives as Button::Back.
+  const int box = kChromeH - safeTop - 8;
+  const int boxX = 4;
+  const int boxY = safeTop + 4;
+  renderer.drawRoundedRect(boxX, boxY, box, box, 1, toybox::kPillRadius / 2, false);
+  const int midY = boxY + box / 2;
+  const int armX = boxX + box / 2 + box / 8;
+  renderer.drawLine(armX, midY - box / 5, armX - box / 5, midY, 3, false);
+  renderer.drawLine(armX - box / 5, midY, armX, midY + box / 5, 3, false);
+  HeaderBackTapTarget::set(boxX, boxY, box, box);
+
+  const int tw = renderer.getTextWidth(kTitleFont, title);
+  const int th = renderer.getTextHeight(kTitleFont);
+  renderer.drawText(kTitleFont, (w - tw) / 2, boxY + (box - th) / 2, title, false);
+}
+
+void BasicActivity::drawPicker() {
+  drawChrome("BASIC");
+
+  int top = 0, bottom = 0, left = 0, right = 0;
+  bodyRect(top, bottom, left, right);
+  constexpr int kRowH = 46;
+  const int visible = (bottom - top) / kRowH;
+
+  // Keep the selection on screen.
+  if (selected < pickerTop) pickerTop = selected;
+  if (selected >= pickerTop + visible) pickerTop = selected - visible + 1;
+  if (pickerTop < 0) pickerTop = 0;
+
+  for (int row = 0; row < visible; ++row) {
+    const int index = pickerTop + row;
+    if (index >= entryCount) break;
+    const Entry& e = entries[index];
+    const int y = top + row * kRowH;
+    const bool on = index == selected;
+    if (on) renderer.fillRect(left, y, right - left, kRowH - 4, true);
+    renderer.drawText(kPickerFont, left + 10, y + 8, e.name, !on);
+    if (e.demo) {
+      const char* tag = "BUILT-IN";
+      const int tw = renderer.getTextWidth(kPickerFont, tag);
+      renderer.drawText(kPickerFont, right - tw - 10, y + 8, tag, !on);
+    }
+  }
+}
+
+void BasicActivity::drawTerminal() {
+  const Entry& e = entries[selected];
+  drawChrome(e.demo ? basic::demoAt(e.demoIndex).title : e.name);
+
+  int top = 0, bottom = 0, left = 0, right = 0;
+  bodyRect(top, bottom, left, right);
+  drawTerminalBody(top, bottom, left, right - left);
+
+  // The hint row doubles as the status line.
+  const char* confirm =
+      (interpreter.status() == basic::Status::Running || interpreter.status() == basic::Status::NeedInput) ? "BREAK"
+                                                                                                          : "OK";
+  const auto labels = mappedInput.mapLabels("Back", confirm, "SCROLL", "SCROLL");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+}
+
+void BasicActivity::drawTerminalBody(const int top, const int bottom, const int left, const int width) {
+  const int cellW = width / basic::Terminal::kCols;
+  const int lineH = renderer.getTextHeight(kTerminalFont) + 3;
+  const int rows = (bottom - top) / lineH;
+  if (rows <= 0 || cellW <= 0) return;
+
+  // The whole transcript is the committed ring plus the line being typed.
+  const int total = terminal.count() + 1;
+  int start = total - rows - viewBack;
+  if (start < 0) start = 0;
+
+  char glyph[2] = {'\0', '\0'};
+  int y = top;
+  for (int row = 0; row < rows; ++row, y += lineH) {
+    const int i = start + row;
+    const char* text = i < terminal.count() ? terminal.line(i) : (i == terminal.count() ? terminal.current() : nullptr);
+    if (text == nullptr) continue;
+    for (int c = 0; text[c] != '\0' && c < basic::Terminal::kCols; ++c) {
+      if (text[c] == ' ') continue;
+      glyph[0] = text[c];
+      renderer.drawText(kTerminalFont, left + c * cellW, y, glyph, true);
+    }
+  }
+}
+
+void BasicActivity::loop() {
+  using B = MappedInputManager::Button;
+
+  if (mappedInput.wasReleased(B::Back)) {
+    if (screen == Screen::Run) {
+      stopRun();
+    } else {
+      shelf::leave(renderer, mappedInput);
+    }
+    return;
+  }
+
+  if (screen == Screen::Run) {
+    const basic::Status st = interpreter.status();
+    if (st == basic::Status::Running || st == basic::Status::NeedInput) {
+      if (mappedInput.wasReleased(B::Confirm)) interpreter.requestBreak();
+      if (st == basic::Status::Running) {
+        pumpOnce();
+      } else if (!inputPending) {
+        // INPUT is waiting and the keyboard is not open: draw the terminal
+        // as it stands, then ask.
+        askInput();
+      }
+      return;
+    }
+
+    // Finished, Error or Break: Confirm goes back to the picker, the side
+    // keys scroll the transcript.
+    if (mappedInput.wasReleased(B::Confirm)) {
+      stopRun();
+      return;
+    }
+    if (mappedInput.wasReleased(B::Down)) {
+      if (viewBack > 0) {
+        --viewBack;
+        requestUpdate();
+      }
+      return;
+    }
+    if (mappedInput.wasReleased(B::Up)) {
+      ++viewBack;
+      requestUpdate();
+      return;
+    }
+    return;
+  }
+
+  // Picker
+  if (mappedInput.wasReleased(B::Down)) {
+    if (selected + 1 < entryCount) {
+      ++selected;
+      requestUpdate();
+    }
+    return;
+  }
+  if (mappedInput.wasReleased(B::Up)) {
+    if (selected > 0) {
+      --selected;
+      requestUpdate();
+    }
+    return;
+  }
+  if (mappedInput.wasReleased(B::Confirm)) {
+    openEntry(selected);
+    return;
+  }
+
+  int tapX = 0;
+  int tapY = 0;
+  if (mappedInput.wasScreenTapped(tapX, tapY)) {
+    const int row = rowAt(tapY);
+    if (row >= 0) openEntry(row);
+  }
+}
+
+void BasicActivity::render(RenderLock&&) {
+  renderer.clearScreen();
+  if (screen == Screen::Picker) {
+    drawPicker();
+    const auto labels = mappedInput.mapLabels("Back", "OPEN", "SEL", "SEL");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  } else {
+    drawTerminal();
+  }
+  renderer.displayBuffer();
+}
+
+bool BasicActivity::preventAutoSleep() { return screen == Screen::Run; }
