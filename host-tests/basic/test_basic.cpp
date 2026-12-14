@@ -294,6 +294,8 @@ int main() {
   }
 
   // ---- OCR compatibility: the Ahl type-in transcriptions ------------------
+  check(run("10 PRINT\n20 PRINT \"X\"\n") == "\nX\nREADY.\n",
+        "an empty line as the first line commits clean");
   check(run("10 PRI \"HI\"\n") == "HI\nREADY.\n", "PRI is PRINT");
   check(run("10 GOT 30\n20 PRI \"NO\"\n30 PRI \"YES\"\n") == "YES\nREADY.\n", "GOT is GOTO");
   check(run("10 PRI \"A\" \\ PRI \"B\"\n") == "A\nB\nREADY.\n", "backslash separates statements");

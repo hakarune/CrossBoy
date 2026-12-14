@@ -1,7 +1,6 @@
 #include "BasicTerminal.h"
 
 #include <cstring>
-#include <cstdio>
 
 namespace basic {
 
@@ -13,13 +12,14 @@ void Terminal::clear() {
 }
 
 void Terminal::commit() {
-  std::fprintf(stderr, "DBG commit len=%d c0=%02x c1=%02x c2=%02x\n", curLen_, (unsigned)(unsigned char)cur_[0], (unsigned)(unsigned char)cur_[1], (unsigned)(unsigned char)cur_[2]);
   if (lineCount_ < kLines) {
     ++lineCount_;
   } else {
     head_ = (head_ + 1) % kLines;  // the oldest falls off a full ring
   }
   const int slot = (head_ + lineCount_ - 1 + kLines) % kLines;
+  // an empty line never went through put(), so terminate here
+  cur_[curLen_] = '\0';
   std::memcpy(lines_[slot], cur_, static_cast<size_t>(curLen_) + 1);
   cur_[0] = '\0';
   curLen_ = 0;
