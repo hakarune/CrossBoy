@@ -61,6 +61,7 @@
 #include "wikipedia/WikipediaActivity.h"
 #include "wordle/WordleActivity.h"
 #include "yahtzee/YahtzeeActivity.h"
+#include "zmachine/ZMachineActivity.h"
 
 namespace {
 
@@ -116,6 +117,8 @@ constexpr shelf::Item kGames[] = {
     {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
     {"FREECELL", &icon_freecell_32, &FreeCellActivity::create},
     {"TRAIN TRACKS", &icon_traintracks_32, &TrainTracksActivity::create},
+    // CrossRetro's own. Appended, like the rows above it.
+    {"TEXT ADVENTURE", &icon_zmachine_32, &ZMachineActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
