@@ -484,7 +484,37 @@ def safe_stem(name):
     stem = os.path.splitext(os.path.basename(name.replace("\\", "/")))[0]
     stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", stem).strip(" .")
     stem = stem.lstrip(".") or "disk"
-    return stem[:MAX_NAME - 4].rstrip(" .")
+    limit = MAX_NAME - 4
+    if len(stem) > limit:
+        stem = re.sub(r"\s*\(Unknown\)", "", stem)
+    if len(stem) > limit:
+        # Keep the end, where "(Disk 2) (Side B)" tells one disk from the next.
+        m = re.search(r"(\s*\([^()]*\))+$", stem)
+        tail = m.group(0).strip() if m else ""
+        groups = re.findall(r"\([^()]*\)", tail)
+        while len(groups) > 1 and len(" ".join(groups)) > limit // 2:
+            groups.pop(0)  # drop "(USA)" before "(Disk 2) (Side B)"
+        tail = " ".join(groups)[-(limit // 2):]
+        head = stem[:len(stem) - len(m.group(0))] if m else stem
+        room = limit - len(tail) - 1
+        if len(head) > room:
+            # Cut from the middle: the end of a title ("Disk 3, Side B") can
+            # matter as much as its start.
+            end = min(16, room // 3)
+            head = head[:room - end - 1].rstrip(" .,-") + "~" + head[-end:].lstrip(" -,.")
+        stem = f"{head} {tail}".strip() if tail else head
+    return stem[:limit].rstrip(" .")
+
+
+def unique_stem(stem, taken):
+    """A different name for each disk in one run, case-blind like FAT."""
+    name, n = stem, 2
+    while name.lower() in taken:
+        suffix = f" ({n})"
+        name = stem[:MAX_NAME - 4 - len(suffix)].rstrip(" .") + suffix
+        n += 1
+    taken.add(name.lower())
+    return name
 
 
 def sources(paths):
@@ -520,6 +550,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     want = "nib" if args.nib else "dsk" if args.dsk else None
     made = failed = 0
+    taken = set()
     for label, stem, folder, blob in sources(args.inputs):
         try:
             a2r = parse_a2r(blob)
@@ -530,6 +561,7 @@ def main(argv=None):
             continue
         out_dir = args.out or folder
         os.makedirs(out_dir, exist_ok=True)
+        stem = unique_stem(stem, taken)
         path = os.path.join(out_dir, f"{stem}.{res.kind}")
         if os.path.exists(path) and not args.force:
             print(f"skip {label}: {path} exists (--force to replace)")

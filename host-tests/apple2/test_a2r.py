@@ -235,6 +235,21 @@ def main():
 
     check(a.safe_stem('dir/My: "Game"?.a2r') == "My_ _Game__", "unsafe characters are replaced", a.safe_stem('dir/My: "Game"?.a2r'))
     check(len(a.safe_stem("x" * 200 + ".a2r")) + 4 <= 64, "long names fit the app's 64-character limit")
+    long_a = a.safe_stem("Andrew Tobias Managing Your Money (Disk 1) (Unknown) (Side A).a2r")
+    long_b = a.safe_stem("Andrew Tobias Managing Your Money (Disk 1) (Unknown) (Side B).a2r")
+    check(long_a != long_b and long_b.endswith("(Side B)") and len(long_b) <= 56, "long names keep their disk and side", long_b)
+    very = a.safe_stem("A" * 70 + " (Disk 12) (Side B).a2r")
+    check(very.endswith("(Disk 12) (Side B)") and len(very) <= 56, "a very long title is cut, not its disk number", very)
+    alt_a = a.safe_stem("Andrew Tobias Managing Your Money - Disk 3, Side A (Alt 2) (Unknown).a2r")
+    alt_b = a.safe_stem("Andrew Tobias Managing Your Money - Disk 3, Side B (Alt 2) (Unknown).a2r")
+    check(alt_a != alt_b and "Side B" in alt_b and alt_b.endswith("(Alt 2)") and len(alt_b) <= 56,
+          "a side named in the title survives the cut", alt_b)
+    bard = a.safe_stem("Bard's Tale II, The - The Destiny Knight (USA) (Disk 1) (Character Disk).a2r")
+    check(bard.endswith(" (Disk 1) (Character Disk)") and "A)" not in bard and len(bard) <= 56,
+          "the tail loses whole groups, never half of one", bard)
+    taken = set()
+    names = [a.unique_stem("Game", taken), a.unique_stem("game", taken), a.unique_stem("Game", taken)]
+    check(names == ["Game", "game (2)", "Game (3)"], "names never collide within a run", str(names))
     check(a.safe_stem(".hidden.a2r") == "hidden", "a leading dot is dropped, or the app would hide the disk")
     check(a.flux_deltas(bytes([255, 255, 10, 7, 255, 0])) == [520, 7, 255], "255 continues a spacing, as the spec says")
 
