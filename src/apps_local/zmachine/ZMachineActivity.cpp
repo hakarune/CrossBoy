@@ -211,6 +211,9 @@ bool ZMachineActivity::rememberLastStory() {
 
 void ZMachineActivity::openStory(const int index) {
   if (index < 0 || index >= library.count) return;
+  // The render task reads the library, the core and the screen fields. Hold
+  // its lock across the swap so a repaint cannot see a half-loaded story.
+  RenderLock renderLock;
   closeStory();
   ended = false;
   errorText[0] = '\0';
@@ -317,7 +320,11 @@ void ZMachineActivity::openStory(const int index) {
   }
   if (!restored) {
     // autoRestore may have copied part of a rejected image into dynamic
-    // memory. Reloading puts the story back to its opening state.
+    // memory. Put the original bytes back before load takes its pristine
+    // snapshot again.
+    if (pristineBuffer != nullptr && storyBuffer != nullptr && pristineSize != 0) {
+      std::memcpy(storyBuffer, pristineBuffer, pristineSize);
+    }
     if (!machine->load(storyBuffer, storySize, pristineBuffer, pristineSize, scratchBuffer, scratchSize, &host)) {
       std::snprintf(errorText, sizeof(errorText), "%s", machine->lastError());
       closeStory();
@@ -391,7 +398,11 @@ void ZMachineActivity::handleStatus(const zmachine::RunStatus status) {
 void ZMachineActivity::submit(const std::string& command) {
   if (machine == nullptr || ended || errorText[0] != '\0') return;
   if (waitStatus != zmachine::RunStatus::NeedLine) return;
-  handleStatus(machine->submitLine(command.c_str()));
+  {
+    RenderLock renderLock;
+    if (machine == nullptr) return;
+    handleStatus(machine->submitLine(command.c_str()));
+  }
   requestUpdate();
 }
 
@@ -411,14 +422,19 @@ void ZMachineActivity::openKeyboard() {
       return;
     }
     const std::string text = std::get<KeyboardResult>(result.data).text;
-    if (text.empty()) {
-      requestUpdate();
-      return;
-    }
-    if (waitStatus == zmachine::RunStatus::NeedChar) {
-      handleStatus(machine->submitChar(text[0]));
-    } else {
-      handleStatus(machine->submitLine(text.c_str()));
+    {
+      RenderLock renderLock;
+      if (text.empty()) {
+        // OK with nothing typed is the return key, which is what read_char
+        // prompts such as "press RETURN" are waiting for.
+        if (waitStatus == zmachine::RunStatus::NeedChar) {
+          handleStatus(machine->submitChar('\r'));
+        }
+      } else if (waitStatus == zmachine::RunStatus::NeedChar) {
+        handleStatus(machine->submitChar(text[0]));
+      } else {
+        handleStatus(machine->submitLine(text.c_str()));
+      }
     }
     requestUpdate();
   });
@@ -431,6 +447,7 @@ void ZMachineActivity::saveAuto() {
 }
 
 void ZMachineActivity::leaveGame() {
+  RenderLock renderLock;
   saveAuto();
   closeStory();
   screen = Screen::Library;
@@ -519,14 +536,14 @@ void ZMachineActivity::wrapTranscript(const int width, const int fontId) {
   wrappedLength = length;
   if (length == 0) return;
 
-  auto push = [&](size_t start, size_t end) {
+  auto push = [&](size_t start, size_t end, const bool allowEmpty) {
     while (end > start && (text[end - 1] == ' ' || text[end - 1] == '\r')) --end;
-    if (end <= start) return;
+    if (end <= start && !allowEmpty) return;
     if (wrappedCount >= kWrappedMax) {
       std::memmove(wrapped, wrapped + 1, sizeof(wrapped[0]) * (kWrappedMax - 1));
       --wrappedCount;
     }
-    const size_t room = end - start > 0xFFFF ? 0xFFFF : end - start;
+    const size_t room = end > start ? (end - start > 0xFFFF ? 0xFFFF : end - start) : 0;
     wrapped[wrappedCount].start = static_cast<uint16_t>(start);
     wrapped[wrappedCount].length = static_cast<uint16_t>(room);
     ++wrappedCount;
@@ -537,7 +554,7 @@ void ZMachineActivity::wrapTranscript(const int width, const int fontId) {
   char probe[256];
   while (position < length) {
     if (text[position] == '\n') {
-      push(lineStart, position);
+      push(lineStart, position, true);
       ++position;
       lineStart = position;
       continue;
@@ -555,10 +572,10 @@ void ZMachineActivity::wrapTranscript(const int width, const int fontId) {
     }
     size_t lineEnd = wordStart;
     while (lineEnd > lineStart && text[lineEnd - 1] == ' ') --lineEnd;
-    push(lineStart, lineEnd);
+    push(lineStart, lineEnd, false);
     lineStart = wordStart;
   }
-  if (lineStart < length) push(lineStart, length);
+  if (lineStart < length) push(lineStart, length, false);
 }
 
 void ZMachineActivity::drawHeader(const char* rightLabel) {
@@ -684,9 +701,11 @@ void ZMachineActivity::drawGame() {
   }
   for (int i = first; i < last; ++i) {
     const size_t length = std::min<size_t>(wrapped[i].length, sizeof(line) - 1);
-    std::memcpy(line, machine->transcript() + wrapped[i].start, length);
-    line[length] = '\0';
-    renderer.drawText(readerFont, kMargin, drawY, line, true, EpdFontFamily::REGULAR);
+    if (length > 0) {
+      std::memcpy(line, machine->transcript() + wrapped[i].start, length);
+      line[length] = '\0';
+      renderer.drawText(readerFont, kMargin, drawY, line, true, EpdFontFamily::REGULAR);
+    }
     drawY += lineHeight;
   }
 
@@ -715,35 +734,52 @@ void ZMachineActivity::drawGame() {
 }
 
 void ZMachineActivity::handleLibraryTap(const int x, const int y) {
-  if (hitRect(backRect, x, y)) {
+  bool back = false;
+  int open = -1;
+  {
+    RenderLock renderLock;
+    if (hitRect(backRect, x, y)) {
+      back = true;
+    } else if (y >= libraryFirstRowY && libraryRowHeight > 0) {
+      const int row = libraryTopRow + (y - libraryFirstRowY) / libraryRowHeight;
+      if (row >= 0 && row < library.count) open = row;
+    }
+  }
+  if (back) {
     shelf::leave(renderer, mappedInput);
     return;
   }
-  if (y < libraryFirstRowY || libraryRowHeight <= 0) return;
-  const int row = libraryTopRow + (y - libraryFirstRowY) / libraryRowHeight;
-  if (row >= 0 && row < library.count) {
-    openStory(row);
-  }
+  if (open >= 0) openStory(open);
 }
 
 void ZMachineActivity::handleGameTap(const int x, const int y) {
-  if (hitRect(backRect, x, y)) {
-    leaveGame();
-    return;
-  }
-  if (storyEndedOrFailed()) {
-    if (hitRect(typeRect, x, y)) leaveGame();
-    return;
-  }
-  if (hitRect(typeRect, x, y)) {
-    openKeyboard();
-    return;
-  }
-  for (int i = 0; i < shortcutCount; ++i) {
-    if (hitRect(shortcutRect[i], x, y)) {
-      submit(kShortcutCommands[i]);
-      return;
+  enum class Action : uint8_t { None, Leave, Keyboard, Shortcut };
+  Action action = Action::None;
+  int shortcut = -1;
+  {
+    RenderLock renderLock;
+    if (hitRect(backRect, x, y)) {
+      action = Action::Leave;
+    } else if (storyEndedOrFailed()) {
+      if (hitRect(typeRect, x, y)) action = Action::Leave;
+    } else if (hitRect(typeRect, x, y)) {
+      action = Action::Keyboard;
+    } else {
+      for (int i = 0; i < shortcutCount; ++i) {
+        if (hitRect(shortcutRect[i], x, y)) {
+          action = Action::Shortcut;
+          shortcut = i;
+          break;
+        }
+      }
     }
+  }
+  if (action == Action::Leave) {
+    leaveGame();
+  } else if (action == Action::Keyboard) {
+    openKeyboard();
+  } else if (action == Action::Shortcut && shortcut >= 0) {
+    submit(kShortcutCommands[shortcut]);
   }
 }
 
@@ -765,8 +801,10 @@ void ZMachineActivity::loop() {
     const bool pageForward = down || librarySwipe == MappedInputManager::SwipeDir::Up;
     const bool pageBackward = up || librarySwipe == MappedInputManager::SwipeDir::Down;
     if (pageForward || pageBackward) {
-      const int next = libraryTopRow + (pageForward ? libraryPageRows : -libraryPageRows);
-      const int last = std::max(0, (pages - 1) * libraryPageRows);
+      RenderLock renderLock;
+      const int rows = libraryPageRows;
+      const int last = std::max(0, (pages - 1) * rows);
+      const int next = libraryTopRow + (pageForward ? rows : -rows);
       const int clamped = std::clamp(next, 0, last);
       if (clamped != libraryTopRow) {
         libraryTopRow = clamped;
@@ -781,6 +819,7 @@ void ZMachineActivity::loop() {
   }
 
   if (up || down) {
+    RenderLock renderLock;
     layoutGame(renderer.getScreenWidth(), renderer.getScreenHeight());
     const int maximumScroll = std::max(0, wrappedCount - visibleLines);
     const int step = std::max(1, visibleLines - 1);
@@ -795,6 +834,7 @@ void ZMachineActivity::loop() {
 
   const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+    RenderLock renderLock;
     layoutGame(renderer.getScreenWidth(), renderer.getScreenHeight());
     const int maximumScroll = std::max(0, wrappedCount - visibleLines);
     const int step = std::max(1, visibleLines - 1);

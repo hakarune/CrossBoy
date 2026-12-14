@@ -25,21 +25,125 @@ constexpr uint32_t kHeaderScreenHeight = 0x20;
 constexpr uint32_t kHeaderScreenWidth = 0x21;
 constexpr uint32_t kHeaderStandardRevision = 0x32;
 constexpr uint32_t kHeaderAlphabet = 0x34;
+constexpr uint32_t kHeaderExtension = 0x36;
 
 constexpr char kDefaultAlphabet0[] = "abcdefghijklmnopqrstuvwxyz";
 constexpr char kDefaultAlphabet1[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 constexpr char kDefaultAlphabet2[] = " \n0123456789.,!?_#'\"/\\-:()";
 
-constexpr uint8_t kWrong = 0xFF;
+// The default Unicode translation table for ZSCII 155 to 223.
+constexpr uint16_t kDefaultUnicode[69] = {
+    0x00E4, 0x00F6, 0x00FC, 0x00C4, 0x00D6, 0x00DC, 0x00DF, 0x00BB, 0x00AB, 0x00EB, 0x00EF, 0x00FF, 0x00CB,
+    0x00CF, 0x00E1, 0x00E9, 0x00ED, 0x00F3, 0x00FA, 0x00FD, 0x00C1, 0x00C9, 0x00CD, 0x00D3, 0x00DA, 0x00DD,
+    0x00E0, 0x00E8, 0x00EC, 0x00F2, 0x00F9, 0x00C0, 0x00C8, 0x00CC, 0x00D2, 0x00D9, 0x00E2, 0x00EA, 0x00EE,
+    0x00F4, 0x00FB, 0x00C2, 0x00CA, 0x00CE, 0x00D4, 0x00DB, 0x00E5, 0x00C5, 0x00F8, 0x00D8, 0x00E3, 0x00F1,
+    0x00F5, 0x00C3, 0x00D1, 0x00D5, 0x00E6, 0x00C6, 0x00E7, 0x00C7, 0x00FE, 0x00F0, 0x00DE, 0x00D0, 0x00A3,
+    0x0153, 0x0152, 0x00A1, 0x00BF,
+};
 
-char zsciiToChar(const uint8_t zscii) {
-  if (zscii == 10 || zscii == 13) return '\n';
-  if (zscii == 9) return ' ';
-  if (zscii >= 32 && zscii <= 126) return static_cast<char>(zscii);
-#ifdef ZM_TRACE_UNKNOWN
-  std::fprintf(stderr, "[zscii %u]\n", static_cast<unsigned>(zscii));
-#endif
-  return '?';
+char approxUnicode(const uint16_t code) {
+  if (code >= 32 && code <= 126) return static_cast<char>(code);
+  switch (code) {
+    case 0x00A1:
+      return '!';
+    case 0x00A3:
+      return 'L';
+    case 0x00A9:
+      return 'c';
+    case 0x00AB:
+      return '<';
+    case 0x00BB:
+      return '>';
+    case 0x00BF:
+      return '?';
+    case 0x00C0:
+    case 0x00C1:
+    case 0x00C2:
+    case 0x00C3:
+    case 0x00C4:
+    case 0x00C5:
+    case 0x00C6:
+      return 'A';
+    case 0x00C7:
+      return 'C';
+    case 0x00C8:
+    case 0x00C9:
+    case 0x00CA:
+    case 0x00CB:
+      return 'E';
+    case 0x00CC:
+    case 0x00CD:
+    case 0x00CE:
+    case 0x00CF:
+      return 'I';
+    case 0x00D0:
+    case 0x00DE:
+      return 'T';
+    case 0x00D1:
+      return 'N';
+    case 0x00D2:
+    case 0x00D3:
+    case 0x00D4:
+    case 0x00D5:
+    case 0x00D6:
+    case 0x00D8:
+      return 'O';
+    case 0x00D9:
+    case 0x00DA:
+    case 0x00DB:
+    case 0x00DC:
+      return 'U';
+    case 0x00DD:
+      return 'Y';
+    case 0x00DF:
+      return 's';
+    case 0x00E0:
+    case 0x00E1:
+    case 0x00E2:
+    case 0x00E3:
+    case 0x00E4:
+    case 0x00E5:
+    case 0x00E6:
+      return 'a';
+    case 0x00E7:
+      return 'c';
+    case 0x00E8:
+    case 0x00E9:
+    case 0x00EA:
+    case 0x00EB:
+      return 'e';
+    case 0x00EC:
+    case 0x00ED:
+    case 0x00EE:
+    case 0x00EF:
+      return 'i';
+    case 0x00F1:
+      return 'n';
+    case 0x00F2:
+    case 0x00F3:
+    case 0x00F4:
+    case 0x00F5:
+    case 0x00F6:
+    case 0x00F8:
+      return 'o';
+    case 0x00F9:
+    case 0x00FA:
+    case 0x00FB:
+    case 0x00FC:
+      return 'u';
+    case 0x00FD:
+    case 0x00FF:
+      return 'y';
+    case 0x00FE:
+    case 0x00F0:
+      return 't';
+    case 0x0152:
+      return 'O';
+    case 0x0153:
+      return 'o';
+    default:
+      return '?';
+  }
 }
 
 void put8(uint8_t* out, size_t capacity, size_t& position, uint8_t value) {
@@ -129,6 +233,7 @@ bool Machine::load(uint8_t* story, size_t size, uint8_t* pristine, size_t pristi
   // routine there, and this core does not run V6.
   initialPc_ = read16(kHeaderInitialPc);
 
+  buildZSCIIMap();
   applyInterpreterHeader();
 
   resetState();
@@ -198,12 +303,6 @@ uint16_t Machine::read16(const uint32_t address) const {
   return static_cast<uint16_t>((static_cast<uint16_t>(story_[address]) << 8) | story_[address + 1]);
 }
 
-uint32_t Machine::read24(const uint32_t address) const {
-  if (address + 2 >= storySize_) return 0;
-  return (static_cast<uint32_t>(story_[address]) << 16) | (static_cast<uint32_t>(story_[address + 1]) << 8) |
-         story_[address + 2];
-}
-
 void Machine::write8(const uint32_t address, const uint8_t value) {
   if (!inDynamic(address)) {
     setError("Story wrote outside dynamic memory");
@@ -230,6 +329,34 @@ void Machine::applyInterpreterHeader() {
   write8(kHeaderScreenWidth, kUpperCols);
   write8(kHeaderStandardRevision, 1);
   write8(kHeaderStandardRevision + 1, 1);
+}
+
+void Machine::buildZSCIIMap() {
+  for (int i = 0; i < 256; ++i) zsciiMap_[i] = '?';
+  zsciiMap_[0] = ' ';
+  zsciiMap_[9] = ' ';
+  zsciiMap_[10] = '\n';
+  zsciiMap_[13] = '\n';
+  for (int i = 32; i <= 126; ++i) zsciiMap_[i] = static_cast<char>(i);
+  for (int i = 0; i < 69; ++i) zsciiMap_[155 + i] = approxUnicode(kDefaultUnicode[i]);
+
+  if (version_ < 5) return;
+  const uint32_t extension = read16(kHeaderExtension);
+  if (extension != 0 && extension + 7 < storySize_) {
+    const uint32_t extensionWords = read16(extension);
+    if (extensionWords >= 3) {
+      const uint32_t unicodeTable = read16(extension + 6);
+      if (unicodeTable != 0 && unicodeTable < storySize_) {
+        const int count = read8(unicodeTable);
+        for (int i = 0; i < count && 155 + i <= 251; ++i) {
+          const uint32_t entry = unicodeTable + 1 + static_cast<uint32_t>(i) * 2;
+          if (entry + 1 >= storySize_) break;
+          const uint16_t code = read16(entry);
+          if (code != 0) zsciiMap_[155 + i] = approxUnicode(code);
+        }
+      }
+    }
+  }
 }
 
 void Machine::setError(const char* message) {
@@ -302,7 +429,7 @@ uint16_t Machine::popStack() {
 
 void Machine::writeZSCII(char* out, const size_t outCapacity, size_t& used, const uint8_t zscii) const {
   if (used + 1 >= outCapacity) return;
-  out[used++] = zsciiToChar(zscii);
+  out[used++] = zsciiMap_[zscii];
 }
 
 uint32_t Machine::decodeTextDepth(const uint32_t address, char* out, const size_t outCapacity, const int depth) const {
@@ -419,10 +546,6 @@ void Machine::appendTranscriptChar(const char c) {
   transcript_[transcriptLength_] = '\0';
 }
 
-void Machine::appendTranscript(const char* text, const size_t length) {
-  for (size_t i = 0; i < length; ++i) appendTranscriptChar(text[i]);
-}
-
 void Machine::clearTranscript() {
   transcriptLength_ = 0;
   transcript_[0] = '\0';
@@ -465,7 +588,7 @@ void Machine::putUpperChar(const char c) {
 }
 
 void Machine::printChar(const uint8_t zscii) {
-  const char c = zsciiToChar(zscii);
+  const char c = zsciiMap_[zscii];
 
   if (memoryStreamAddress_ != 0) {
     const uint32_t address = memoryStreamAddress_ + 2u + static_cast<uint32_t>(memoryStreamCount_) * 2u;
@@ -1660,7 +1783,12 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
     }
     case 0x0B:
       window_ = operands[0] == 1 ? Window::Upper : Window::Lower;
-      if (window_ == Window::Upper && upperHeight_ <= 0) upperHeight_ = 1;
+      if (window_ == Window::Upper) {
+        if (upperHeight_ <= 0) upperHeight_ = 1;
+        // Selecting the upper window always puts its cursor back at (1,1).
+        upperRow_ = 0;
+        upperColumn_ = 0;
+      }
       return status_;
     case 0x0C:
       callRoutine(operands[0], operands + 1, operandCount - 1, storeVariable, false);
@@ -1682,7 +1810,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
       return status_;
     }
     case 0x0E:
-      if (operands[0] == 1 && window_ == Window::Upper && upperRow_ >= 0 && upperRow_ < kUpperRows) {
+      if (operands[0] == 1 && window_ == Window::Upper && upperRow_ >= 0 && upperRow_ < upperHeight_ &&
+          upperRow_ < kUpperRows) {
         const int start = upperColumn_;
         if (start < kUpperCols) {
           std::memset(upper_[upperRow_] + start, ' ', static_cast<size_t>(kUpperCols - start));
@@ -1942,13 +2071,11 @@ RunStatus Machine::executeExtended(const int opcode, const uint16_t* operands, c
     case 0x0A:
       if (hasStore) storeVar(storeVariable, 0);
       return status_;
-    case 0x0B:
-      if (operands[0] >= 32 && operands[0] <= 126) {
-        printChar(static_cast<uint8_t>(operands[0]));
-      } else {
-        printChar('?');
-      }
+    case 0x0B: {
+      const char c = approxUnicode(operands[0]);
+      printChar(static_cast<uint8_t>(c));
       return status_;
+    }
     case 0x0C: {
       const uint16_t character = operands[0];
       storeVar(storeVariable, character >= 32 && character <= 126 ? 3 : 0);
@@ -2086,8 +2213,10 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
   bool haveHeader = false;
   bool haveMemory = false;
   bool haveStacks = false;
+  const uint8_t* memorySource = nullptr;
+  size_t memoryLength = 0;
+  bool memoryCompressed = false;
   savedPc = 0;
-  Frame restoredFrames[kMaxFrames];
   int restoredCount = 0;
 
   size_t position = 12;
@@ -2107,30 +2236,16 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
       haveHeader = true;
     } else if (std::memcmp(id, "UMem", 4) == 0) {
       if (length != staticBase_) return false;
-      std::memcpy(story_, data + body, staticBase_);
+      // Validation only; memory is written after every chunk checks out.
+      memorySource = data + body;
+      memoryLength = length;
+      memoryCompressed = false;
       haveMemory = true;
     } else if (std::memcmp(id, "CMem", 4) == 0) {
       if (pristine_ == nullptr) return false;
-      size_t produced = 0;
-      size_t read = 0;
-      while (produced < staticBase_ && read < length) {
-        const uint8_t byte = data[body + read++];
-        if (byte != 0) {
-          story_[produced] = static_cast<uint8_t>(byte ^ pristine_[produced]);
-          ++produced;
-        } else {
-          if (read >= length) break;
-          const int runLength = data[body + read++] + 1;
-          for (int i = 0; i < runLength && produced < staticBase_; ++i) {
-            story_[produced] = pristine_[produced];
-            ++produced;
-          }
-        }
-      }
-      while (produced < staticBase_) {
-        story_[produced] = pristine_[produced];
-        ++produced;
-      }
+      memorySource = data + body;
+      memoryLength = length;
+      memoryCompressed = true;
       haveMemory = true;
     } else if (std::memcmp(id, "Stks", 4) == 0) {
       size_t cursor = body;
@@ -2149,7 +2264,7 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
         if (cursor + needed > end) return false;
         if (!first) {
           if (restoredCount >= kMaxFrames) return false;
-          Frame& frame = restoredFrames[restoredCount++];
+          Frame& frame = restoreFrames_[restoredCount++];
           frame = Frame{};
           frame.returnPc = returnPc;
           frame.discardResult = (flags & 0x10u) != 0;
@@ -2175,8 +2290,35 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
 
   if (!haveHeader || !haveMemory || !haveStacks || restoredCount <= 0) return false;
   if (savedPc >= storySize_) return false;
+
+  // Everything validated. Only now touch the running machine: a rejected
+  // restore leaves the game exactly as it was.
+  if (!memoryCompressed) {
+    std::memcpy(story_, memorySource, staticBase_);
+  } else {
+    size_t produced = 0;
+    size_t read = 0;
+    while (produced < staticBase_ && read < memoryLength) {
+      const uint8_t byte = memorySource[read++];
+      if (byte != 0) {
+        story_[produced] = static_cast<uint8_t>(byte ^ pristine_[produced]);
+        ++produced;
+      } else {
+        if (read >= memoryLength) break;
+        const int runLength = memorySource[read++] + 1;
+        for (int i = 0; i < runLength && produced < staticBase_; ++i) {
+          story_[produced] = pristine_[produced];
+          ++produced;
+        }
+      }
+    }
+    while (produced < staticBase_) {
+      story_[produced] = pristine_[produced];
+      ++produced;
+    }
+  }
   frameCount_ = restoredCount;
-  for (int i = 0; i < restoredCount; ++i) frames_[i] = restoredFrames[i];
+  for (int i = 0; i < restoredCount; ++i) frames_[i] = restoreFrames_[i];
   status_ = RunStatus::Ok;
   if (applyRestore) {
     if (!applyResume(savedPc)) return false;
@@ -2208,7 +2350,7 @@ bool Machine::autoSave() {
   uint8_t* buffer = saveScratch_;
   size_t position = 0;
   putAscii(buffer, saveScratchCapacity_, position, "CRZA");
-  put8(buffer, saveScratchCapacity_, position, 1);
+  put8(buffer, saveScratchCapacity_, position, 2);
   put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(waiting_));
   put16(buffer, saveScratchCapacity_, position, 0);
   const uint32_t resumePc = waiting_ != WaitState::None ? inputInstructionPc_ : pc_;
@@ -2224,6 +2366,17 @@ bool Machine::autoSave() {
   buffer[position + 2] = static_cast<uint8_t>(imageLength >> 8);
   buffer[position + 3] = static_cast<uint8_t>(imageLength);
   position += 4 + imageLength;
+  // Keep the screen too, so resuming shows the conversation and upper window
+  // that were there when the app closed.
+  put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(transcriptLength_));
+  putBytes(buffer, saveScratchCapacity_, position, reinterpret_cast<const uint8_t*>(transcript_), transcriptLength_);
+  put8(buffer, saveScratchCapacity_, position, transcriptTrimmed_ ? 1 : 0);
+  put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(upperHeight_));
+  put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(upperRow_));
+  put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(upperColumn_));
+  put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(window_));
+  putBytes(buffer, saveScratchCapacity_, position, reinterpret_cast<const uint8_t*>(upper_), sizeof(upper_));
+  if (position > saveScratchCapacity_) return false;
   return host_->writeSave(buffer, position, true);
 }
 
@@ -2232,7 +2385,8 @@ bool Machine::autoRestore() {
   size_t bytes = 0;
   if (!host_->readSave(saveScratch_, saveScratchCapacity_, bytes, true)) return false;
   if (bytes < 32 || std::memcmp(saveScratch_, "CRZA", 4) != 0) return false;
-  if (saveScratch_[4] != 1) return false;
+  const uint8_t format = saveScratch_[4];
+  if (format != 1 && format != 2) return false;
   const uint8_t wait = saveScratch_[5];
   const uint32_t textAddress = get32(saveScratch_, bytes, 8);
   const uint32_t parseAddress = get32(saveScratch_, bytes, 12);
@@ -2241,8 +2395,35 @@ bool Machine::autoRestore() {
   const uint32_t resumePc = get32(saveScratch_, bytes, 24);
   const uint32_t imageLength = get32(saveScratch_, bytes, 28);
   if (imageLength == 0 || 32u + imageLength > bytes) return false;
+  size_t screenPosition = 32u + imageLength;
+  uint32_t screenTranscriptLength = 0;
+  if (format >= 2) {
+    if (screenPosition + 4 > bytes) return false;
+    screenTranscriptLength = get32(saveScratch_, bytes, screenPosition);
+    screenPosition += 4;
+    const size_t screenBytes = 1 + 1 + 4 + 4 + 1 + sizeof(upper_);
+    if (screenTranscriptLength >= kTranscriptCap ||
+        screenPosition + screenTranscriptLength + screenBytes > bytes) {
+      return false;
+    }
+  }
   uint32_t savedPc = 0;
   if (!parseImage(saveScratch_ + 32, imageLength, savedPc, false)) return false;
+  if (format >= 2) {
+    size_t position = screenPosition;
+    std::memcpy(transcript_, saveScratch_ + position, screenTranscriptLength);
+    transcript_[screenTranscriptLength] = '\0';
+    transcriptLength_ = screenTranscriptLength;
+    position += screenTranscriptLength;
+    transcriptTrimmed_ = saveScratch_[position++] != 0;
+    upperHeight_ = std::clamp<int>(saveScratch_[position++], 0, kUpperRows);
+    upperRow_ = std::clamp<int>(static_cast<int32_t>(get32(saveScratch_, bytes, position)), 0, kUpperRows - 1);
+    position += 4;
+    upperColumn_ = std::clamp<int>(static_cast<int32_t>(get32(saveScratch_, bytes, position)), 0, kUpperCols - 1);
+    position += 4;
+    window_ = saveScratch_[position++] == 1 ? Window::Upper : Window::Lower;
+    std::memcpy(upper_, saveScratch_ + position, sizeof(upper_));
+  }
   pc_ = resumePc;
   inputTextAddress_ = textAddress;
   inputParseAddress_ = parseAddress;

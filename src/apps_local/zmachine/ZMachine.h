@@ -39,7 +39,7 @@ class Machine {
   // A Z-machine stack is bounded in practice; these are generous for story
   // files that are not deliberately pathological. The per-frame evaluation
   // stack is what push/pull uses.
-  static constexpr int kMaxFrames = 24;
+  static constexpr int kMaxFrames = 32;
   static constexpr int kMaxEval = 256;
   static constexpr int kMaxLocals = 15;
   static constexpr int kUpperRows = 24;
@@ -122,7 +122,6 @@ class Machine {
   // --- memory --------------------------------------------------------------
   uint8_t read8(uint32_t address) const;
   uint16_t read16(uint32_t address) const;
-  uint32_t read24(uint32_t address) const;
   void write8(uint32_t address, uint8_t value);
   void write16(uint32_t address, uint16_t value);
   bool inDynamic(uint32_t address) const;
@@ -139,7 +138,6 @@ class Machine {
   void printText(uint32_t address);
   void printChar(uint8_t zscii);
   void printCString(const char* text);
-  void appendTranscript(const char* text, size_t length);
   void appendTranscriptChar(char c);
   void clearUpper();
   void putUpperChar(char c);
@@ -189,6 +187,7 @@ class Machine {
   bool applyResume(uint32_t savedPc);
   void setError(const char* message);
   void applyInterpreterHeader();
+  void buildZSCIIMap();
 
   // --- story ---------------------------------------------------------------
   uint8_t* story_ = nullptr;
@@ -208,6 +207,7 @@ class Machine {
   uint32_t abbreviationsAddress_ = 0;
 
   Frame frames_[kMaxFrames];
+  Frame restoreFrames_[kMaxFrames];
   int frameCount_ = 0;
   Window window_ = Window::Lower;
   int upperHeight_ = 0;
@@ -239,9 +239,9 @@ class Machine {
 
   uint8_t currentFont_ = 1;
   uint32_t randomState_ = 1;
-  bool forceBranch_ = false;
   RunStatus status_ = RunStatus::Ok;
   char error_[96] = {};
+  char zsciiMap_[256] = {};
 };
 
 }  // namespace zmachine

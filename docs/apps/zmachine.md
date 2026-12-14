@@ -27,9 +27,9 @@ per character.
 after the whole story file: `Zork.z5` saves as `Zork.z5.qzl`. The interpreter
 also writes `Zork.z5.auto.qzl` when the app closes or the device sleeps, and resumes
 from it the next time that story is opened. The autosave keeps the read
-instruction pending, so a resume asks for the next command rather than
-continuing with an input that never happened. A story with no autosave opens at
-its beginning.
+instruction pending and restores the transcript and upper window, so a resume
+asks for the next command and looks as it did. A story with no autosave opens
+at its beginning.
 
 ## Memory and the core
 
@@ -44,6 +44,8 @@ files it generates itself, so no copyrighted story file is in the tree.
 The interpreter implements the standard V3/V5/V8 opcodes for text, objects,
 properties, the dictionary, the stack, the screen windows and saves. Sound,
 pictures, mouse input, menus and the V6 window model are not implemented; a
-story that needs them still runs, ignoring the effect. `save_undo` and
-`restore_undo` report failure rather than keeping a second copy of dynamic
-memory in RAM.
+story that needs them still runs, ignoring the effect. `catch`/`throw` are not
+implemented, and `save_undo`/`restore_undo` report failure rather than keeping a
+second copy of dynamic memory in RAM. Characters from the Unicode translation
+table are shown as readable ASCII approximations, so accented letters lose
+their marks on the one-bit panel.

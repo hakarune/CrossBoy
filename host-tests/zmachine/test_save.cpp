@@ -109,6 +109,19 @@ void testV5SaveAndRestore() {
   CHECK(second.machine.run() == zmachine::RunStatus::Quit);
   CHECK(std::string(second.machine.transcript()) == "RESTORED\n41\n");
 
+  // A rejected restore must not have copied half of memory into the running
+  // game. The UMem chunk parses before Stks, so truncating Stks exercises the
+  // deferred-write path.
+  Fixture victim(story);
+  CHECK(victim.load());
+  CHECK(victim.machine.run() == zmachine::RunStatus::Quit);
+  CHECK(victim.machine.peekWord(0x400) == 99);
+  std::vector<uint8_t> broken = first.host.save;
+  broken.resize(broken.size() - 8);
+  CHECK(!victim.machine.restoreImage(broken.data(), broken.size()));
+  CHECK(victim.machine.peekWord(0x400) == 99);
+  CHECK(victim.machine.status() == zmachine::RunStatus::Quit);
+
   // A short buffer is a failed save, not a truncated file.
   uint8_t small[32] = {};
   CHECK(first.machine.saveImage(small, sizeof(small)) == 0);
@@ -171,6 +184,15 @@ void testAutoSaveKeepsTheReadWaiting() {
   story.data[0x700] = 40;
   story.data[0x720] = 8;
   zmtest::Code code(story.data, zmtest::kCode, 5);
+  code.op0(0x02);
+  code.text("READY");
+  code.op0(0x0B);
+  code.var(0x0A, {1}, {2});        // split_window 2
+  code.var(0x0B, {1}, {1});        // set_window 1
+  code.var(0x0F, {1, 1}, {1, 1});  // set_cursor 1,1
+  code.op0(0x02);
+  code.text("STATUS");
+  code.var(0x0B, {1}, {0});        // set_window 0
   code.var(0x04, {0, 0}, {0x700, 0x720});  // aread
   code.store(0x10);                         // -> local 0
   code.op0(0x02);
@@ -187,16 +209,20 @@ void testAutoSaveKeepsTheReadWaiting() {
   CHECK(!first.host.autoSave.empty());
   CHECK(first.host.autoSave[0] == 'C' && first.host.autoSave[1] == 'R' && first.host.autoSave[2] == 'Z' &&
         first.host.autoSave[3] == 'A');
+  CHECK(first.host.autoSave[4] == 2);
 
   Fixture second(story);
   CHECK(second.load());
   second.host.autoSave = first.host.autoSave;
   CHECK(second.machine.autoRestore());
+  CHECK(std::string(second.machine.transcript()) == "READY\n");
+  CHECK(std::string(second.machine.upperLine(0)) == "STATUS");
+  CHECK(second.machine.upperHeight() == 2);
   // Resuming re-enters the read opcode: the story asks for a command again
   // rather than continuing with an input that never happened.
   CHECK(second.machine.run() == zmachine::RunStatus::NeedLine);
   CHECK(second.machine.submitLine("look") == zmachine::RunStatus::Quit);
-  CHECK(std::string(second.machine.transcript()).find("TURN") != std::string::npos);
+  CHECK(std::string(second.machine.transcript()).find("READY\nlook\nTURN") != std::string::npos);
   CHECK(second.machine.peek(0x702) == 'l');
 
   // A corrupt autosave is refused rather than half loaded.

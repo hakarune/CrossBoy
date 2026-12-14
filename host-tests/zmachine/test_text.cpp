@@ -61,6 +61,11 @@ void testPrintAndAlphabets() {
   Runner runner(3);
   runner.story.data[0x400] = 0;
   runner.story.data[0x401] = 1;  // global 0: the room, for the status line
+  runner.story.data[0x402] = 0;
+  runner.story.data[0x403] = 42;  // global 1: score
+  runner.story.data[0x404] = 0;
+  runner.story.data[0x405] = 7;  // global 2: moves
+  runner.story.data[0x01] = 0x02;  // flags 1 bit 1: a time game
   zmtest::Code code(runner.story.data, zmtest::kCode, 3);
   code.op0(0x02);
   code.text("Hello ");
@@ -96,6 +101,9 @@ void testPrintAndAlphabets() {
   char room[64];
   runner.machine.statusRoom(room, sizeof(room));
   CHECK(std::strcmp(room, "Test Room") == 0);
+  CHECK(runner.machine.statusScore() == 42);
+  CHECK(runner.machine.statusMoves() == 7);
+  CHECK(runner.machine.isTimeGame());
 }
 
 void testDictionaryAndTokens() {
@@ -122,6 +130,33 @@ void testDictionaryAndTokens() {
   CHECK(runner.machine.peek(0x728) == 4);
   CHECK(runner.machine.peek(0x729) == 6);
   CHECK(std::string(runner.machine.transcript()).find("take lamp") != std::string::npos);
+}
+
+void testUnicodeTranslationTable() {
+  Runner runner(5);
+  // Header extension at 0x0C00 with word 3 pointing at the Unicode table.
+  runner.story.data[0x36] = 0x0C;
+  runner.story.data[0x37] = 0x00;
+  runner.story.data[0x0C00] = 0x00;
+  runner.story.data[0x0C01] = 0x03;
+  runner.story.data[0x0C06] = 0x0C;
+  runner.story.data[0x0C07] = 0x10;
+  runner.story.data[0x0C10] = 70;  // ZSCII 155 through 224
+  for (int i = 0; i < 70; ++i) {
+    runner.story.data[0x0C11 + i * 2] = 0x00;
+    runner.story.data[0x0C11 + i * 2 + 1] = 0x00;
+  }
+  runner.story.data[0x0C11 + 69 * 2] = 0x00;  // ZSCII 224 = U+00A9, copyright
+  runner.story.data[0x0C11 + 69 * 2 + 1] = 0xA9;
+  zmtest::Code code(runner.story.data, zmtest::kCode, 5);
+  code.var(0x05, {1}, {155});  // default umlaut, transliterated
+  code.var(0x05, {1}, {224});  // story-specific copyright sign
+  code.op0(0x0A);
+  code.finish();
+  zmtest::finishStory(runner.story, zmtest::kCode);
+  CHECK(runner.load());
+  CHECK(runner.start() == zmachine::RunStatus::Quit);
+  CHECK(std::string(runner.machine.transcript()) == "ac");
 }
 
 void testTokeniseFlagAppendsAndLeavesUnknownAlone() {
@@ -242,6 +277,7 @@ int main() {
   testDictionaryAndTokens();
   testSeparatorsAreTokens();
   testV3TextBufferFitsItsLengthByte();
+  testUnicodeTranslationTable();
   testTokeniseFlagAppendsAndLeavesUnknownAlone();
   testV5ObjectNamesAndLowercaseInput();
   testVersion8Runs();
