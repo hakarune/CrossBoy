@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Turn Applesauce A2R flux captures into disk images the APPLE II app plays.
+
+    python3 tools_local/apple2/a2r2disk.py [options] INPUT...
+
+INPUT is an .a2r file, a .zip holding one or more of them, or a folder to
+search for both. Each A2R becomes one image beside its input (or in --out):
+
+  NAME.dsk  when every sector of all 35 tracks reads with a good checksum.
+            Small, and the game can save to it.
+  NAME.nib  otherwise: one revolution of each track as raw disk bytes, so
+            nonstandard formats and simple copy protection survive. The
+            emulator reads it but cannot save to it.
+
+Only 5.25" A2R 2.x and 3.x files are read, and only whole tracks 0-34: data
+on half or quarter tracks, timing-based protection and 13-sector (DOS 3.2)
+disks do not survive the trip, and the script says so when it sees them.
+Python 3 standard library only; nothing is fetched or sent anywhere.
+
+The A2R layout follows Applesauce's published A2R 2.x and 3.x specs.
+"""
+import argparse
+import os
+import re
+import sys
+import zipfile
+
+TRACKS = 35
+SECTORS = 16
+SECTOR_BYTES = 256
+DSK_BYTES = TRACKS * SECTORS * SECTOR_BYTES  # 143,360
+NIB_TRACK = 6656
+NIB_BYTES = TRACKS * NIB_TRACK  # 232,960
+CELL_NS = 4000.0  # one bit cell on a 5.25" Apple disk
+ROTATION_NS = 200_000_000.0  # 300 rpm, when a capture gives no better figure
+MAX_NAME = 60  # the app's library takes names of up to 64 characters
+
+# Physical sector -> logical sector in a DOS-order image; the same table the
+# emulator uses (DiskII::kDosOrder), so a .dsk round-trips through it.
+DOS_ORDER = (0x0, 0x7, 0xE, 0x6, 0xD, 0x5, 0xC, 0x4, 0xB, 0x3, 0xA, 0x2, 0x9, 0x1, 0x8, 0xF)
+
+WRITE62 = bytes.fromhex(
+    "96979A9B9D9E9FA6A7ABACADAEAFB2B3B4B5B6B7B9BABBBCBDBEBFCBCDCECFD3"
+    "D6D7D9DADBDCDDDEDFE5E6E7E9EAEBECEDEEEFF2F3F4F5F6F7F9FAFBFCFDFEFF")
+assert len(WRITE62) == 64
+READ62 = [0xFF] * 256
+for _i, _b in enumerate(WRITE62):
+    READ62[_b] = _i
+
+
+class A2RError(Exception):
+    pass
+
+
+# --- A2R parsing --------------------------------------------------------------
+
+class Capture:
+    """One flux capture of one location: transition deltas in ticks."""
+
+    def __init__(self, location, kind, data, tick_ns, rotation_ticks, solved=False):
+        self.location = location
+        self.kind = kind  # 1 timing, 2 bits, 3 xtiming
+        self.data = data
+        self.tick_ns = tick_ns
+        self.rotation_ticks = rotation_ticks  # 0 when unknown
+        self.solved = solved  # SLVD: exactly one revolution, already looped
+
+
+class A2R:
+    def __init__(self):
+        self.version = 0
+        self.drive_type = 0
+        self.write_protected = False
+        self.captures = []
+        self.meta = {}
+
+
+def _u16(b, o):
+    return b[o] | (b[o + 1] << 8)
+
+
+def _u32(b, o):
+    return b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)
+
+
+def parse_a2r(blob):
+    if len(blob) < 16 or blob[4:8] != b"\xff\x0a\x0d\x0a":
+        raise A2RError("not an A2R file (bad header)")
+    magic = blob[0:4]
+    if magic == b"A2R2":
+        version = 2
+    elif magic == b"A2R3":
+        version = 3
+    else:
+        raise A2RError(f"unknown A2R version {magic!r}")
+    a2r = A2R()
+    a2r.version = version
+    pos = 8
+    while pos + 8 <= len(blob):
+        cid = blob[pos:pos + 4]
+        size = _u32(blob, pos + 4)
+        body = blob[pos + 8:pos + 8 + size]
+        if len(body) < size:
+            raise A2RError(f"chunk {cid!r} runs past the end of the file")
+        pos += 8 + size
+        if cid == b"INFO":
+            if len(body) < 36:
+                raise A2RError("INFO chunk too short")
+            a2r.drive_type = body[33]
+            a2r.write_protected = body[34] == 1
+        elif cid == b"STRM" and version == 2:
+            _parse_strm(body, a2r)
+        elif cid == b"RWCP" and version == 3:
+            _parse_rwcp(body, a2r)
+        elif cid == b"SLVD" and version == 3:
+            _parse_slvd(body, a2r)
+        elif cid == b"META":
+            for line in body.decode("utf-8", "replace").splitlines():
+                if "\t" in line:
+                    k, v = line.split("\t", 1)
+                    a2r.meta[k.strip()] = v.strip()
+    if a2r.drive_type != 1:
+        raise A2RError(f"not a 5.25-inch single-sided capture (drive type {a2r.drive_type})")
+    return a2r
+
+
+def _parse_strm(b, a2r):
+    o = 0
+    while o < len(b):
+        loc = b[o]
+        if loc == 0xFF:
+            break
+        if o + 10 > len(b):
+            raise A2RError("STRM capture header cut short")
+        kind = b[o + 1]
+        length = _u32(b, o + 2)
+        loop = _u32(b, o + 6)
+        data = b[o + 10:o + 10 + length]
+        o += 10 + length
+        a2r.captures.append(Capture(loc, kind, data, 125.0, loop))
+
+
+def _parse_rwcp(b, a2r):
+    if len(b) < 16:
+        raise A2RError("RWCP chunk too short")
+    tick_ns = _u32(b, 1) / 1000.0
+    hard = 0
+    o = 16
+    while o < len(b):
+        mark = b[o]
+        if mark == 0x58:
+            break
+        if mark != 0x43:
+            raise A2RError(f"RWCP capture mark {mark:#x} is not 'C'")
+        kind = b[o + 1]
+        loc = _u16(b, o + 2)
+        n = b[o + 4]
+        idx = [_u32(b, o + 5 + 4 * i) for i in range(n)]
+        o += 5 + 4 * n
+        length = _u32(b, o)
+        data = b[o + 4:o + 4 + length]
+        o += 4 + length
+        rot = idx[hard] if len(idx) > hard else 0
+        a2r.captures.append(Capture(loc, kind, data, tick_ns, rot))
+
+
+def _parse_slvd(b, a2r):
+    if len(b) < 16:
+        return
+    tick_ns = _u32(b, 1) / 1000.0
+    o = 16
+    while o < len(b):
+        mark = b[o]
+        if mark == 0x58:
+            break
+        if mark != 0x54:
+            return  # not understood: fall back to the raw captures
+        loc = _u16(b, o + 1)
+        n = b[o + 11]
+        o += 12 + 4 * n
+        length = _u32(b, o)
+        data = b[o + 4:o + 4 + length]
+        o += 4 + length
+        a2r.captures.append(Capture(loc, 1, data, tick_ns, 0, solved=True))
+
+
+# --- flux -> bits -> disk bytes ----------------------------------------------
+
+def flux_deltas(data):
+    """Unpack the 255-continuation encoding into tick counts."""
+    out = []
+    acc = 0
+    for v in data:
+        acc += v
+        if v != 255:
+            out.append(acc)
+            acc = 0
+    return out
+
+
+def bits_from_flux(deltas, tick_ns):
+    """Bit cells from transition spacing, with a slow clock that follows the
+    drive's speed. Returns (bits bytearray, end time of each bit in ticks)."""
+    nominal = CELL_NS / tick_ns
+    cell = nominal
+    lo, hi = nominal * 0.88, nominal * 1.12
+    bits = bytearray()
+    times = []
+    t = 0
+    acc = 0
+    for d in deltas:
+        t += d
+        acc += d
+        if acc < cell * 0.5:
+            continue  # a glitch shorter than half a cell joins the next one
+        n = int(acc / cell + 0.5)
+        if n <= 3:
+            cell += (acc / n - cell) * 0.05
+            cell = lo if cell < lo else hi if cell > hi else cell
+        if n > 40:
+            n = 40  # an unformatted stretch: the zeros carry nothing
+        bits.extend(b"\x00" * (n - 1))
+        bits.append(1)
+        times.extend([t] * n)
+        acc = 0
+    return bits, times
+
+
+def bits_from_bitstream(data):
+    bits = bytearray()
+    for byte in data:
+        for k in range(7, -1, -1):
+            bits.append((byte >> k) & 1)
+    return bits, list(range(len(bits)))
+
+
+def nibbles_from_bits(bits, times):
+    """The Disk II's latch: shift bits in, and a byte is done when its top bit
+    is set. Leading zeros (self-sync padding) fall out by themselves."""
+    nibs = bytearray()
+    ntimes = []
+    reg = 0
+    for i, b in enumerate(bits):
+        reg = ((reg << 1) | b) & 0xFF
+        if reg & 0x80:
+            nibs.append(reg)
+            ntimes.append(times[i])
+            reg = 0
+    return bytes(nibs), ntimes
+
+
+def capture_nibbles(cap):
+    if cap.kind == 2:
+        bits, times = bits_from_bitstream(cap.data)
+    else:
+        bits, times = bits_from_flux(flux_deltas(cap.data), cap.tick_ns)
+    return nibbles_from_bits(bits, times)
+
+
+# --- sectors -----------------------------------------------------------------
+
+def decode62(field):
+    buf = [0] * 342
+    prev = 0
+    for k in range(342):
+        v = READ62[field[k]]
+        if v == 0xFF:
+            return None
+        prev ^= v
+        buf[k] = prev
+    if READ62[field[342]] != prev:
+        return None
+    out = bytearray(256)
+    for i in range(256):
+        aux = (buf[i % 86] >> ((i // 86) * 2)) & 3
+        low = ((aux & 1) << 1) | ((aux & 2) >> 1)
+        out[i] = ((buf[86 + i] << 2) | low) & 0xFF
+    return bytes(out)
+
+
+def _get44(n, i):
+    return ((n[i] << 1) | 1) & n[i + 1]
+
+
+def find_sectors(nibs, track):
+    """Every sector on `track` whose address and data checksums are good:
+    {physical sector: 256 bytes}."""
+    found = {}
+    i = nibs.find(b"\xd5\xaa\x96")
+    while i >= 0 and i + 11 <= len(nibs):
+        vol, trk, sec, chk = (_get44(nibs, i + 3 + 2 * k) for k in range(4))
+        if (vol ^ trk ^ sec) == chk and trk == track and sec < SECTORS and sec not in found:
+            j = nibs.find(b"\xd5\xaa\xad", i + 11, i + 11 + 96)
+            if j >= 0 and j + 3 + 343 <= len(nibs):
+                data = decode62(nibs[j + 3:j + 3 + 343])
+                if data is not None:
+                    found[sec] = data
+        i = nibs.find(b"\xd5\xaa\x96", i + 3)
+    return found
+
+
+def one_revolution(nibs, ntimes, cap):
+    """NIB_TRACK bytes holding one turn of the disk, cut inside the longest run
+    of sync bytes so no sector is split at the seam."""
+    if not nibs:
+        return b"\xff" * NIB_TRACK
+    if cap.solved:
+        turn = nibs
+        s = _mid_longest_ff(turn, len(turn))
+        turn = turn[s:] + turn[:s]
+    else:
+        rot = cap.rotation_ticks if cap.rotation_ticks > 0 else ROTATION_NS / cap.tick_ns
+        last = ntimes[-1]
+        limit = len(nibs)
+        while limit > 0 and ntimes[limit - 1] > last - rot:
+            limit -= 1
+        if limit == 0:
+            turn = nibs  # less than one turn captured: take what there is
+        else:
+            s = _mid_longest_ff(nibs, limit)
+            e = s
+            while e < len(nibs) and ntimes[e] < ntimes[s] + rot:
+                e += 1
+            turn = nibs[s:e]
+    if len(turn) > NIB_TRACK:
+        turn = _shrink_sync(turn, len(turn) - NIB_TRACK)
+    return turn[:NIB_TRACK] + b"\xff" * (NIB_TRACK - len(turn[:NIB_TRACK]))
+
+
+def _mid_longest_ff(nibs, limit):
+    best, best_len, run_start, run = 0, 0, 0, 0
+    for i in range(limit):
+        if nibs[i] == 0xFF:
+            if run == 0:
+                run_start = i
+            run += 1
+            if run > best_len:
+                best, best_len = run_start, run
+        else:
+            run = 0
+    return best + best_len // 2
+
+
+def _shrink_sync(turn, excess):
+    """Drop sync bytes from the ends (the seam sits in a sync run) until the
+    turn fits a .nib track."""
+    t = bytearray(turn)
+    while excess > 0 and len(t) > 1 and t[-1] == 0xFF:
+        t.pop()
+        excess -= 1
+    while excess > 0 and len(t) > 1 and t[0] == 0xFF:
+        t.pop(0)
+        excess -= 1
+    return bytes(t)
+
+
+# --- one disk ------------------------------------------------------------------
+
+class Result:
+    def __init__(self):
+        self.image = b""
+        self.kind = ""
+        self.missing = {}  # track -> number of sectors not read
+        self.notes = []
+
+
+def convert(a2r, want=None):
+    by_track = {}
+    off_track = set()
+    for cap in a2r.captures:
+        if cap.location % 4 == 0 and cap.location // 4 < TRACKS:
+            by_track.setdefault(cap.location // 4, []).append(cap)
+        elif cap.kind != 2:
+            off_track.add(cap.location)
+    res = Result()
+    dsk = bytearray(DSK_BYTES)
+    nib = bytearray()
+    thirteen = 0
+    for t in range(TRACKS):
+        caps = by_track.get(t, [])
+        caps.sort(key=lambda c: (not c.solved, c.kind == 2))
+        merged = {}
+        best_turn, best_count = None, -1
+        for cap in caps:
+            nibs, ntimes = capture_nibbles(cap)
+            sectors = find_sectors(nibs, t)
+            thirteen += nibs.count(b"\xd5\xaa\xb5")
+            for s, d in sectors.items():
+                merged.setdefault(s, d)
+            if len(sectors) > best_count:
+                best_turn, best_count = one_revolution(nibs, ntimes, cap), len(sectors)
+        for s, d in merged.items():
+            o = (t * SECTORS + DOS_ORDER[s]) * SECTOR_BYTES
+            dsk[o:o + SECTOR_BYTES] = d
+        if len(merged) < SECTORS:
+            res.missing[t] = SECTORS - len(merged)
+        nib += best_turn if best_turn is not None else b"\xff" * NIB_TRACK
+    if thirteen and not any(t not in res.missing for t in range(TRACKS)):
+        res.notes.append("looks like a 13-sector DOS 3.2 disk, which needs a boot ROM the app does not use")
+    if off_track:
+        res.notes.append(f"{len(off_track)} half/quarter-track captures were left out")
+    if any(c.location // 4 >= TRACKS and c.location % 4 == 0 for c in a2r.captures):
+        res.notes.append("data past track 34 was left out")
+    kind = want or ("dsk" if not res.missing else "nib")
+    res.kind = kind
+    res.image = bytes(dsk) if kind == "dsk" else bytes(nib)
+    assert len(res.image) == (DSK_BYTES if kind == "dsk" else NIB_BYTES)
+    return res
+
+
+# --- files ---------------------------------------------------------------------
+
+def safe_stem(name):
+    stem = os.path.splitext(os.path.basename(name.replace("\\", "/")))[0]
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", stem).strip(" .")
+    stem = stem.lstrip(".") or "disk"
+    return stem[:MAX_NAME - 4].rstrip(" .")
+
+
+def sources(paths):
+    """(label, stem, output folder, bytes) for every A2R found under the inputs."""
+    for p in paths:
+        if os.path.isdir(p):
+            for root, _dirs, files in os.walk(p):
+                for f in sorted(files):
+                    if f.lower().endswith((".a2r", ".zip")):
+                        yield from sources([os.path.join(root, f)])
+        elif p.lower().endswith(".zip"):
+            with zipfile.ZipFile(p) as z:
+                members = [m for m in z.namelist() if m.lower().endswith(".a2r") and not m.startswith("__MACOSX")]
+                if not members:
+                    print(f"skip {p}: no .a2r inside")
+                for m in members:
+                    yield f"{p}:{m}", safe_stem(m), os.path.dirname(os.path.abspath(p)), z.read(m)
+        elif p.lower().endswith(".a2r"):
+            with open(p, "rb") as f:
+                yield p, safe_stem(p), os.path.dirname(os.path.abspath(p)), f.read()
+        else:
+            print(f"skip {p}: not an .a2r, .zip or folder")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("inputs", nargs="+", help=".a2r files, .zip files holding them, or folders")
+    ap.add_argument("--out", help="folder for the images (default: beside each input)")
+    ap.add_argument("--nib", action="store_true", help="always write .nib")
+    ap.add_argument("--dsk", action="store_true", help="always write .dsk, with unread sectors left as zeros")
+    ap.add_argument("--force", action="store_true", help="overwrite images that already exist")
+    args = ap.parse_args(argv)
+    want = "nib" if args.nib else "dsk" if args.dsk else None
+    made = failed = 0
+    for label, stem, folder, blob in sources(args.inputs):
+        try:
+            a2r = parse_a2r(blob)
+            res = convert(a2r, want)
+        except (A2RError, IndexError) as e:
+            print(f"FAIL {label}: {e}")
+            failed += 1
+            continue
+        out_dir = args.out or folder
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, f"{stem}.{res.kind}")
+        if os.path.exists(path) and not args.force:
+            print(f"skip {label}: {path} exists (--force to replace)")
+            continue
+        with open(path, "wb") as f:
+            f.write(res.image)
+        made += 1
+        title = a2r.meta.get("title")
+        line = f"{res.kind.upper()}  {path}"
+        if title:
+            line += f"  ({title})"
+        print(line)
+        if res.missing:
+            bad = ", ".join(f"{t}:{n}" for t, n in sorted(res.missing.items()))
+            print(f"      unread sectors (track:count): {bad}")
+        for note in res.notes:
+            print(f"      note: {note}")
+    print(f"{made} image(s) written, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -14,6 +14,7 @@
 #include "ShelfHidden.h"
 #include "ShelfState.h"
 #include "ShelfView.h"
+#include "apple2/Apple2Activity.h"
 #include "battleship/BattleshipActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
@@ -116,6 +117,8 @@ constexpr shelf::Item kGames[] = {
     {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
     {"FREECELL", &icon_freecell_32, &FreeCellActivity::create},
     {"TRAIN TRACKS", &icon_traintracks_32, &TrainTracksActivity::create},
+    // CrossRetro's Apple II+ emulator. Appended; the player supplies the ROMs.
+    {"APPLE II", &icon_apple2_32, &Apple2Activity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

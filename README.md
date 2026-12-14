@@ -3,7 +3,7 @@
 <p align="center">
   <strong>Retro games and old computers, on an e-reader.</strong><br>
   Firmware for the Xteink X4 Pro: everything CrossPoint reads and CrossPlay
-  plays, plus a Game Boy emulator, with more retro systems on the way.<br>
+  plays, plus Game Boy and Apple II emulators, with more retro systems on the way.<br>
   <em>Formerly CrossBoy (renamed 2026-12-13).</em>
 </p>
 
@@ -23,9 +23,9 @@ link added one thing:
 | --- | --- |
 | [**CrossPoint**](https://crosspointreader.com/) | made these devices good at **reading**: the EPUB engine, sync, the file browser |
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
-| **CrossRetro** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
+| **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **33 games and 11 apps**, six of the games
+Between them the shelf holds **34 games and 11 apps**, seven of the games
 CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
@@ -89,6 +89,51 @@ The emulation is **Peanut-GB** by Mahyar Koshkouei, with **Walnut-CGB** by
 Mr. Paul for Game Boy Color, both vendored unmodified. The app around them is
 ported from **Ink-boy** by thebitsworld. See
 [Credit and licence](#credit-and-licence).
+
+### An Apple II, with your own ROMs
+
+An Apple II+ with 64KB and a Disk II drive, for the slow, turn-based games of
+the late 70s and 80s: text adventures, strategy, simulations, BASIC programs.
+Put `.dsk`, `.do`, `.po` or `.nib` disk images (the 140KB 5.25-inch kind) in
+**`/Games/Apple2/`** on the SD card.
+
+**CrossRetro ships no Apple ROMs**: they are Apple's and copyrighted, so the
+emulator needs your own dumps in the same folder. Any `.rom` file of 12KB (or
+16KB) is taken as the Apple II+ ROM, and any `.rom` file of 256 bytes as the
+Disk II boot ROM; the names do not matter. With only the 12KB ROM the
+**APPLESOFT BASIC** row still works, at the `]` prompt with no disk.
+
+The picture is 280x192 drawn across the full width in portrait, dark on light
+like the reader, with a touch keyboard under it: letters and digits, a SYM
+layer for punctuation, and ESC, CTRL, SPACE, the arrows and RETURN. The two side
+keys are SPACE and RETURN. The screen refreshes only when the picture changes,
+so a game waiting for a key costs nothing. While the disk spins the machine
+runs as fast as it can, so a disk that took ten seconds to load on the real
+thing takes a second or two.
+
+Quitting, or the device going to sleep, saves the whole machine beside the
+disk (`OREGON.dsk` gets `OREGON.a2s`) and writes anything the program saved
+back into the disk image, so the next visit picks up where you left off. The
+menu also has SWAP DISK for games that come on several disks, RESET (the
+Ctrl-Reset key) and RESTART. Colour is drawn as the black-and-white monitors of
+the day showed it. Copy-protected originals are not supported; the `.dsk`
+images most archives carry are already unprotected.
+
+Applesauce flux captures (`.a2r`, often zipped) are converted on a computer
+first, with Python 3 and nothing else installed:
+
+```
+python3 tools_local/apple2/a2r2disk.py "Oregon Trail.zip"
+```
+
+It writes `Oregon Trail.dsk` beside the zip when every sector reads cleanly,
+and a `.nib` (raw disk bytes, which keep simple copy protection) when some do
+not. A folder can be given instead of a file. Protection that depends on
+half tracks or exact timing does not survive the conversion, so a few
+originals will not boot.
+
+The emulator (CPU, memory, Disk II, video and its text font) is CrossRetro's
+own, written for this firmware.
 
 ### Send files from a phone with LocalSend
 
@@ -230,6 +275,7 @@ leaving this page.
 | **Tic Tac Toe**  | Against the device at two strengths, or two of you passing it across.        |
 | **Hangman**      | Six lives and a word, from your own lists on the card or the built-in one.   |
 | **Game Boy**     | Your own .gb and .gbc dumps from `/Games/GB/`, saves beside them.            |
+| **Apple II**     | Apple II+ disk images from `/Games/Apple2/`, with your own ROMs.             |
 | **2048**         | Slide the tiles, merge the pairs, by swipe or by arrow.                      |
 | **Othello**      | Flip the line you outflank, against the device at two strengths.             |
 | **The Intercept** | inkle's short interrogation story: what you say decides how it ends.       |
@@ -548,6 +594,11 @@ Those cores are **Peanut-GB** by Mahyar Koshkouei
 **Walnut-CGB** by Mr. Paul ([Mr-PauI](https://github.com/Mr-PauI), MIT), both
 vendored unmodified. CrossRetro ships no ROMs; the app plays your own dumps from
 `/Games/GB/` on the card.
+
+The Apple II emulator is CrossRetro's own (GPL-3.0-or-later): the 6502, the
+memory map, the Disk II and the 5x7 text font were written for it, and no
+Apple code or character ROM is in the firmware. It needs your own ROM dumps in
+`/Games/Apple2/`.
 
 Trivia questions fetched on the device come from
 [Open Trivia DB](https://opentdb.com), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

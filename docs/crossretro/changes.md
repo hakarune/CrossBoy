@@ -70,6 +70,30 @@ freestanding screen builders, thin Activity. Registered on the shelf in
 | `ControllerStore.{h,cpp}` | per-controller persistence |
 | `GameBoyActivity.{h,cpp}` | the device glue; the Controllers screen, the lease lifecycle and the three-source input merge live here too |
 
+### The Apple II app (2026-12-13)
+
+An Apple II+ (48KB, a 16KB language card, a Disk II in slot 6), written for
+CrossRetro. No Apple code is in it: the player's own ROM dumps are read from
+`/Games/Apple2/`, found by size. Appended to `kGames[]` as APPLE II.
+
+| File | What |
+| --- | --- |
+| `apple2/Cpu6502.{h,cpp}` | the NMOS 6502: every documented opcode, decimal mode, the JMP (ind) page bug, LAX/SAX |
+| `apple2/DiskII.{h,cpp}` | nibblizing .dsk/.do/.po (6-and-2), the controller's soft switches, writes decoded back to sectors |
+| `apple2/Apple2Machine.{h,cpp}` | memory map, language card, keyboard queue, paddles, video switches, save states |
+| `apple2/Apple2Video.{h,cpp}` | text (own 5x7 font), lo-res as dithered greys, hi-res as mono dots |
+| `apple2/Apple2Keyboard.{h,cpp}` | the 280-to-480 picture mapping and the touch keyboard's layout |
+| `apple2/Apple2Library.{h,cpp}` | disk and ROM names, sizes, orderings, save-state paths |
+| `apple2/Apple2Screens.{h,cpp}` | disk list and in-game menu |
+| `apple2/Apple2Activity.{h,cpp}` | the device glue: emulator task on CPU 0, refresh-on-change, saving |
+
+`host-tests/apple2` runs all of it except the activity, with test programs in a
+ROM image the test builds; set `A2_FUNCTIONAL_TEST` to also run Klaus Dormann's
+6502 suite. The icon is drawn by `tools_local/toybox/apple2_icon.py`.
+`tools_local/apple2/a2r2disk.py` turns Applesauce `.a2r` flux captures (bare or
+zipped) into `.dsk`, or `.nib` when sectors do not read; `test_a2r.py` in the
+same suite checks it on A2R 2.x and 3.x files it builds.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

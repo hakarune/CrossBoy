@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Tests for tools_local/apple2/a2r2disk.py, on A2R files built here.
+
+A disk image is laid out the way the emulator's DiskII::nibblizeTrack lays it
+out (with real 10-bit sync bytes), turned into flux with a drifting drive speed
+and jitter, and packed as A2R 3.x and 2.x. The converter has to give the image
+back, sector for sector.
+"""
+import contextlib
+import io
+import os
+import random
+import struct
+import sys
+import tempfile
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tools_local", "apple2"))
+import a2r2disk as a  # noqa: E402
+
+checks = 0
+failed = 0
+
+
+def check(ok, label, detail=""):
+    global checks, failed
+    checks += 1
+    if not ok:
+        failed += 1
+        print(f"FAIL a2r  {label}  {detail}")
+
+
+# --- building A2R files -----------------------------------------------------------
+
+def encode62(data):
+    """A port of DiskII::encode62, so the tool is checked against the emulator's
+    own encoding and not against itself."""
+    def r2(v):
+        return ((v & 1) << 1) | ((v & 2) >> 1)
+    buf = []
+    for k in range(86):
+        v = r2(data[k] & 3) | (r2(data[k + 86] & 3) << 2)
+        if k + 172 < 256:
+            v |= r2(data[k + 172] & 3) << 4
+        buf.append(v)
+    buf += [d >> 2 for d in data]
+    out, prev = [], 0
+    for v in buf:
+        out.append(a.WRITE62[(v ^ prev) & 0x3F])
+        prev = v
+    out.append(a.WRITE62[prev & 0x3F])
+    return out
+
+
+def track_bits(image, t, corrupt=None):
+    """Bit cells of one revolution. corrupt=(sector) spoils that data field."""
+    bits = []
+
+    def byte(v):
+        bits.extend((v >> k) & 1 for k in range(7, -1, -1))
+
+    def sync(n):
+        for _ in range(n):
+            byte(0xFF)
+            bits.extend((0, 0))
+
+    def b44(v):
+        byte((v >> 1) | 0xAA)
+        byte(v | 0xAA)
+
+    sync(48)
+    for s in range(16):
+        for v in (0xD5, 0xAA, 0x96):
+            byte(v)
+        for v in (254, t, s, 254 ^ t ^ s):
+            b44(v)
+        for v in (0xDE, 0xAA, 0xEB):
+            byte(v)
+        sync(6)
+        for v in (0xD5, 0xAA, 0xAD):
+            byte(v)
+        o = (t * 16 + a.DOS_ORDER[s]) * 256
+        field = encode62(image[o:o + 256])
+        if corrupt == s:
+            field[100] = 0x96 if field[100] != 0x96 else 0x97
+        for v in field:
+            byte(v)
+        for v in (0xDE, 0xAA, 0xEB):
+            byte(v)
+        sync(27)
+    while len(bits) < 50000:
+        sync(1)
+    return bits
+
+
+def flux(bits, tick_ns, revs, rng, speed):
+    """Transition spacings for `revs` turns starting at a random point, and the
+    rotation length in ticks."""
+    cell = a.CELL_NS / tick_ns * speed
+    start = rng.randrange(len(bits))
+    total = int(len(bits) * revs)
+    out = bytearray()
+    gap = 0
+    for i in range(total):
+        gap += 1
+        if bits[(start + i) % len(bits)]:
+            d = int(round(gap * cell * (1 + rng.uniform(-0.06, 0.06))))
+            if rng.random() < 0.0005:
+                out.append(2)  # a glitch: a tiny spurious transition
+                d -= 2
+            while d >= 255:
+                out.append(255)
+                d -= 255
+            out.append(d)
+            gap = 0
+    return bytes(out), int(len(bits) * cell)
+
+
+def a2r3(tracks, meta=None):
+    info = struct.pack("<B32sBBBB", 1, b"test".ljust(32), 1, 0, 0, 0)
+    rw = bytearray(struct.pack("<BI", 1, 62500) + bytes(11))
+    for loc, data, rot in tracks:
+        rw += struct.pack("<BBHB", 0x43, 1, loc, 1) + struct.pack("<I", rot) + struct.pack("<I", len(data)) + data
+    rw += b"X"
+    out = b"A2R3\xff\x0a\x0d\x0a" + b"INFO" + struct.pack("<I", len(info)) + info
+    out += b"RWCP" + struct.pack("<I", len(rw)) + bytes(rw)
+    if meta:
+        m = "".join(f"{k}\t{v}\n" for k, v in meta.items()).encode()
+        out += b"META" + struct.pack("<I", len(m)) + m
+    return out
+
+
+def a2r2(tracks):
+    info = struct.pack("<B32sBBB", 1, b"test".ljust(32), 1, 0, 0)
+    st = bytearray()
+    for loc, data, rot in tracks:
+        st += struct.pack("<BBII", loc, 1, len(data), rot) + data
+    st += b"\xff"
+    return (b"A2R2\xff\x0a\x0d\x0a" + b"INFO" + struct.pack("<I", len(info)) + info
+            + b"STRM" + struct.pack("<I", len(st)) + bytes(st))
+
+
+def build(image, version, rng, speed=1.0, corrupt=None, half_tracks=False):
+    tick = 62.5 if version == 3 else 125.0
+    tracks = []
+    for t in range(35):
+        bits = track_bits(image, t, corrupt[1] if corrupt and corrupt[0] == t else None)
+        data, rot = flux(bits, tick, 1.25, rng, speed)
+        tracks.append((t * 4, data, rot))
+        if half_tracks and t < 34:
+            tracks.append((t * 4 + 2, data[:2000], rot))
+    return a2r3(tracks, {"title": "Test Disk"}) if version == 3 else a2r2(tracks)
+
+
+# --- the checks ---------------------------------------------------------------------
+
+def main():
+    rng = random.Random(1979)
+    image = bytes(rng.randrange(256) for _ in range(a.DSK_BYTES))
+
+    for version, speed in ((3, 1.0), (3, 1.03), (2, 0.98)):
+        blob = build(image, version, rng, speed)
+        res = a.convert(a.parse_a2r(blob))
+        check(res.kind == "dsk", f"A2R{version} at speed {speed} comes out as .dsk", f"missing {res.missing}")
+        check(res.image == image, f"A2R{version} at speed {speed} gives the image back byte for byte")
+
+    # One spoiled sector: a .nib, and the rest of the disk still reads in it.
+    blob = build(image, 3, rng, corrupt=(17, 5), half_tracks=True)
+    p = a.parse_a2r(blob)
+    check(p.meta.get("title") == "Test Disk", "META title is read")
+    res = a.convert(p)
+    check(res.kind == "nib", "a disk with an unreadable sector becomes a .nib")
+    check(res.missing == {17: 1}, "the unreadable sector is reported", str(res.missing))
+    check(len(res.image) == a.NIB_BYTES, ".nib is 35 tracks of 6656 bytes")
+    check(any("half/quarter" in n for n in res.notes), "half-track captures are reported")
+    whole = 0
+    for t in range(35):
+        trk = res.image[t * a.NIB_TRACK:(t + 1) * a.NIB_TRACK]
+        found = a.find_sectors(trk + trk, t)  # doubled: a sector may span the seam
+        good = all(found.get(s) == image[(t * 16 + a.DOS_ORDER[s]) * 256:][:256]
+                   for s in found)
+        whole += len(found) == 16 and good
+    check(whole == 34, "every other .nib track holds all 16 sectors intact", f"{whole}/34")
+
+    forced = a.convert(p, "dsk")
+    check(len(forced.image) == a.DSK_BYTES and forced.image != image, "--dsk writes a .dsk with the bad sector zeroed")
+    o = (17 * 16 + a.DOS_ORDER[5]) * 256
+    check(forced.image[o:o + 256] == bytes(256), "the unread sector is zeros")
+    check(forced.image[:o] == image[:o], "the sectors before it are intact")
+
+    # Files, zips and names.
+    def run(argv):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return a.main(argv)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        z = os.path.join(tmp, "Game.zip")
+        good = build(image, 3, rng)
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("Game - Disk 1.a2r", good)
+            zf.writestr("Game - Disk 2.a2r", good)
+            zf.writestr("readme.txt", "x")
+            zf.writestr("__MACOSX/._Game - Disk 1.a2r", "junk")
+        out = os.path.join(tmp, "out")
+        rc = run([z, "--out", out])
+        names = sorted(os.listdir(out))
+        check(rc == 0 and names == ["Game - Disk 1.dsk", "Game - Disk 2.dsk"], "a zip of two disks gives two images", str(names))
+        run([z, "--out", out])
+        check(sorted(os.listdir(out)) == names, "existing images are not replaced without --force")
+        bad = os.path.join(tmp, "bad.a2r")
+        with open(bad, "wb") as f:
+            f.write(b"not an a2r at all")
+        check(run([bad, "--out", out]) == 1, "a file that is not A2R fails cleanly")
+
+    check(a.safe_stem('dir/My: "Game"?.a2r') == "My_ _Game__", "unsafe characters are replaced", a.safe_stem('dir/My: "Game"?.a2r'))
+    check(len(a.safe_stem("x" * 200 + ".a2r")) + 4 <= 64, "long names fit the app's 64-character limit")
+    check(a.safe_stem(".hidden.a2r") == "hidden", "a leading dot is dropped, or the app would hide the disk")
+    check(a.flux_deltas(bytes([255, 255, 10, 7, 255, 0])) == [520, 7, 255], "255 continues a spacing, as the spec says")
+
+    print(f"a2r: {checks} checks, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
