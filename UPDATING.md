@@ -39,10 +39,12 @@ So about 77% of the tree is taken from upstream as it is, and updates should
 keep flowing into it. The 192 changed files and 162 removals are the ones a
 merge can break, and this file lists them by group.
 
-On that date CrossPlay had **10 commits** we have not taken (new apps Train
-Tracks, Pomodoro and Sign, the EEGO A4 board, a RAM fix, site changes) and
-CrossPoint **95**. Two of CrossPlay's touch `src/apps_local/xkcd/`, which we
-deleted: the next merge will conflict there, and the answer is below.
+## Merge log
+
+| Date | Merged | What happened |
+| --- | --- | --- |
+| 2026-12-13 | CrossPlay `xteink` at 1.16.3 (`ca367cb8`, 10 commits) | Train Tracks, Pomodoro, Sign and the EEGO A4 board accepted (no network code). 13 conflicts: xkcd `git rm`'d (Rule 1), `site/` theirs (Rule 3), Shelf rows, icons and docs kept both sides, `main.cpp` took the wolfSSL-in-PSRAM fix without the device report include. |
+| not yet | CrossPoint `develop` (103 commits past CrossPlay) | CrossPlay has not merged these itself. Merging them means 31 conflicts in CrossPlay's own files and an SDK merge (106 commits) whose X4 Pro display driver changes collide with Turbo in `Uc8279X4Driver.cpp`. |
 
 Recount any time:
 
@@ -134,7 +136,7 @@ Merge these as upstream ships them. Conflicts here: take theirs.
 
 ## Rule 4: new things upstream adds
 
-Upstream keeps adding apps (Train Tracks, Pomodoro, Sign are waiting now).
+Upstream keeps adding apps (Train Tracks, Pomodoro and Sign came in on 2026-12-13).
 They are welcome, and most are pure games. Before accepting a new app:
 
 1. `grep -rn "http\|ma-r-s\|BridgeHttp\|HttpDownloader\|fetchUrl" src/apps_local/<new>/`.

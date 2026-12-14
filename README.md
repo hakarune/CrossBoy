@@ -269,8 +269,9 @@ quick way to see what the shelf feels like without a device.
 
 ### Two devices, nothing to type
 
-Eleven of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
-Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Go, Hex and Mahjong. Put
+Twelve of the games play over **PLAY NEARBY**: Chess, Checkers, Connect Four,
+Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Go, Hex, Toy Battle and
+Mahjong. Put
 two devices next to each other and they find one another. No pairing screen, no
 room code, no account, no router, no internet.
 
