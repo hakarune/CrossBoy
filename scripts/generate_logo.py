@@ -14,6 +14,10 @@ It emits:
                          draw
   src/images/Logo120.png the same pixels as RGBA, which is what the user guide
                          cover is built from (scripts/generate_userguide_epub.py)
+  src/network/html/assets/crosspoint-icon.svg
+                         the small mark: the device web UI's tab icon and its
+                         header and footer logo
+  pages/favicon.svg      the small mark again, for the GitHub Pages site
 
 Everything here is axis-aligned, so it is rasterised exactly rather than
 thresholded from an anti-aliased render. That is deliberate: the panel is 1-bit
@@ -31,81 +35,96 @@ import zlib
 
 SIZE = 120
 
-# CrossRetro's mark: a handheld seen face on. docs/identity.md's bracket mark was
-# CrossPlay's; this fork is the games build, and a Game Boy silhouette is what a
-# person reads as "games" before they read a word. Everything is described once,
-# in device pixels, as primitives the bitmap and the vector both draw from, so
-# the two cannot drift.
+# CrossRetro's marks, both drawn from the shape lists below so the bitmap and the
+# vectors cannot drift:
 #
-# Each primitive is sampled at pixel centres, which keeps every axis-aligned
-# edge exact and gives the round parts (buttons, the corner) a clean 1-bit edge
-# with no grey for the panel to lose.
-
-BODY = (22, 3, 98, 117)  # x0, y0, x1, y1 (exclusive)
-BODY_R = 6  # three ordinary corners
-BODY_R_BIG = 22  # the one swept corner, bottom right
-WALL = 5  # the outline's thickness
-BEZEL = (31, 13, 89, 63)
-BEZEL_R = 3
-BEZEL_R_BIG = 12  # the bezel echoes the swept corner
-SCREEN = (39, 20, 81, 55)
-DPAD_C = (43, 84)
-DPAD_ARM = 11  # centre to tip
-DPAD_W = 7  # bar thickness
-BUTTONS = ((77, 88, 6), (89, 78, 6))  # cx, cy, r: B low, A high
-PILLS = ((46, 101, 54, 104), (57, 101, 65, 104))  # select, start
-SPEAKER = [((71 + 5 * i, 110), (77 + 5 * i, 104)) for i in range(3)]
-SPEAKER_W = 2.6
+#   LARGE (120px; boot, sleep, user-guide cover): an old monitor with a game
+#   pad on its glass, the pad's four arms cut with arrows so it reads as a
+#   controller rather than a plus sign. Retro computer plus games.
+#
+#   SMALL (32-unit viewBox; the web UI's tab icon and header/footer mark, the
+#   GitHub Pages tab icon): the same monitor with a `>_` prompt, because the
+#   arrows blur into a cross below about 48px and the prompt does not.
+#
+# A shape list is drawn in order: ("add", shape) inks, ("cut", shape) clears.
+# Shapes: ("rrect", x0, y0, x1, y1, r) with exclusive x1/y1, and
+# ("poly", [(x, y), ...]). The bitmap samples every shape at pixel centres, so
+# edges are exact and round parts get a clean 1-bit edge with no grey.
 
 
-def _rounded(x, y, box, r, r_big):
-    """Point inside a rounded rectangle whose bottom-right corner is r_big."""
-    x0, y0, x1, y1 = box
-    if not (x0 <= x < x1 and y0 <= y < y1):
+def _arrow_pad(cx, cy, arm, w):
+    h = w / 2
+    t = h - 2  # arrowhead half-width
+    o = arm - 3  # arrow tip, from the centre
+    b = o - t - 1  # arrowhead base
+    return [
+        ("add", ("rrect", cx - arm, cy - h, cx + arm + 1, cy + h + 1, 0)),
+        ("add", ("rrect", cx - h, cy - arm, cx + h + 1, cy + arm + 1, 0)),
+        ("cut", ("poly", [(cx + 0.5, cy - o), (cx - t, cy - b), (cx + t + 1, cy - b)])),
+        ("cut", ("poly", [(cx + 0.5, cy + o + 1), (cx - t, cy + b + 1), (cx + t + 1, cy + b + 1)])),
+        ("cut", ("poly", [(cx - o, cy + 0.5), (cx - b, cy - t), (cx - b, cy + t + 1)])),
+        ("cut", ("poly", [(cx + o + 1, cy + 0.5), (cx + b + 1, cy - t), (cx + b + 1, cy + t + 1)])),
+        ("cut", ("rrect", cx - 2, cy - 2, cx + 3, cy + 3, 0)),
+    ]
+
+
+LARGE = [
+    ("add", ("rrect", 12, 10, 109, 87, 10)),  # the monitor's case
+    ("cut", ("rrect", 19, 17, 102, 80, 16)),  # its bulging glass
+    ("add", ("poly", [(48, 87), (73, 87), (79, 99), (42, 99)])),  # neck
+    ("add", ("rrect", 28, 98, 93, 109, 3)),  # foot
+] + _arrow_pad(60, 48, 22, 16)
+
+SMALL_SIZE = 32
+SMALL = [
+    ("add", ("rrect", 2, 3, 30, 24, 3)),
+    ("cut", ("rrect", 4.5, 5.5, 27.5, 21.5, 4)),
+    ("add", ("poly", [(7.5, 8.6), (13.2, 13.5), (7.5, 18.4), (7.5, 16.0), (10.4, 13.5), (7.5, 11.0)])),  # >
+    ("add", ("rrect", 14, 16.2, 21, 18.4, 0)),  # _
+    ("add", ("poly", [(13, 24), (19, 24), (20.5, 27.2), (11.5, 27.2)])),
+    ("add", ("rrect", 8, 27, 24, 29.6, 1)),
+]
+
+
+def _in_rrect(px, py, x0, y0, x1, y1, r):
+    if not (x0 <= px < x1 and y0 <= py < y1):
         return False
-    px, py = x + 0.5, y + 0.5
-    for cx, cy, rad, sx, sy in (
-        (x0 + r, y0 + r, r, -1, -1),
-        (x1 - r, y0 + r, r, 1, -1),
-        (x0 + r, y1 - r, r, -1, 1),
-        (x1 - r_big, y1 - r_big, r_big, 1, 1),
-    ):
-        if (px - cx) * sx > 0 and (py - cy) * sy > 0:
-            return (px - cx) ** 2 + (py - cy) ** 2 <= rad * rad
-    return True
+    if r <= 0:
+        return True
+    cx = min(max(px, x0 + r), x1 - r)
+    cy = min(max(py, y0 + r), y1 - r)
+    return (px - cx) ** 2 + (py - cy) ** 2 <= r * r
 
 
-def _segment(x, y, a, b, w):
+def _in_poly(px, py, pts):
+    inside = False
+    j = len(pts) - 1
+    for i in range(len(pts)):
+        (xi, yi), (xj, yj) = pts[i], pts[j]
+        if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _hit(shape, px, py):
+    if shape[0] == "rrect":
+        return _in_rrect(px, py, *shape[1:])
+    return _in_poly(px, py, shape[1])
+
+
+def ink(shapes, x, y):
     px, py = x + 0.5, y + 0.5
-    (ax, ay), (bx, by) = a, b
-    dx, dy = bx - ax, by - ay
-    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-    qx, qy = ax + t * dx - px, ay + t * dy - py
-    return qx * qx + qy * qy <= (w / 2) ** 2
+    on = False
+    for op, shape in shapes:
+        if _hit(shape, px, py):
+            on = op == "add"
+    return on
 
 
 def is_ink(x, y):
-    """True where the mark is black."""
-    inner = (BODY[0] + WALL, BODY[1] + WALL, BODY[2] - WALL, BODY[3] - WALL)
-    if _rounded(x, y, BODY, BODY_R, BODY_R_BIG) and not _rounded(
-        x, y, inner, BODY_R - 2, BODY_R_BIG - WALL
-    ):
-        return True
-    if _rounded(x, y, BEZEL, BEZEL_R, BEZEL_R_BIG) and not _rounded(x, y, SCREEN, 0, 0):
-        return True
-    cx, cy = DPAD_C
-    h = DPAD_W // 2
-    if (cx - DPAD_ARM <= x < cx + DPAD_ARM and cy - h <= y < cy + h + 1) or (
-        cx - h <= x < cx + h + 1 and cy - DPAD_ARM <= y < cy + DPAD_ARM
-    ):
-        return True
-    for bx, by, r in BUTTONS:
-        if (x + 0.5 - bx) ** 2 + (y + 0.5 - by) ** 2 <= r * r:
-            return True
-    for x0, y0, x1, y1 in PILLS:
-        if x0 <= x < x1 and y0 <= y < y1:
-            return True
-    return any(_segment(x, y, a, b, SPEAKER_W) for a, b in SPEAKER)
+    """True where the large mark is black."""
+    return ink(LARGE, x, y)
 
 
 def header():
@@ -127,7 +146,7 @@ def header():
             packed.append(byte)
 
     out = "#pragma once\n#include <cstdint>\n\n"
-    out += "// The CrossRetro mark: a handheld seen face on (scripts/generate_logo.py).\n"
+    out += "// The CrossRetro mark: a monitor with a game pad on it (scripts/generate_logo.py).\n"
     out += "// Generated by scripts/generate_logo.py -- edit the script, not this file.\n"
     out += f"// Image dimensions: {SIZE}x{SIZE}\n"
     # Formatted the way clang-format would leave it: no trailing space at a line
@@ -140,43 +159,50 @@ def header():
     return out
 
 
-def _rounded_path(box, r, r_big):
-    x0, y0, x1, y1 = box
+def _svg_shape(shape, fill):
+    if shape[0] == "rrect":
+        x0, y0, x1, y1, r = shape[1:]
+        return f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="{r}" fill="{fill}" />'
+    pts = " ".join(f"{x},{y}" for x, y in shape[1])
+    return f'<polygon points="{pts}" fill="{fill}" />'
+
+
+def _svg_body(shapes, size):
+    """Adds paint white into a mask and cuts paint black, so a cut shows
+    whatever is behind the mark rather than a guessed background colour."""
+    lines = [f"    {_svg_shape(sh, 'white' if op == 'add' else 'black')}" for op, sh in shapes]
     return (
-        f"M{x0 + r} {y0}H{x1 - r}A{r} {r} 0 0 1 {x1} {y0 + r}V{y1 - r_big}"
-        f"A{r_big} {r_big} 0 0 1 {x1 - r_big} {y1}H{x0 + r}A{r} {r} 0 0 1 {x0} {y1 - r}"
-        f"V{y0 + r}A{r} {r} 0 0 1 {x0 + r} {y0}Z"
+        '  <mask id="m" maskUnits="userSpaceOnUse">\n'
+        + "\n".join(lines)
+        + f'\n  </mask>\n  <rect width="{size}" height="{size}" fill="currentColor" mask="url(#m)" />'
     )
 
 
 def svg():
-    inner = (BODY[0] + WALL, BODY[1] + WALL, BODY[2] - WALL, BODY[3] - WALL)
-    sx0, sy0, sx1, sy1 = SCREEN
-    cx, cy = DPAD_C
-    h = DPAD_W // 2
-    parts = [
-        f'  <path fill-rule="evenodd" d="{_rounded_path(BODY, BODY_R, BODY_R_BIG)}'
-        f'{_rounded_path(inner, BODY_R - 2, BODY_R_BIG - WALL)}" />',
-        f'  <path fill-rule="evenodd" d="{_rounded_path(BEZEL, BEZEL_R, BEZEL_R_BIG)}'
-        f'M{sx0} {sy0}H{sx1}V{sy1}H{sx0}Z" />',
-        f'  <rect x="{cx - DPAD_ARM}" y="{cy - h}" width="{2 * DPAD_ARM}" height="{DPAD_W}" />',
-        f'  <rect x="{cx - h}" y="{cy - DPAD_ARM}" width="{DPAD_W}" height="{2 * DPAD_ARM}" />',
-    ]
-    parts += [f'  <circle cx="{bx}" cy="{by}" r="{r}" />' for bx, by, r in BUTTONS]
-    parts += [f'  <rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" />' for x0, y0, x1, y1 in PILLS]
-    parts += [
-        f'  <path d="M{a[0]} {a[1]}L{b[0]} {b[1]}" stroke="currentColor" stroke-width="{SPEAKER_W}" stroke-linecap="round" />'
-        for a, b in SPEAKER
-    ]
-    body = "\n".join(parts)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label="CrossRetro" fill="currentColor">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label="CrossRetro">
   <title>CrossRetro</title>
   <!--
-    The handheld mark, drawn at the size the device panel uses so the vector and
-    the 1-bit bitmap beside it are the one shape. Generated by
-    scripts/generate_logo.py: edit the script, not this file.
+    The large mark (monitor and arrowed game pad), drawn at the size the device
+    panel uses so the vector and the 1-bit bitmap beside it are the one shape.
+    Generated by scripts/generate_logo.py: edit the script, not this file.
   -->
-{body}
+{_svg_body(LARGE, SIZE)}
+</svg>
+"""
+
+
+def small_svg(note):
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SMALL_SIZE} {SMALL_SIZE}" role="img" aria-label="CrossRetro">
+  <title>CrossRetro</title>
+  <!--
+    The small mark (monitor and prompt): {note}
+    Generated by scripts/generate_logo.py: edit the script, not this file.
+  -->
+  <style>
+    :root {{ color: #111110 }}
+    @media (prefers-color-scheme: dark) {{ :root {{ color: #faf9f6 }} }}
+  </style>
+{_svg_body(SMALL, SMALL_SIZE)}
 </svg>
 """
 
@@ -213,6 +239,11 @@ def main():
         os.path.join(root, "src", "images", "Logo120.h"): header().encode(),
         os.path.join(root, "src", "images", "logo.svg"): svg().encode(),
         os.path.join(root, "src", "images", "Logo120.png"): png(),
+        os.path.join(root, "src", "network", "html", "assets", "crosspoint-icon.svg"): small_svg(
+            "the device web UI's tab icon and its header and footer mark. The file keeps upstream's "
+            "name because the web server and every page ask for it by that path."
+        ).encode(),
+        os.path.join(root, "pages", "favicon.svg"): small_svg("the GitHub Pages site's tab icon.").encode(),
     }
     if "--check" in sys.argv[1:]:
         stale = [p for p, want in targets.items() if not os.path.exists(p) or open(p, "rb").read() != want]

@@ -397,7 +397,7 @@ check('aria-label="CrossRetro"' in read("src/images/logo.svg"), "the device vect
 
 for rel in ("src/activities/boot_sleep/BootActivity.cpp", "src/activities/boot_sleep/SleepActivity.cpp"):
     src = read(rel)
-    check("tr(STR_CROSSPLAY)" in src, f"{os.path.basename(rel)} draws the CrossPlay wordmark")
+    check("crossretro::kProductName" in src, f"{os.path.basename(rel)} draws the CrossRetro wordmark")
     check("Logo120" in src, f"{os.path.basename(rel)} draws the mark")
 
 # ---------------------------------------------------------------------------
