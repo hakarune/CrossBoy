@@ -138,3 +138,8 @@ dist/
 /reference/*
 !/reference/README.md
 .pio-cache/
+
+# Host-test build droppings (cl.exe writes .obj beside the sources)
+host-tests/**/*.obj
+host-tests/**/*.exe
+host-tests/**/*.pdb
