@@ -293,6 +293,35 @@ int main() {
     check(transcript(term) == "? BREAK IN 10\nREADY.\n", "BREAK during INPUT prints", transcript(term));
   }
 
+  // ---- OCR compatibility: the Ahl type-in transcriptions ------------------
+  check(run("10 PRI \"HI\"\n") == "HI\nREADY.\n", "PRI is PRINT");
+  check(run("10 GOT 30\n20 PRI \"NO\"\n30 PRI \"YES\"\n") == "YES\nREADY.\n", "GOT is GOTO");
+  check(run("10 PRI \"A\" \\ PRI \"B\"\n") == "A\nB\nREADY.\n", "backslash separates statements");
+  check(runWithInput("10 INPL\n20 PRI L\n", "42") == "? 42\n 42\nREADY.\n", "INPL is INPUT L");
+  check(runWithInput("10 INPUTZ$\n20 PRI Z$\n", "JO") == "? JO\nJO\nREADY.\n", "INPUTZ$ keeps working");
+  check(run("10 PRINT \"OK\"\n") == "OK\nREADY.\n", "the rewrite leaves standard sources alone");
+  check(run("10 REM USE A \\ HERE\n20 PRI \"DONE\"\n") == "DONE\nREADY.\n", "the rewrite survives REM lines");
+
+  // ---- IF ... THEN ... ELSE ------------------------------------------------
+  check(run("10 IF 1 THEN 30 ELSE 40\n20 PRINT \"NO\"\n30 PRINT \"YES\"\n40 PRINT \"END\"\n")
+        == "YES\nEND\nREADY.\n", "true IF takes the THEN line number");
+  check(run("10 IF 0 THEN 30 ELSE 40\n20 PRINT \"NO\"\n30 PRINT \"NO\"\n40 PRINT \"YES\"\n")
+        == "YES\nREADY.\n", "false IF takes the ELSE line number");
+  check(run("10 IF 1 THEN PRINT \"A\" ELSE PRINT \"B\"\n20 PRINT \"C\"\n")
+        == "A\nC\nREADY.\n", "true IF skips the ELSE clause");
+  check(run("10 IF 0 THEN PRINT \"A\" ELSE PRINT \"B\"\n20 PRINT \"C\"\n")
+        == "B\nC\nREADY.\n", "false IF runs the ELSE clause");
+
+  // ---- FOR slot reuse: a loop abandoned by GOTO dies when re-entered ------
+  check(run("10 FOR I=1 TO 20\n20 IF I>3 THEN 50\n30 NEXT I\n50 PRINT I\n")
+        == " 4\nREADY.\n", "GOTO out of a FOR does not leak its slot");
+
+  // ---- implicit arrays take their shape from the first reference ----------
+  check(run("10 A(3,4)=7\n20 PRINT A(3,4)\n") == " 7\nREADY.\n",
+        "an implicit two-dimensional array works");
+  check(run("10 A(11,1)=7\n20 PRINT A(11,1)\n") == "?SUBSCRIPT OUT OF RANGE IN 10\nREADY.\n",
+        "an implicit array still holds 0..10 per dimension");
+
   // ---- errors -------------------------------------------------------------
   checkStatus("10 PRINT 1/0\n", Status::Error, 10, "DIVISION BY ZERO");
   checkStatus("10 X$ = 5\n", Status::Error, 10, "TYPE MISMATCH");

@@ -43,8 +43,8 @@ struct KwName {
 // the same shape; the two never overlap.
 constexpr KwName kKeywords[] = {
     {"PRINT", Kw::Print},    {"INPUT", Kw::Input},     {"LET", Kw::Let},
-    {"IF", Kw::If},          {"THEN", Kw::Then},       {"GOTO", Kw::Goto},
-    {"GOSUB", Kw::Gosub},    {"RETURN", Kw::Return},   {"FOR", Kw::For},
+    {"IF", Kw::If},          {"THEN", Kw::Then},       {"ELSE", Kw::Else},
+    {"GOTO", Kw::Goto},      {"GOSUB", Kw::Gosub},     {"RETURN", Kw::Return},   {"FOR", Kw::For},
     {"TO", Kw::To},          {"STEP", Kw::Step},       {"NEXT", Kw::Next},
     {"ON", Kw::On},          {"DIM", Kw::Dim},         {"DATA", Kw::Data},
     {"READ", Kw::Read},      {"RESTORE", Kw::Restore}, {"DEF", Kw::Def},
@@ -91,6 +91,91 @@ char upper(const char c) { return (c >= 'a' && c <= 'z') ? static_cast<char>(c -
 bool isNameChar(const char c) {
   const char u = upper(c);
   return (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '$' || u == '%';
+}
+
+// The Ahl type-in transcriptions that circulate are OCR scans: keywords come
+// out truncated (PRI, GOT, INP), ':' comes out as '\', INPUT runs into its
+// variable (INPL, INPUTZ$), and LINPUT appears where a string INPUT was
+// meant. Rewrite the known ones outside string literals before tokenising;
+// anything the OCR mangled further still fails the load with SYNTAX ERROR.
+bool compatRewrite(const char* const src, char* const out, const size_t cap) {
+  size_t o = 0;
+  bool inQuote = false;
+  for (const char* p = src; *p != '\0';) {
+    if (o + 8 >= cap) return false;
+    if (*p == '\n' || *p == '\r') {
+      inQuote = false;
+      out[o++] = *p++;
+      continue;
+    }
+    if (*p == '"') {
+      inQuote = !inQuote;
+      out[o++] = *p++;
+      continue;
+    }
+    if (!inQuote) {
+      if (p[0] == '\\') {  // OCR for the ':' statement separator
+        out[o++] = ':';
+        ++p;
+        continue;
+      }
+      if (p[0] == 'L' && p[1] == 'I' && p[2] == 'N' && p[3] == 'P' && p[4] == 'U' && p[5] == 'T') {
+        out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'P'; out[o++] = 'U'; out[o++] = 'T';
+        p += 6;
+        continue;
+      }
+      if (p[0] == 'P' && p[1] == 'R' && p[2] == 'I' && !isNameChar(p[3])) {
+        out[o++] = 'P'; out[o++] = 'R'; out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'T';
+        p += 3;
+        continue;
+      }
+      if (p[0] == 'N' && p[1] == 'E' && p[2] == 'X' && p[3] != 'T') {
+        if (isNameChar(p[3])) {  // NEXTR: NEXT with its variable run together
+          out[o++] = 'N'; out[o++] = 'E'; out[o++] = 'X'; out[o++] = 'T'; out[o++] = ' ';
+          p += 3;
+          continue;
+        }
+        if (p[3] == '\0' || p[3] == ' ' || p[3] == '\t' || p[3] == ':' || p[3] == '\\') {
+          out[o++] = 'N'; out[o++] = 'E'; out[o++] = 'X'; out[o++] = 'T';
+          p += 3;
+          continue;
+        }
+      }
+      if (p[0] == '&') {  // OCR for a PRINT statement in some transcriptions
+        out[o++] = 'P'; out[o++] = 'R'; out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'T';
+        ++p;
+        continue;
+      }
+      if (p[0] == 'G' && p[1] == 'O' && p[2] == ' ' && p[3] == 'T' && p[4] == 'O' &&
+          !isNameChar(p[5])) {  // MS also writes the keyword as GO TO
+        out[o++] = 'G'; out[o++] = 'O'; out[o++] = 'T'; out[o++] = 'O';
+        p += 5;
+        continue;
+      }
+      if (p[0] == 'G' && p[1] == 'O' && p[2] == 'T' && !isNameChar(p[3])) {
+        out[o++] = 'G'; out[o++] = 'O'; out[o++] = 'T'; out[o++] = 'O';
+        p += 3;
+        continue;
+      }
+      if (p[0] == 'I' && p[1] == 'N' && p[2] == 'P') {
+        const bool fullInput = (p[3] == 'U' && p[4] == 'T');
+        const char* after = fullInput ? p + 5 : p + 3;
+        if (isNameChar(*after)) {  // INPUT with its variable run together
+          out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'P'; out[o++] = 'U'; out[o++] = 'T'; out[o++] = ' ';
+          p = after;
+          continue;
+        }
+        if (!fullInput && (p[3] == '\0' || p[3] == ' ' || p[3] == '\t' || p[3] == ':' || p[3] == '\\')) {
+          out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'P'; out[o++] = 'U'; out[o++] = 'T';
+          p += 3;
+          continue;
+        }
+      }
+    }
+    out[o++] = *p++;
+  }
+  out[o] = '\0';
+  return true;
 }
 
 }  // namespace
@@ -157,8 +242,10 @@ void Interpreter::resetState(const bool clearProgram) {
   if (arrays_ != nullptr) {
     for (int i = 0; i < arrayCount_; ++i) {
       Array& a = arrays_[i];
-      for (int j = 0; j < a.total; ++j) clearValue(a.data[j]);
-      freeBytes(a.data);
+      if (a.data != nullptr) {
+        for (int j = 0; j < a.total; ++j) clearValue(a.data[j]);
+        freeBytes(a.data);
+      }
     }
     freeBytes(arrays_);
     arrays_ = nullptr;
@@ -248,10 +335,11 @@ bool Interpreter::tokenizeSource(const char* text) {
     Line line;
     line.no = lineNo;
     line.start = toks_.n;
+    bool dataDone = false;
 
     for (;;) {
       while (*p == ' ' || *p == '\t') ++p;
-      if (*p == '\n' || *p == '\r' || *p == '\0') break;
+      if (*p == '\n' || *p == '\r' || *p == '\0' || dataDone) break;
       const char c = *p;
 
       if (c == '"') {
@@ -313,6 +401,46 @@ bool Interpreter::tokenizeSource(const char* text) {
         }
         Kw kw = keywordFor(name);
         if (kw == Kw::None) kw = functionFor(name);
+        if (kw == Kw::None) {
+          // OCR and type-ins glue keywords to what follows: GOTO600,
+          // THEN160, GOSUB500, TO18, FORR, DIMX, NEXTR. Split off the
+          // longest keyword prefix when the remainder is a number (any
+          // keyword) or a variable name (FOR, DIM and NEXT are always
+          // followed by one). The remainder is re-read from the source.
+          bool split = false;
+          for (size_t cut = n - 1; cut >= 2; --cut) {
+            char head[kMaxName + 4];
+            std::memcpy(head, name, cut);
+            head[cut] = '\0';
+            const Kw hk = keywordFor(head);
+            if (hk == Kw::None) continue;
+            const char r0 = name[cut];
+            const bool digit = r0 >= '0' && r0 <= '9';
+            // keywords that take a variable operand are glued in OCR texts
+            // (IFX=9, LETH$=, READR(R), ONX GOTO): MS splits them greedily
+            const bool varName =
+                (hk == Kw::For || hk == Kw::Dim || hk == Kw::Next ||
+                 hk == Kw::If || hk == Kw::On || hk == Kw::Read ||
+                 hk == Kw::Let || hk == Kw::Input || hk == Kw::Print) &&
+                isNameChar(r0);
+            if (!digit && !varName) continue;
+            Token t;
+            t.type = static_cast<uint8_t>(Tok::Kw);
+            t.kw = static_cast<uint8_t>(hk);
+            toks_.push(t);
+            p -= static_cast<long>(n - cut);
+            if (hk == Kw::Data) {
+              // the glue split bypassed the keyword dispatch below, so the
+              // DATA-owns-the-line handling must happen here
+              if (!tokenizeDataRest(p)) return false;
+              dataDone = true;
+              break;
+            }
+            split = true;
+            break;
+          }
+          if (split) continue;
+        }
         Token t;
         if (kw == Kw::Data) {
           // DATA owns the rest of its line, colons included, and its bare
@@ -322,6 +450,15 @@ bool Interpreter::tokenizeSource(const char* text) {
           t.kw = static_cast<uint8_t>(Kw::Data);
           toks_.push(t);
           if (!tokenizeDataRest(p)) return false;
+          break;
+        }
+        if (kw == Kw::Rem) {
+          // REM owns its line: nothing after it is tokenised, so OCR junk
+          // inside a remark cannot fail the load.
+          t.type = static_cast<uint8_t>(Tok::Kw);
+          t.kw = static_cast<uint8_t>(Kw::Rem);
+          toks_.push(t);
+          while (*p != '\0' && *p != '\n' && *p != '\r') ++p;
           break;
         }
         if (kw != Kw::None) {
@@ -472,16 +609,27 @@ bool Interpreter::load(const char* text) {
   while (text[len] != '\0' && len < kMaxProgramBytes) ++len;
   if (len == 0) return true;  // an empty program loads and runs to nothing
 
+  // The OCR repair pass; standard sources come out unchanged apart from
+  // literal '\' bytes, which no MS BASIC statement uses.
+  char* rw = static_cast<char*>(allocBytes(len * 2 + 64));
+  if (rw == nullptr || !compatRewrite(text, rw, len * 2 + 64)) {
+    freeBytes(rw);
+    std::snprintf(errorMessage_, sizeof(errorMessage_), "OUT OF MEMORY");
+    return false;
+  }
+
   // The pool bound: identifiers and literals are copied through it.
   // (Token offsets are 32-bit; this is a sanity cap, not a hard need.)
-  if (!tokenizeSource(text)) {
+  if (!tokenizeSource(rw)) {
     // Keep the tokenizer's message: resetState clears errorMessage_.
     char msg[sizeof(errorMessage_)];
     std::snprintf(msg, sizeof(msg), "%s", errorMessage_);
     resetState(true);
+    freeBytes(rw);
     std::snprintf(errorMessage_, sizeof(errorMessage_), "%s", msg);
     return false;
   }
+  freeBytes(rw);
 
   // Sort by line number (a card may hold lines out of order), then keep the
   // LAST definition of a duplicated number, which is what MS BASIC does when
@@ -675,6 +823,11 @@ bool Interpreter::nextStatement() {
       pcTok_ = lines_.p[pcLine_].start;
       return true;
     }
+    // ELSE ends the clause an IF put us in, not a statement separator
+    if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::Else)) {
+      skipLine();
+      return pcLine_ < lineCount_;
+    }
     // mid-line: we stand on a ':' separator
     ++pcTok_;
     if (toks_.p[pcTok_].type != static_cast<uint8_t>(Tok::End)) return true;
@@ -823,12 +976,28 @@ Interpreter::Array* Interpreter::findArray(const char* name, const bool create) 
     ++i;
   }
   a.name[i] = '\0';
-  a.dims = 1;
-  a.size[0] = 11;  // MS's default: an undimensioned array holds 0..10
-  a.total = 11;
+  // dims 0 marks an implicit array: its shape is set on first element access
+  a.dims = 0;
+  a.size[0] = 0;
+  a.total = 0;
   a.data = nullptr;
   ++arrayCount_;
   return &a;
+}
+
+// MS's default: an undimensioned array holds 0..10 per dimension, shaped by
+// the first reference to it.
+bool Interpreter::implicitShape(Interpreter::Array& a, const int count) {
+  if (a.dims != 0 || count < 1 || count > kMaxDims) return a.dims != 0;
+  int total = 1;
+  for (int d = 0; d < count; ++d) {
+    a.size[d] = 11;
+    total *= 11;
+  }
+  if (total > kMaxArrayElements) return false;
+  a.dims = static_cast<uint8_t>(count);
+  a.total = total;
+  return true;
 }
 
 bool Interpreter::arrayData(Interpreter::Array& a) {
@@ -1606,6 +1775,10 @@ bool Interpreter::readArrayElement(const char* name, int& pos, Value& out) {
     errorAt(curLine_, "OUT OF MEMORY");
     return false;
   }
+  if (!implicitShape(*a, count)) {
+    errorAt(curLine_, "OUT OF MEMORY");
+    return false;
+  }
   int idx = 0;
   if (!arrayIndex(*a, subs, count, idx)) return false;
   if (!arrayData(*a)) {
@@ -1636,6 +1809,10 @@ bool Interpreter::arrayIndex(Interpreter::Array& a, const int* subs, const int c
 bool Interpreter::storeArrayElement(const char* name, const int* subs, const int count, const Value& v) {
   Array* a = findArray(name, true);
   if (a == nullptr) {
+    errorAt(curLine_, "OUT OF MEMORY");
+    return false;
+  }
+  if (!implicitShape(*a, count)) {
     errorAt(curLine_, "OUT OF MEMORY");
     return false;
   }
@@ -1713,6 +1890,10 @@ void Interpreter::execKw(const int lineNo) {
       return;
     case Kw::Data:
       skipLine();  // the values were gathered at load
+      return;
+    case Kw::Else:
+      // reached from the THEN part: the clause it belongs to is done
+      skipLine();
       return;
     case Kw::Read:
       doRead(lineNo);
@@ -1807,7 +1988,38 @@ void Interpreter::doIf(const int lineNo) {
     return;
   }
   if (d == 0.0) {
-    skipLine();  // a false IF skips the whole logical line
+    // a false IF skips to its own ELSE when the line has one, else the whole
+    // line; an ELSE behind a nested IF belongs to that IF, not this one
+    int p2 = pos;
+    int nested = 0;
+    while (toks_.p[p2].type != static_cast<uint8_t>(Tok::End)) {
+      const uint8_t t2 = toks_.p[p2].type;
+      if (t2 == static_cast<uint8_t>(Tok::Kw)) {
+        if (toks_.p[p2].kw == static_cast<uint8_t>(Kw::If)) {
+          ++nested;
+        } else if (toks_.p[p2].kw == static_cast<uint8_t>(Kw::Else)) {
+          if (nested == 0) {
+            // ELSE takes a line number like THEN does
+            if (toks_.p[p2 + 1].type == static_cast<uint8_t>(Tok::Num)) {
+              const int target =
+                  findLine(static_cast<int>(toks_.p[p2 + 1].num));
+              if (target < 0) {
+                errorAt(lineNo, "UNDEFINED LINE NUMBER");
+                return;
+              }
+              pcLine_ = target;
+              pcTok_ = lines_.p[target].start;
+            } else {
+              pcTok_ = p2 + 1;
+            }
+            return;
+          }
+          --nested;
+        }
+      }
+      ++p2;
+    }
+    skipLine();
     return;
   }
   if (!kwIs(pos, Kw::Then)) {
@@ -1888,6 +2100,14 @@ void Interpreter::doFor(const int lineNo) {
 
   const bool runs = (stepv >= 0) ? (start <= limit) : (start >= limit);
   if (runs) {
+    // MS reuses the slot of an active loop with the same variable, which is
+    // how programs that GOTO out of a FOR keep running
+    for (int i = forDepth_ - 1; i >= 0; --i) {
+      if (std::strcmp(forStack_[i].name, name) == 0) {
+        forDepth_ = i;
+        break;
+      }
+    }
     if (forDepth_ >= kMaxFor) {
       errorAt(lineNo, "OUT OF MEMORY");
       return;
@@ -2244,6 +2464,8 @@ void Interpreter::doPrint(const int lineNo) {
     const Token& t = toks_.p[pos];
     if (t.type == static_cast<uint8_t>(Tok::End)) break;
     if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == static_cast<uint8_t>(':')) break;
+    // ELSE ends the THEN clause of the IF this PRINT sits in
+    if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::Else)) break;
     if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == static_cast<uint8_t>(';')) {
       suppressNl = true;
       ++pos;

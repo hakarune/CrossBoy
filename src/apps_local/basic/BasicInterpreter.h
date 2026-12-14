@@ -124,8 +124,8 @@ class Interpreter {
   enum class Kw : uint8_t {
     None = 0,
     // statements
-    Print, Input, Let, If, Then, Goto, Gosub, Return, For, To, Step, Next, On,
-    Dim, Data, Read, Restore, Def, End, Stop, Rem, Randomize,
+    Print, Input, Let, If, Then, Else, Goto, Gosub, Return, For, To, Step,
+    Next, On, Dim, Data, Read, Restore, Def, End, Stop, Rem, Randomize,
     // operators
     And, Or, Not,
     // PRINT controls
@@ -245,6 +245,7 @@ class Interpreter {
   FnDef* findFn(const char* name);
   bool ensureVar(const char* name);  // create a scalar slot, false on OOM
   bool arrayData(Array& a);          // allocate an array's storage, false on OOM
+  bool implicitShape(Array& a, int count);  // shape an implicit 11-per-dim array
   bool arrayIndex(Array& a, const int* subs, int count, int& out);
   bool parseSubscripts(int& pos, int* subs, int& count);
   bool readArrayElement(const char* name, int& pos, Value& out);
