@@ -12,7 +12,7 @@ This document shows common issues and possible solutions while using the device 
 
 **Problem:** Browser shows "Cannot connect" or "Site can't be reached"
 
-> **On CrossPlay these names differ.** The device advertises `crossplay.local`, not `crosspoint.local`, and the hotspot it creates is called `CrossPlay`, not `CrossPoint-Reader`. This page is upstream's and is kept unedited so merges stay cheap; substitute as you read.
+> **On CrossRetro these names differ.** The device advertises `crossretro-xxxxxx.local` (its own six characters, shown on the File Transfer screen), not `crosspoint.local`, and the hotspot it creates is called `CrossRetro`, not `CrossPoint-Reader`. This page is upstream's and is kept unedited so merges stay cheap; substitute as you read.
 
 **Solutions:**
 

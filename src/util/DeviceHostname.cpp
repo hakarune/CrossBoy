@@ -17,7 +17,7 @@ namespace {
 // asserts it is PRESENT as well as not saying CrossPoint -- an allowlist alone
 // would let a tidy-up rename ship a device that answers to nothing. The
 // per-unit suffix is appended below; this is the branded half.
-constexpr const char* HOSTNAME = "crossplay";
+constexpr const char* HOSTNAME = "crossretro";
 
 // FNV-1a over all six MAC bytes, rather than "take the low three".
 //
@@ -60,7 +60,7 @@ const char* mdnsName() {
 #else
   // No eFuse on the host or the simulator. A fixed, representative value keeps
   // rendered screenshots deterministic AND shows the real SHAPE of the name --
-  // a bare "crossplay" here would have hidden the extra seven characters from
+  // a bare "crossretro" here would have hidden the extra seven characters from
   // every render and every host test that measures one.
   name = std::string(HOSTNAME) + "-a1b2c3";
 #endif

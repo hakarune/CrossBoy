@@ -17341,7 +17341,7 @@ void testRssPhoneScreen() {
   toybox::Screen screen(frame, toybox::themeTokens());
   rssui::PhoneModel model;
   model.url = "http://192.168.68.76/r";
-  model.readable = "http://crossplay-a1b2c3.local/r";
+  model.readable = "http://crossretro-a1b2c3.local/r";
   model.status = "Added Hacker News: Front Page.";
   const fui::Rect qr = rssui::buildPhone(screen, model);
   // A square, on the panel, clear of the band and of DONE.

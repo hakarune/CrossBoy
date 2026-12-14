@@ -32,7 +32,7 @@
 
 namespace devicehost {
 
-// "crossplay-a1b2c3". Stable for the life of the unit, computed once.
+// "crossretro-a1b2c3". Stable for the life of the unit, computed once.
 // Callers append ".local" themselves; nothing here assumes a use.
 const char* mdnsName();
 

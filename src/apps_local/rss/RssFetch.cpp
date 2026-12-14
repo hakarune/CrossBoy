@@ -45,7 +45,7 @@ FetchOutcome fetchStreaming(const std::string& url, const std::function<bool(con
         http.setTimeout(kTimeoutMs);
         // As HttpDownloader does, for every fetch in this firmware.
         http.setInsecure();
-        http.setUserAgent("CrossPlay-ESP32-" CROSSPOINT_VERSION);
+        http.setUserAgent("CrossRetro-ESP32-" CROSSPOINT_VERSION);
       },
       sink, shouldAbort);
   outcome.status = result.status < 0 ? 0 : result.status;

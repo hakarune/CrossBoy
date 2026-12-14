@@ -368,7 +368,32 @@ literal_of(r'(AP_)?HOSTNAME *= *"[^"]*"', "the mDNS name shown on screen")
 literal_of(r'DEVICE_NAME\[\] *= *"[^"]*"', "the name a sync server shows")
 literal_of(r'setUserAgent\("[^"]*"', "the HTTP User-Agent (setUserAgent)")
 literal_of(r'"User-Agent", *"[^"]*"', "the HTTP User-Agent (raw header)", required=False)
-literal_of(r'info \+= "CrossP[^"]*"', "the crash report header")
+literal_of(r'info \+= "Cross[PR][^"]*"', "the crash report header")  # FORK CHANGE (CrossRetro)
+
+# FORK CHANGE (CrossRetro): the names a person sees on a network say CrossRetro.
+# The rename on 2026-12-13 missed these because they said CrossPlay, not
+# CrossBoy; this keeps a merge from quietly bringing CrossPlay's back.
+def says_crossretro(rel, needle, label):
+    check(needle in read(rel), f"{label} says CrossRetro", f"{needle!r} not in {rel}")
+
+says_crossretro("src/util/DeviceHostname.cpp", 'HOSTNAME = "crossretro"', "the mDNS name")
+says_crossretro("src/activities/network/CrossPointWebServerActivity.cpp", 'AP_SSID = "CrossRetro"', "the hotspot name")
+says_crossretro("src/activities/network/WifiSelectionActivity.cpp", '"CrossRetro-%02X', "the router hostname")
+says_crossretro("src/apps_local/rss/RssFetch.cpp", 'setUserAgent("CrossRetro-ESP32-"', "the RSS User-Agent")
+says_crossretro("src/network/CrossPointWebServer.cpp", 'setUserAgent("CrossRetro")', "the web server's User-Agent")
+says_crossretro("src/util/PluginHttp.cpp", 'setUserAgent("CrossRetro")', "the plugin User-Agent")
+says_crossretro("src/main.cpp", '"Starting CrossRetro version "', "the boot log line")
+says_crossretro("lib/hal/HalSystem.cpp", '"CrossRetro version: "', "the crash report header")
+says_crossretro("src/network/html/shared/Header.html.inc", ">CrossRetro</a", "the web page header")
+says_crossretro("lib/KOReaderSync/KOReaderSyncClient.cpp", 'DEVICE_NAME[] = "CrossRetro"', "the sync device name")
+says_crossretro("lib/KOReaderSync/KOReaderSyncClient.cpp", 'DEVICE_ID[] = "crossretro-reader"', "the sync device ID")
+says_crossretro("src/network/WebDAVHandler.cpp", "<D:href>crossretro</D:href>", "the WebDAV owner")
+says_crossretro("src/network/html/FilesPage.html", "'crossretro.files.uploadSettings.v1'", "the saved-settings key")
+for page in ("Files", "Fonts", "Home", "Plugins", "Runner", "Settings"):
+    rel = f"src/network/html/{page}Page.html"
+    title = re.search(r"<title>([^<]*)</title>", read(rel))
+    check(bool(title) and "CrossRetro" in title.group(1), f"{page}Page's tab title says CrossRetro",
+          title.group(1) if title else "no <title>")
 
 # ---------------------------------------------------------------------------
 # PART FOUR. The mark. Generated files go stale silently: a hand-edit compiles,

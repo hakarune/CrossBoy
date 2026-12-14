@@ -26,8 +26,8 @@
 
 namespace {
 // AP Mode configuration
-constexpr const char* AP_SSID = "CrossPlay";
-constexpr const char* AP_PASSWORD = nullptr;  // Open network for ease of use
+constexpr const char* AP_SSID = "CrossRetro";  // FORK CHANGE (CrossRetro rename)
+constexpr const char* AP_PASSWORD = nullptr;   // Open network for ease of use
 // The mDNS name is per-device now (see util/DeviceHostname.h): two X4 Pros
 // on one network both answered for "crossplay", and a QR pointing at the
 // name would open whichever replied first. The AP SSID below is UNCHANGED --
