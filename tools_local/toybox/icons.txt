@@ -513,3 +513,9 @@ pomodoro = timer
 traintracks = train-track
 # ZMACHINE: a compass rose drawn for CrossRetro, spliced into ToyboxIcons.h by hand per the warning at the top.
 zmachine = compass
+
+# BASIC: a terminal window with a prompt, because the app is a terminal that
+# runs programs. Committed in tools_local/toybox/custom/basic.svg and spliced
+# into ToyboxIcons.h by hand per the warning at the top of this file (rendered
+# with ImageMagick), like the custom shapes above.
+basic       = ../../../../../../tools_local/toybox/custom/basic
