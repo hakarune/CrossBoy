@@ -511,3 +511,5 @@ pomodoro = timer
 # TRAIN TRACKS: a curved length of track with its sleepers, which is the game's
 # own material. Spliced into ToyboxIcons.h by hand (see the warning at the top).
 traintracks = train-track
+# ZMACHINE: a compass rose drawn for CrossRetro, spliced into ToyboxIcons.h by hand per the warning at the top.
+zmachine = compass

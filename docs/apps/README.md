@@ -22,6 +22,7 @@ upstream's and covers the reader, not these.
 | [`weather.md`](weather.md) | Today and six days from Open-Meteo, read only when the app opens, kept for when it cannot be. |
 | [`readingstats.md`](readingstats.md) | Minutes a day, the streak and the year's finished books, from one call in the reader. |
 | [`reading-quest.md`](reading-quest.md) | CrossNext's Reading Quest, ported: reading minutes from the reader's session log, art and words on the SD card. |
+| [`zmachine.md`](zmachine.md) | Infocom-style Z-machine stories from the card: versions 3, 5 and 8, saves beside them, and the screen the games expect. |
 
 ## The rules a game implements
 
