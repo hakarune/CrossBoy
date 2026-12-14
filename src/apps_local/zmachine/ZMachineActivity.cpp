@@ -679,6 +679,9 @@ void ZMachineActivity::drawGame() {
   const int last = std::min(wrappedCount, first + visible);
   char line[256];
   int drawY = transcriptTop;
+  if (wrappedCount == 0 && !storyEndedOrFailed()) {
+    renderer.drawText(readerFont, kMargin, drawY, "TYPE LOOK TO SEE WHERE YOU ARE.", true, EpdFontFamily::REGULAR);
+  }
   for (int i = first; i < last; ++i) {
     const size_t length = std::min<size_t>(wrapped[i].length, sizeof(line) - 1);
     std::memcpy(line, machine->transcript() + wrapped[i].start, length);
@@ -758,8 +761,11 @@ void ZMachineActivity::loop() {
   const bool down = mappedInput.wasReleased(MappedInputManager::Button::Down);
   if (screen == Screen::Library) {
     const int pages = (library.count + libraryRowsPerPage() - 1) / libraryRowsPerPage();
-    if (up || down) {
-      const int next = libraryTopRow + (down ? libraryPageRows : -libraryPageRows);
+    const MappedInputManager::SwipeDir librarySwipe = mappedInput.wasSwipe();
+    const bool pageForward = down || librarySwipe == MappedInputManager::SwipeDir::Up;
+    const bool pageBackward = up || librarySwipe == MappedInputManager::SwipeDir::Down;
+    if (pageForward || pageBackward) {
+      const int next = libraryTopRow + (pageForward ? libraryPageRows : -libraryPageRows);
       const int last = std::max(0, (pages - 1) * libraryPageRows);
       const int clamped = std::clamp(next, 0, last);
       if (clamped != libraryTopRow) {

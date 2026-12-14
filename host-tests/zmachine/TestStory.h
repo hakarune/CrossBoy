@@ -353,9 +353,10 @@ inline void writeObject(std::vector<uint8_t>& data, const int version, const uin
     put8(data, entry + 6, static_cast<uint8_t>(child));
     put16(data, entry + 7, static_cast<uint16_t>(propertyAddress));
   } else {
-    put16(data, entry + 4, parent);
-    put16(data, entry + 6, sibling);
-    put16(data, entry + 8, child);
+    // Six attribute bytes come before the three word links.
+    put16(data, entry + 6, parent);
+    put16(data, entry + 8, sibling);
+    put16(data, entry + 10, child);
     put16(data, entry + 12, static_cast<uint16_t>(propertyAddress));
   }
 }
@@ -423,8 +424,8 @@ inline Story buildStory(const int version) {
   put8(story.data, 0x1F, 1);
   put8(story.data, 0x20, 24);
   put8(story.data, 0x21, 80);
-  put8(story.data, 0x2E, 1);
-  put8(story.data, 0x2F, 1);
+  put8(story.data, 0x32, 1);
+  put8(story.data, 0x33, 1);
 
   // Abbreviation 0 expands to a short string stored in high memory.
   const uint32_t abbreviationAddress = kCode - 32;
@@ -457,11 +458,7 @@ inline Story buildStory(const int version) {
 inline uint16_t finishStory(Story& story, const uint32_t entry) {
   story.entry = entry;
   const uint32_t size = static_cast<uint32_t>(story.data.size());
-  if (story.version >= 6) {
-    put24(story.data, 0x06, entry);
-  } else {
-    put16(story.data, 0x06, static_cast<uint16_t>(entry));
-  }
+  put16(story.data, 0x06, static_cast<uint16_t>(entry));
   const uint32_t lengthField = size / (story.version == 3 ? 2u : story.version <= 5 ? 4u : 8u);
   put16(story.data, 0x1A, static_cast<uint16_t>(lengthField));
   uint32_t sum = 0;

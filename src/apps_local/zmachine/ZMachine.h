@@ -142,7 +142,6 @@ class Machine {
   void appendTranscript(const char* text, size_t length);
   void appendTranscriptChar(char c);
   void clearUpper();
-  void scrollUpper();
   void putUpperChar(char c);
 
   // --- dictionary ----------------------------------------------------------
@@ -237,7 +236,6 @@ class Machine {
   bool transcriptStream_ = false;
   uint32_t memoryStreamAddress_ = 0;
   int memoryStreamCount_ = 0;
-  int memoryStreamWidth_ = 0;
 
   uint8_t currentFont_ = 1;
   uint32_t randomState_ = 1;

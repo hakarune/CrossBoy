@@ -257,10 +257,191 @@ void testOpcodes() {
   CHECK(machine.peekWord(0x402) == 5);
 }
 
+void testV5ObjectTree() {
+  zmtest::Story story = zmtest::buildStory(5);
+  zmtest::Code code(story.data, zmtest::kCode, 5);
+  code.oneSmall(0x02, 1);  // get_child room
+  code.store(0x10);
+  code.branch(true, "c1");
+  code.label("c1");
+  printGlobal(code, 0x10);
+  code.oneSmall(0x01, 2);  // get_sibling lamp
+  code.store(0x10);
+  code.branch(true, "s1");
+  code.label("s1");
+  printGlobal(code, 0x10);
+  code.oneSmall(0x03, 3);  // get_parent key
+  code.store(0x10);
+  printGlobal(code, 0x10);
+  code.twoSmall(0x0E, 3, 1);  // insert_obj key room
+  code.oneSmall(0x02, 1);
+  code.store(0x10);
+  code.branch(true, "c2");
+  code.label("c2");
+  printGlobal(code, 0x10);
+  code.oneSmall(0x09, 3);  // remove_obj key
+  code.oneSmall(0x02, 1);
+  code.store(0x10);
+  code.branch(true, "c3");
+  code.label("c3");
+  printGlobal(code, 0x10);
+  code.oneSmall(0x03, 3);  // key now has no parent
+  code.store(0x10);
+  printGlobal(code, 0x10);
+  code.twoSmall(0x0B, 1, 40);  // set_attr room 40 (top bit of byte 5)
+  code.twoSmallSmallBranch(0x0A, 1, 40, true, "a1");
+  printText(code, "BAD");
+  code.jump("afterA1");
+  code.label("a1");
+  printText(code, "A");
+  code.op0(0x0B);
+  code.label("afterA1");
+  code.twoSmall(0x0C, 1, 40);  // clear_attr
+  code.twoSmallSmallBranch(0x0A, 1, 40, true, "a2");
+  printText(code, "B");
+  code.op0(0x0B);
+  code.label("a2");
+  code.op0(0x0A);
+  code.finish();
+  zmtest::finishStory(story, zmtest::kCode);
+
+  std::vector<uint8_t> pristine(0x800, 0);
+  std::vector<uint8_t> scratch(262144, 0);
+  Host host;
+  zmachine::Machine machine;
+  CHECK(machine.load(story.data.data(), story.data.size(), pristine.data(), pristine.size(), scratch.data(),
+                     scratch.size(), &host));
+  CHECK(machine.run() == zmachine::RunStatus::Quit);
+  const std::string transcript = machine.transcript();
+  CHECK(transcript.find("2\n3\n1\n3\n2\n0\n") != std::string::npos);
+  CHECK(transcript.find("A\n") != std::string::npos);
+  CHECK(transcript.find("B\n") != std::string::npos);
+}
+
+void testTables() {
+  zmtest::Story story = zmtest::buildStory(5);
+  const uint8_t table[] = {'A', 'B', 'C', 0, 0, 'D', 'E', 'F'};
+  for (size_t i = 0; i < sizeof(table); ++i) story.data[0x760 + i] = table[i];
+  for (uint32_t i = 0; i < 6; ++i) story.data[0x780 + i] = static_cast<uint8_t>('A' + i);
+  zmtest::Code code(story.data, zmtest::kCode, 5);
+  code.var(0x0A, {1}, {3});
+  code.var(0x0B, {1}, {1});
+  code.var(0x0F, {1, 1}, {2, 2});
+  code.var(0x1E, {0, 1, 1, 1}, {0x760, 3, 2, 2});  // print_table
+  code.var(0x1D, {0, 0, 0}, {0x780, 0x782, 0xFFFC});  // copy_table size -4
+  code.op0(0x0A);
+  code.finish();
+  zmtest::finishStory(story, zmtest::kCode);
+
+  std::vector<uint8_t> pristine(0x800, 0);
+  std::vector<uint8_t> scratch(262144, 0);
+  Host host;
+  zmachine::Machine machine;
+  CHECK(machine.load(story.data.data(), story.data.size(), pristine.data(), pristine.size(), scratch.data(),
+                     scratch.size(), &host));
+  CHECK(machine.run() == zmachine::RunStatus::Quit);
+  const char* row1 = machine.upperLine(1);
+  CHECK(row1[1] == 'A' && row1[2] == 'B' && row1[3] == 'C');
+  const char* row2 = machine.upperLine(2);
+  CHECK(row2[1] == 'D' && row2[2] == 'E' && row2[3] == 'F');
+  CHECK(machine.peek(0x780) == 'A');
+  CHECK(machine.peek(0x781) == 'B');
+  CHECK(machine.peek(0x782) == 'A');
+  CHECK(machine.peek(0x783) == 'B');
+  CHECK(machine.peek(0x784) == 'A');
+  CHECK(machine.peek(0x785) == 'B');
+}
+
+void testUpperWindow() {
+  zmtest::Story story = zmtest::buildStory(5);
+  zmtest::Code code(story.data, zmtest::kCode, 5);
+  code.var(0x0A, {1}, {3});        // split_window 3
+  code.var(0x0B, {1}, {1});        // set_window 1
+  code.var(0x0F, {1, 1}, {1, 1});  // set_cursor 1,1
+  code.var(0x05, {1}, {65});       // print_char 'A'
+  code.var(0x0F, {1, 1}, {1, 2});  // set_cursor 1,2
+  code.var(0x0E, {1}, {1});        // erase_line 1
+  code.var(0x0F, {1, 1}, {2, 3});  // set_cursor 2,3
+  code.var(0x05, {1}, {88});       // print_char 'X'
+  code.var(0x10, {0}, {0x740});    // get_cursor 0x740
+  code.op0(0x0A);
+  code.finish();
+  zmtest::finishStory(story, zmtest::kCode);
+
+  std::vector<uint8_t> pristine(0x800, 0);
+  std::vector<uint8_t> scratch(262144, 0);
+  Host host;
+  zmachine::Machine machine;
+  CHECK(machine.load(story.data.data(), story.data.size(), pristine.data(), pristine.size(), scratch.data(),
+                     scratch.size(), &host));
+  CHECK(machine.run() == zmachine::RunStatus::Quit);
+  CHECK(machine.upperHeight() == 3);
+  const char* row0 = machine.upperLine(0);
+  CHECK(row0[0] == 'A');
+  CHECK(row0[1] == ' ');
+  CHECK(row0[79] == ' ');
+  CHECK(row0[80] == '\0');
+  const char* row1 = machine.upperLine(1);
+  CHECK(row1[2] == 'X');
+  CHECK(machine.peekWord(0x740) == 2);  // rows and columns are 1-based
+  CHECK(machine.peekWord(0x742) == 4);  // X was written at column 3, then the cursor moved
+
+  // Version 3 clears the upper window when split_window is called.
+  zmtest::Story v3 = zmtest::buildStory(3);
+  zmtest::Code v3code(v3.data, zmtest::kCode, 3);
+  v3code.var(0x0A, {1}, {2});
+  v3code.var(0x0B, {1}, {1});
+  v3code.var(0x0F, {1, 1}, {1, 1});
+  v3code.var(0x05, {1}, {65});
+  v3code.var(0x0A, {1}, {2});
+  v3code.op0(0x0A);
+  v3code.finish();
+  zmtest::finishStory(v3, zmtest::kCode);
+  std::vector<uint8_t> pristine3(0x800, 0);
+  std::vector<uint8_t> scratch3(262144, 0);
+  Host host3;
+  zmachine::Machine machine3;
+  CHECK(machine3.load(v3.data.data(), v3.data.size(), pristine3.data(), pristine3.size(), scratch3.data(),
+                      scratch3.size(), &host3));
+  CHECK(machine3.run() == zmachine::RunStatus::Quit);
+  CHECK(machine3.upperLine(0)[0] == '\0');
+
+  // A newline at the bottom of a one-line upper window does not scroll the
+  // line away, and set_cursor below the split grows the split instead of
+  // silently dropping a menu.
+  zmtest::Story clip = zmtest::buildStory(5);
+  zmtest::Code clipCode(clip.data, zmtest::kCode, 5);
+  clipCode.var(0x0A, {1}, {1});        // split_window 1
+  clipCode.var(0x0B, {1}, {1});        // set_window 1
+  clipCode.var(0x0F, {1, 1}, {1, 1});  // set_cursor 1,1
+  clipCode.var(0x05, {1}, {65});       // 'A'
+  clipCode.op0(0x0B);                  // new_line
+  clipCode.var(0x05, {1}, {66});       // 'B' clips below the window
+  clipCode.var(0x0F, {1, 1}, {3, 1});  // set_cursor 3,1 grows the split
+  clipCode.var(0x05, {1}, {67});       // 'C'
+  clipCode.op0(0x0A);
+  clipCode.finish();
+  zmtest::finishStory(clip, zmtest::kCode);
+  std::vector<uint8_t> pristineClip(0x800, 0);
+  std::vector<uint8_t> scratchClip(262144, 0);
+  Host hostClip;
+  zmachine::Machine clipMachine;
+  CHECK(clipMachine.load(clip.data.data(), clip.data.size(), pristineClip.data(), pristineClip.size(),
+                         scratchClip.data(), scratchClip.size(), &hostClip));
+  CHECK(clipMachine.run() == zmachine::RunStatus::Quit);
+  CHECK(clipMachine.upperHeight() == 3);
+  CHECK(clipMachine.upperLine(0)[0] == 'A');
+  CHECK(clipMachine.upperLine(0)[1] == '\0');
+  CHECK(clipMachine.upperLine(2)[0] == 'C');
+}
+
 }  // namespace
 
 int main() {
   testOpcodes();
+  testV5ObjectTree();
+  testTables();
+  testUpperWindow();
   std::printf("zmachine opcodes: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

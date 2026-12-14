@@ -124,6 +124,53 @@ void testDictionaryAndTokens() {
   CHECK(std::string(runner.machine.transcript()).find("take lamp") != std::string::npos);
 }
 
+void testTokeniseFlagAppendsAndLeavesUnknownAlone() {
+  Runner runner(3);
+  runner.story.data[0x700] = 30;
+  const char* text = "take zzz";
+  for (size_t i = 0; text[i] != '\0'; ++i) runner.story.data[0x701 + i] = static_cast<uint8_t>(text[i]);
+  runner.story.data[0x701 + 8] = 0;
+  runner.story.data[0x720] = 4;  // max words
+  runner.story.data[0x721] = 1;  // one slot already filled
+  runner.story.data[0x722] = 0x11;
+  runner.story.data[0x723] = 0x11;
+  runner.story.data[0x724] = 2;
+  runner.story.data[0x725] = 9;
+  for (uint32_t i = 0x726; i < 0x732; ++i) runner.story.data[i] = 0xAA;
+  zmtest::Code code(runner.story.data, zmtest::kCode, 3);
+  code.var(0x1B, {0, 0, 1, 1}, {0x700, 0x720, 0, 1});  // tokenise flag = 1
+  code.op0(0x0A);
+  code.finish();
+  zmtest::finishStory(runner.story, zmtest::kCode);
+  CHECK(runner.load());
+  CHECK(runner.start() == zmachine::RunStatus::Quit);
+  CHECK(runner.machine.peek(0x721) == 2);
+  CHECK(runner.machine.peekWord(0x722) == 0x1111);  // earlier slot untouched
+  CHECK(runner.machine.peekWord(0x726) == 0x506);   // take, appended in slot 1
+  CHECK(runner.machine.peek(0x728) == 4);
+  CHECK(runner.machine.peek(0x729) == 1);
+  CHECK(runner.machine.peekWord(0x72A) == 0xAAAA);  // zzz was unknown, slot 2 untouched
+}
+
+void testV3TextBufferFitsItsLengthByte() {
+  Runner runner(3);
+  runner.story.data[0x700] = 6;  // room for five letters and the terminator
+  runner.story.data[0x707] = 0xA5;  // the byte just past the buffer must survive
+  runner.story.data[0x720] = 8;
+  zmtest::Code code(runner.story.data, zmtest::kCode, 3);
+  code.var(0x04, {0, 0}, {0x700, 0x720});
+  code.op0(0x0A);
+  code.finish();
+  zmtest::finishStory(runner.story, zmtest::kCode);
+  CHECK(runner.load());
+  CHECK(runner.start() == zmachine::RunStatus::NeedLine);
+  CHECK(runner.machine.submitLine("ABCDEFGH") == zmachine::RunStatus::Quit);
+  CHECK(runner.machine.peek(0x701) == 'a');
+  CHECK(runner.machine.peek(0x705) == 'e');
+  CHECK(runner.machine.peek(0x706) == 0);
+  CHECK(runner.machine.peek(0x707) == 0xA5);
+}
+
 void testSeparatorsAreTokens() {
   Runner runner(3);
   runner.story.data[0x700] = 40;
@@ -165,7 +212,7 @@ void testVersion8Runs() {
   CHECK(std::string(runner.machine.transcript()) == "V8\n");
 }
 
-void testV5ObjectNamesAndLowercasePreserved() {
+void testV5ObjectNamesAndLowercaseInput() {
   Runner runner(5);
   runner.story.data[0x700] = 40;
   runner.story.data[0x720] = 8;
@@ -180,13 +227,12 @@ void testV5ObjectNamesAndLowercasePreserved() {
   CHECK(runner.load());
   CHECK(runner.start() == zmachine::RunStatus::NeedLine);
   CHECK(std::string(runner.machine.transcript()).find("Lamp") != std::string::npos);
-  CHECK(runner.machine.submitLine("take Lamp") == zmachine::RunStatus::Quit);
-  CHECK(runner.machine.peek(0x707) == 'L');  // V5 does not lower-case the input buffer
-  CHECK(runner.machine.peek(0x701) == 9);     // text buffer length
-  CHECK(runner.machine.peek(0x721) == 2);     // two tokens
-  // "take" matches, but "Lamp" is not "lamp".
+  CHECK(runner.machine.submitLine("TAKE Lamp") == zmachine::RunStatus::Quit);
+  CHECK(runner.machine.peek(0x702) == 't');  // V5 lower-cases the input buffer too
+  CHECK(runner.machine.peek(0x701) == 9);    // text buffer length
+  CHECK(runner.machine.peek(0x721) == 2);    // two tokens
   CHECK(runner.machine.peekWord(0x722) == 0x506);
-  CHECK(runner.machine.peekWord(0x726) == 0x0000);
+  CHECK(runner.machine.peekWord(0x726) == 0x50F);  // V5 entries are nine bytes
 }
 
 }  // namespace
@@ -195,7 +241,9 @@ int main() {
   testPrintAndAlphabets();
   testDictionaryAndTokens();
   testSeparatorsAreTokens();
-  testV5ObjectNamesAndLowercasePreserved();
+  testV3TextBufferFitsItsLengthByte();
+  testTokeniseFlagAppendsAndLeavesUnknownAlone();
+  testV5ObjectNamesAndLowercaseInput();
   testVersion8Runs();
   std::printf("zmachine text: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

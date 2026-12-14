@@ -23,7 +23,7 @@ constexpr uint32_t kHeaderInterpreterNumber = 0x1E;
 constexpr uint32_t kHeaderInterpreterVersion = 0x1F;
 constexpr uint32_t kHeaderScreenHeight = 0x20;
 constexpr uint32_t kHeaderScreenWidth = 0x21;
-constexpr uint32_t kHeaderStandardRevision = 0x2E;
+constexpr uint32_t kHeaderStandardRevision = 0x32;
 constexpr uint32_t kHeaderAlphabet = 0x34;
 
 constexpr char kDefaultAlphabet0[] = "abcdefghijklmnopqrstuvwxyz";
@@ -36,6 +36,9 @@ char zsciiToChar(const uint8_t zscii) {
   if (zscii == 10 || zscii == 13) return '\n';
   if (zscii == 9) return ' ';
   if (zscii >= 32 && zscii <= 126) return static_cast<char>(zscii);
+#ifdef ZM_TRACE_UNKNOWN
+  std::fprintf(stderr, "[zscii %u]\n", static_cast<unsigned>(zscii));
+#endif
   return '?';
 }
 
@@ -122,11 +125,9 @@ bool Machine::load(uint8_t* story, size_t size, uint8_t* pristine, size_t pristi
   }
   std::memcpy(pristine_, story_, staticBase_);
 
-  if (version_ >= 6) {
-    initialPc_ = (static_cast<uint32_t>(read8(kHeaderInitialPc)) << 16) | read16(kHeaderInitialPc + 1);
-  } else {
-    initialPc_ = read16(kHeaderInitialPc);
-  }
+  // V3, V5 and V8 all keep a byte address at 0x06. Only V6 packs a main
+  // routine there, and this core does not run V6.
+  initialPc_ = read16(kHeaderInitialPc);
 
   applyInterpreterHeader();
 
@@ -180,7 +181,6 @@ void Machine::resetState() {
   transcriptStream_ = false;
   memoryStreamAddress_ = 0;
   memoryStreamCount_ = 0;
-  memoryStreamWidth_ = 0;
   currentFont_ = 1;
   waiting_ = WaitState::None;
   inputStoreVariable_ = -1;
@@ -443,37 +443,21 @@ void Machine::clearUpper() {
   upperColumn_ = 0;
 }
 
-void Machine::scrollUpper() {
-  if (upperHeight_ <= 0) return;
-  for (int row = 1; row < upperHeight_; ++row) {
-    std::memcpy(upper_[row - 1], upper_[row], sizeof(upper_[row]));
-    upperLength_[row - 1] = upperLength_[row];
-  }
-  std::memset(upper_[upperHeight_ - 1], 0, sizeof(upper_[upperHeight_ - 1]));
-  upperLength_[upperHeight_ - 1] = 0;
-  upperRow_ = upperHeight_ - 1;
-  upperColumn_ = 0;
-}
-
 void Machine::putUpperChar(const char c) {
   if (upperHeight_ <= 0) return;
   if (c == '\n') {
     upperRow_ = upperRow_ + 1;
     upperColumn_ = 0;
-    if (upperRow_ >= upperHeight_) {
-      scrollUpper();
-    }
     return;
   }
   if (upperRow_ < 0) upperRow_ = 0;
-  if (upperRow_ >= upperHeight_) scrollUpper();
   if (upperColumn_ < 0) upperColumn_ = 0;
   if (upperColumn_ >= kUpperCols) {
     upperRow_ = upperRow_ + 1;
     upperColumn_ = 0;
-    if (upperRow_ >= upperHeight_) scrollUpper();
   }
-  if (upperRow_ < 0 || upperRow_ >= kUpperRows) return;
+  // The upper window never scrolls; text past its last line is clipped.
+  if (upperRow_ >= upperHeight_ || upperRow_ >= kUpperRows) return;
   upper_[upperRow_][upperColumn_] = c;
   if (upperColumn_ + 1 < kUpperCols) upper_[upperRow_][upperColumn_ + 1] = '\0';
   if (upperColumn_ + 1 > upperLength_[upperRow_]) upperLength_[upperRow_] = upperColumn_ + 1;
@@ -489,14 +473,6 @@ void Machine::printChar(const uint8_t zscii) {
       write16(address, zscii);
       ++memoryStreamCount_;
       write16(memoryStreamAddress_, static_cast<uint16_t>(memoryStreamCount_));
-      if (memoryStreamWidth_ > 0 && memoryStreamCount_ % memoryStreamWidth_ == 0) {
-        const uint32_t newline = memoryStreamAddress_ + 2u + static_cast<uint32_t>(memoryStreamCount_) * 2u;
-        if (newline + 1 < staticBase_) {
-          write16(newline, 13);
-          ++memoryStreamCount_;
-          write16(memoryStreamAddress_, static_cast<uint16_t>(memoryStreamCount_));
-        }
-      }
     }
   }
 
@@ -630,9 +606,14 @@ void Machine::readInputBuffer(const uint32_t textAddress, char* out, const size_
 void Machine::writeInputBuffer(const uint32_t textAddress, const char* line) {
   const size_t length = line != nullptr ? std::strlen(line) : 0;
   if (version_ <= 3) {
+    // Byte 0 is the buffer size after itself, including the terminator, so
+    // n bytes leaves room for n-1 letters and the zero. Writing n letters and
+    // a terminator would step on the byte after the game's buffer.
     const int maximum = read8(textAddress);
+    if (maximum <= 0) return;
+    const size_t limit = static_cast<size_t>(maximum - 1);
     size_t written = 0;
-    for (size_t i = 0; i < length && written < static_cast<size_t>(maximum); ++i) {
+    for (size_t i = 0; i < length && written < limit; ++i) {
       char c = line[i];
       if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
       write8(textAddress + 1 + written, static_cast<uint8_t>(c));
@@ -644,7 +625,9 @@ void Machine::writeInputBuffer(const uint32_t textAddress, const char* line) {
     int count = read8(textAddress + 1);
     if (count < 0) count = 0;
     for (size_t i = 0; i < length && count < maximum; ++i) {
-      write8(textAddress + 2 + static_cast<uint32_t>(count), static_cast<uint8_t>(line[i]));
+      char c = line[i];
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+      write8(textAddress + 2 + static_cast<uint32_t>(count), static_cast<uint8_t>(c));
       ++count;
     }
     write8(textAddress + 1, static_cast<uint8_t>(count));
@@ -685,7 +668,8 @@ void Machine::tokenise(const uint32_t textAddress, const uint32_t parseAddress, 
   if (parseAddress == 0) return;
 
   const int maximum = read8(parseAddress);
-  int count = 0;
+  int count = skipUnknown ? read8(parseAddress + 1) : 0;
+  if (count > maximum) count = maximum;
   int i = 0;
   while (i < length && count < maximum) {
     if (text[i] == ' ') {
@@ -716,6 +700,10 @@ void Machine::tokenise(const uint32_t textAddress, const uint32_t parseAddress, 
     }
     if (tokenLength <= 0) break;
     const uint16_t entry = lookupDictionary(dictionary, text + i, tokenLength);
+    if (skipUnknown && entry == 0) {
+      i += tokenLength;
+      continue;
+    }
     const uint32_t slot = parseAddress + 2 + static_cast<uint32_t>(count) * 4;
     write16(slot, entry);
     write8(slot + 2, static_cast<uint8_t>(tokenLength));
@@ -1148,7 +1136,7 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
       case 0x06: {
         uint16_t parent = 0;
         const uint32_t entry = objectEntry(operands[0]);
-        if (entry != 0) parent = version_ <= 3 ? read8(entry + 4) : read16(entry + 4);
+        if (entry != 0) parent = version_ <= 3 ? read8(entry + 4) : read16(entry + 6);
         bool did = false;
         readBranch(parent == operands[1], did);
         return status_;
@@ -1196,34 +1184,36 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         uint32_t destinationEntry = objectEntry(destination);
         if (sourceEntry == 0 || destinationEntry == 0) return status_;
 
+        // V3 links are bytes after four attribute bytes; V4+ links are words
+        // after six attribute bytes.
         auto parentOf = [&](const uint32_t entry) -> uint16_t {
-          return version_ <= 3 ? read8(entry + 4) : read16(entry + 4);
+          return version_ <= 3 ? read8(entry + 4) : read16(entry + 6);
         };
         auto siblingOf = [&](const uint32_t entry) -> uint16_t {
-          return version_ <= 3 ? read8(entry + 5) : read16(entry + 6);
+          return version_ <= 3 ? read8(entry + 5) : read16(entry + 8);
         };
         auto childOf = [&](const uint32_t entry) -> uint16_t {
-          return version_ <= 3 ? read8(entry + 6) : read16(entry + 8);
+          return version_ <= 3 ? read8(entry + 6) : read16(entry + 10);
         };
         auto setParent = [&](const uint32_t entry, const uint16_t value) {
           if (version_ <= 3) {
             write8(entry + 4, static_cast<uint8_t>(value));
           } else {
-            write16(entry + 4, value);
+            write16(entry + 6, value);
           }
         };
         auto setSibling = [&](const uint32_t entry, const uint16_t value) {
           if (version_ <= 3) {
             write8(entry + 5, static_cast<uint8_t>(value));
           } else {
-            write16(entry + 6, value);
+            write16(entry + 8, value);
           }
         };
         auto setChild = [&](const uint32_t entry, const uint16_t value) {
           if (version_ <= 3) {
             write8(entry + 6, static_cast<uint8_t>(value));
           } else {
-            write16(entry + 8, value);
+            write16(entry + 10, value);
           }
         };
 
@@ -1366,8 +1356,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         const uint32_t entry = objectEntry(operands[0]);
         uint16_t value = 0;
         if (entry != 0) {
-          value = opcode == 0x01 ? (version_ <= 3 ? read8(entry + 5) : read16(entry + 6))
-                                 : (version_ <= 3 ? read8(entry + 6) : read16(entry + 8));
+          value = opcode == 0x01 ? (version_ <= 3 ? read8(entry + 5) : read16(entry + 8))
+                                 : (version_ <= 3 ? read8(entry + 6) : read16(entry + 10));
         }
         storeVar(storeVariable, value);
         bool did = false;
@@ -1377,7 +1367,7 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
       case 0x03: {
         const uint32_t entry = objectEntry(operands[0]);
         uint16_t value = 0;
-        if (entry != 0) value = version_ <= 3 ? read8(entry + 4) : read16(entry + 4);
+        if (entry != 0) value = version_ <= 3 ? read8(entry + 4) : read16(entry + 6);
         storeVar(storeVariable, value);
         return status_;
       }
@@ -1400,28 +1390,28 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         const uint16_t object = operands[0];
         const uint32_t entry = objectEntry(object);
         if (entry == 0) return status_;
-        const uint16_t parent = version_ <= 3 ? read8(entry + 4) : read16(entry + 4);
+        const uint16_t parent = version_ <= 3 ? read8(entry + 4) : read16(entry + 6);
         if (parent != 0) {
           const uint32_t parentEntry = objectEntry(parent);
-          const uint16_t child = version_ <= 3 ? read8(parentEntry + 6) : read16(parentEntry + 8);
-          const uint16_t sibling = version_ <= 3 ? read8(entry + 5) : read16(entry + 6);
+          const uint16_t child = version_ <= 3 ? read8(parentEntry + 6) : read16(parentEntry + 10);
+          const uint16_t sibling = version_ <= 3 ? read8(entry + 5) : read16(entry + 8);
           if (child == object) {
             if (version_ <= 3) {
               write8(parentEntry + 6, static_cast<uint8_t>(sibling));
             } else {
-              write16(parentEntry + 8, sibling);
+              write16(parentEntry + 10, sibling);
             }
           } else {
             uint16_t current = child;
             while (current != 0) {
               const uint32_t currentEntry = objectEntry(current);
               if (currentEntry == 0) break;
-              const uint16_t next = version_ <= 3 ? read8(currentEntry + 5) : read16(currentEntry + 6);
+              const uint16_t next = version_ <= 3 ? read8(currentEntry + 5) : read16(currentEntry + 8);
               if (next == object) {
                 if (version_ <= 3) {
                   write8(currentEntry + 5, static_cast<uint8_t>(sibling));
                 } else {
-                  write16(currentEntry + 6, sibling);
+                  write16(currentEntry + 8, sibling);
                 }
                 break;
               }
@@ -1433,8 +1423,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
           write8(entry + 4, 0);
           write8(entry + 5, 0);
         } else {
-          write16(entry + 4, 0);
           write16(entry + 6, 0);
+          write16(entry + 8, 0);
         }
         return status_;
       }
@@ -1663,6 +1653,7 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
     case 0x0A: {
       const int height = std::min<int>(operands[0], kUpperRows);
       upperHeight_ = std::max(0, height);
+      if (version_ == 3) clearUpper();
       upperRow_ = 0;
       upperColumn_ = 0;
       return status_;
@@ -1691,8 +1682,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
       return status_;
     }
     case 0x0E:
-      if (window_ == Window::Upper && upperRow_ >= 0 && upperRow_ < kUpperRows) {
-        const int start = operands[0] == 1 ? upperColumn_ : 0;
+      if (operands[0] == 1 && window_ == Window::Upper && upperRow_ >= 0 && upperRow_ < kUpperRows) {
+        const int start = upperColumn_;
         if (start < kUpperCols) {
           std::memset(upper_[upperRow_] + start, ' ', static_cast<size_t>(kUpperCols - start));
           upper_[upperRow_][kUpperCols] = '\0';
@@ -1700,13 +1691,23 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         }
       }
       return status_;
-    case 0x0F:
-      upperRow_ = std::clamp<int>(signed16(operands[0]), 0, kUpperRows - 1);
-      upperColumn_ = std::clamp<int>(signed16(operands[1]), 0, kUpperCols - 1);
+    case 0x0F: {
+      if (window_ != Window::Upper) return status_;
+      const int line = signed16(operands[0]);
+      const int column = signed16(operands[1]);
+      if (line > 0) {
+        // Some games move the cursor below the current split expecting the
+        // interpreter to grow the upper window, so do that rather than
+        // clipping the menu they are about to draw.
+        if (line > upperHeight_ && line <= kUpperRows) upperHeight_ = line;
+        upperRow_ = std::clamp<int>(line - 1, 0, kUpperRows - 1);
+        upperColumn_ = std::clamp<int>(column > 0 ? column - 1 : 0, 0, kUpperCols - 1);
+      }
       return status_;
+    }
     case 0x10:
-      write16(operands[0], static_cast<uint16_t>(upperRow_));
-      write16(operands[0] + 2, static_cast<uint16_t>(upperColumn_));
+      write16(operands[0], static_cast<uint16_t>(upperRow_ + 1));
+      write16(operands[0] + 2, static_cast<uint16_t>(upperColumn_ + 1));
       return status_;
     case 0x11:
       textStyle_ = operands[0];
@@ -1726,7 +1727,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
       } else if (stream == 3) {
         memoryStreamAddress_ = operands[1];
         memoryStreamCount_ = 0;
-        memoryStreamWidth_ = operandCount > 2 ? operands[2] : 0;
+        // V6's optional width is formatted-text justification; these
+        // versions write ordinary characters.
         if (memoryStreamAddress_ + 1 < staticBase_) write16(memoryStreamAddress_, 0);
       } else if (stream == -3) {
         memoryStreamAddress_ = 0;
@@ -1774,7 +1776,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
       return status_;
     case 0x1B: {
       const uint32_t dictionary = operandCount > 2 ? operands[2] : 0;
-      tokenise(operands[0], operands[1], dictionary, false);
+      const bool skipUnknown = operandCount > 3 && operands[3] != 0;
+      tokenise(operands[0], operands[1], dictionary, skipUnknown);
       return status_;
     }
     case 0x1C: {
@@ -1798,34 +1801,40 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
     case 0x1D: {
       const uint32_t first = operands[0];
       const uint32_t second = operands[1];
-      const uint16_t length = operands[2];
+      const int signedSize = signed16(operands[2]);
+      const uint32_t length = static_cast<uint32_t>(signedSize < 0 ? -signedSize : signedSize);
       if (second == 0) {
         for (uint32_t i = 0; i < length; ++i) write8(first + i, 0);
-      } else {
-        if (first > second && first < second + length) {
-          for (int i = static_cast<int>(length) - 1; i >= 0; --i) {
-            write8(first + static_cast<uint32_t>(i), read8(second + static_cast<uint32_t>(i)));
-          }
-        } else {
-          for (uint32_t i = 0; i < length; ++i) write8(first + i, read8(second + i));
+      } else if (signedSize > 0 && second > first && second < first + length) {
+        for (int i = static_cast<int>(length) - 1; i >= 0; --i) {
+          write8(second + static_cast<uint32_t>(i), read8(first + static_cast<uint32_t>(i)));
         }
+      } else {
+        for (uint32_t i = 0; i < length; ++i) write8(second + i, read8(first + i));
       }
       return status_;
     }
     case 0x1E: {
-      char text[512];
-      decodeText(operands[0], text, sizeof(text));
-      const int width = operands[1] > 0 ? operands[1] : 80;
-      const int height = operandCount > 2 && operands[2] > 0 ? operands[2] : 1;
-      int column = 0;
-      int row = 0;
-      for (const char* p = text; *p != '\0' && row < height; ++p) {
-        printChar(static_cast<uint8_t>(*p));
-        if (++column >= width) {
-          printChar(13);
-          column = 0;
-          ++row;
+      // The table is a byte array of ZSCII characters, not a Z-string.
+      const uint32_t table = operands[0];
+      const int width = operands[1];
+      const int height = operandCount > 2 ? operands[2] : 1;
+      const int skip = operandCount > 3 ? operands[3] : 0;
+      uint32_t cursor = table;
+      const int startColumn = upperColumn_;
+      for (int row = 0; row < height; ++row) {
+        if (row > 0) {
+          if (window_ == Window::Upper && upperHeight_ > 0) {
+            upperRow_ = upperRow_ + 1;
+            upperColumn_ = startColumn;
+          } else {
+            printChar(13);
+          }
         }
+        for (int column = 0; column < width; ++column) {
+          printChar(read8(cursor++));
+        }
+        cursor += static_cast<uint32_t>(std::max(0, skip));
       }
       return status_;
     }
