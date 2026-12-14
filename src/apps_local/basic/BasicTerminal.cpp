@@ -1,6 +1,7 @@
 #include "BasicTerminal.h"
 
 #include <cstring>
+#include <cstdio>
 
 namespace basic {
 
@@ -12,6 +13,7 @@ void Terminal::clear() {
 }
 
 void Terminal::commit() {
+  std::fprintf(stderr, "DBG commit len=%d c0=%02x c1=%02x c2=%02x\n", curLen_, (unsigned)(unsigned char)cur_[0], (unsigned)(unsigned char)cur_[1], (unsigned)(unsigned char)cur_[2]);
   if (lineCount_ < kLines) {
     ++lineCount_;
   } else {
