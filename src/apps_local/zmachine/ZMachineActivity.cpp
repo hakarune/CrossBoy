@@ -20,6 +20,7 @@
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../../CrossPointSettings.h"
 #include "../Shelf.h"
+#include "../ui/ToyboxMetrics.h"
 #include "fontIds.h"
 
 namespace {
@@ -470,7 +471,7 @@ bool ZMachineActivity::storyEndedOrFailed() const { return ended || errorText[0]
 
 void ZMachineActivity::layoutLibrary(const int screenWidth, const int screenHeight) {
   backRect = Hit{0, 0, 60, kHeaderHeight};
-  const int top = kHeaderHeight + 10;
+  const int top = toybox::chromeBelow(kHeaderHeight) + 3;
   const int bottom = screenHeight - 8;
   int rowHeight = 52;
   int rows = (bottom - top) / rowHeight;
@@ -486,7 +487,7 @@ void ZMachineActivity::layoutLibrary(const int screenWidth, const int screenHeig
 
 void ZMachineActivity::layoutGame(const int screenWidth, const int screenHeight) {
   backRect = Hit{0, 0, 60, kHeaderHeight};
-  int top = kHeaderHeight + 4;
+  int top = toybox::chromeBelow(kHeaderHeight);
   if (machine != nullptr) {
     if (machine->version() == 3) {
       top += renderer.getLineHeight(UI_10_FONT_ID) + 8;
@@ -654,7 +655,7 @@ void ZMachineActivity::drawGame() {
     return;
   }
 
-  int y = kHeaderHeight + 4;
+  int y = toybox::chromeBelow(kHeaderHeight);
   if (machine->version() == 3) {
     char room[64] = {};
     machine->statusRoom(room, sizeof(room));

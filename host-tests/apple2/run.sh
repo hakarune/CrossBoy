@@ -18,6 +18,9 @@ SRC=../../src/apps_local/apple2
 PY="$(command -v python3 || command -v python || true)"
 if [ -n "$PY" ]; then
   "$PY" test_a2r.py
+elif [ -n "${CI:-}" ]; then
+  echo "FAIL a2r converter: no python3, and this is CI: the suite must run here"
+  exit 1
 else
-  echo "SKIP a2r converter: no python3"
+  echo "SKIP a2r converter: no python3 (in CI it is a failure)"
 fi

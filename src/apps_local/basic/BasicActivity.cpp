@@ -367,7 +367,7 @@ void BasicActivity::drawTerminalBody(const int top, const int bottom, const int 
 void BasicActivity::loop() {
   using B = MappedInputManager::Button;
 
-  if (mappedInput.wasReleased(B::Back)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     if (screen == Screen::Run) {
       stopRun();
     } else {
