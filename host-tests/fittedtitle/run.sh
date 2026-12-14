@@ -47,8 +47,8 @@ python3 ./corpus.py "$BUILD_DIR/corpus.generated.h"
   -I"$SDK/include" -I"$ICONS/include" \
   -I../../lib/Utf8 -I../../lib/EpdFont \
   -I"$APPS/ui" -I"$APPS/connections" -I"$APPS/dungeon" -I"$APPS/forehead" \
-  -I"$APPS/link" -I"$APPS/toybattle" -I"$APPS/xkcd" -I"$APPS/player" \
-  -I"$APPS/hackernews" -I"$APPS/hearts" -I"$APPS/cards" \
+  -I"$APPS/link" -I"$APPS/toybattle" -I"$APPS/player" \
+  -I"$APPS/article" -I"$APPS/hearts" -I"$APPS/cards" \
   "$SDK/src/FreeInkUI.cpp" \
   ../../lib/Utf8/Utf8.cpp \
   ../../lib/EpdFont/EpdFont.cpp \
@@ -57,7 +57,7 @@ python3 ./corpus.py "$BUILD_DIR/corpus.generated.h"
   "$APPS/dungeon/DungeonCore.cpp" \
   "$APPS/dungeon/DungeonScreens.cpp" \
   "$APPS/forehead/ForeheadCore.cpp" \
-  "$APPS/hackernews/HackerNewsScreens.cpp" \
+  "$APPS/article/ArticleScreens.cpp" \
   "$APPS/cards/CardArt.cpp" \
   "$APPS/hearts/HeartsCore.cpp" \
   "$APPS/hearts/HeartsScreens.cpp" \
@@ -70,6 +70,5 @@ python3 ./corpus.py "$BUILD_DIR/corpus.generated.h"
   "$APPS/toybattle/ToyBattleHowTo.cpp" \
   "$APPS/toybattle/ToyBattleMenus.cpp" \
   "$APPS/toybattle/ToyBattleScreens.cpp" \
-  "$APPS/xkcd/XkcdScreens.cpp" \
   test_fittedtitle.cpp -o "$BUILD_DIR/test_fittedtitle"
 "$BUILD_DIR/test_fittedtitle"

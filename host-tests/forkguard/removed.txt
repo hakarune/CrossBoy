@@ -1,0 +1,48 @@
+# Paths CrossBoy removed on purpose. An upstream merge that brings one back
+# (a modify/delete conflict resolved the wrong way, or a new upstream commit
+# that touches it) fails host-tests/forkguard. Why each one went, and what to
+# do when upstream changes it, is in UPDATING.md.
+#
+# A line ending in / is a whole directory.
+
+# Apps removed (2026-12): replaced by RSS, by plugins, or not wanted
+src/apps_local/hackernews/
+src/apps_local/xkcd/
+src/apps_local/wallpapers/
+src/apps_local/instapaper/
+src/apps_local/live/
+host-tests/hackernews/
+host-tests/xkcd/
+host-tests/wallpapers/
+host-tests/wallpack/
+host-tests/wallcaption/
+host-tests/instapaper/
+host-tests/live/
+host-tests/liveradio/
+tools_local/xkcd/
+tools_local/wallpapers/
+tools_local/wasm/pack_subset.py
+tools_local/wasm/sdcard/xkcd/
+src/network/html/WallpaperPage.html
+src/network/html/js/wallconvert.js
+docs/apps/hackernews-saved-port.md
+docs/apps/xkcd-pack-format.md
+docs/apps/xkcd-viewing-plan.md
+docs/apps/wallpapers-phone-flow.md
+docs/apps/wallpapers-shuffle.md
+docs/apps/instapaper.md
+docs/apps/instapaper-plan.md
+
+# Talking to the upstream author's servers (privacy cleanup, 2026-12)
+src/network/DeviceReport.h
+src/network/DeviceReport.cpp
+src/network/DeviceReportCore.h
+src/network/DeviceReportCore.cpp
+host-tests/devreport/
+server/read-bridge/
+server/fridge-bridge/
+host-tests/fridge/
+docs/apps/fridge.md
+host-tests/qastack/
+site/wikipedia/
+host-tests/wikisite/

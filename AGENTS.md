@@ -19,7 +19,11 @@
 
 > **This checkout is CrossBoy, not CrossPlay.** `origin` is
 > `hakarune/CrossBoy`, `upstream` is `ma-r-s/crossplay`, and work lands on
-> `crossboy/main`. `xteink` is inherited from CrossPlay. The `firmware-next/`
+> `crossboy/main`. CrossBoy's own rules are in
+> [docs/crossboy/agents.md](docs/crossboy/agents.md); the first of them is
+> **local and private first**: no code may call a server of this project's or
+> the upstream author's. Before any merge from upstream read
+> [UPDATING.md](UPDATING.md), and run `host-tests/forkguard` after it. `xteink` is inherited from CrossPlay. The `firmware-next/`
 > and `wt/` workspace instructions below are CrossPlay's; CrossBoy is a single
 > checkout and uses `scripts_local/` paths.
 

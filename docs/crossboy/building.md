@@ -99,6 +99,57 @@ Before any merge, also:
 scripts_local/merge_state.sh        # refuses to gate a mid-conflict tree
 ```
 
+## Building and gating on Windows
+
+This is how the tree is built today (Windows 10, Git Bash). Firmware builds
+take 3 to 10 minutes; the full gate over 15.
+
+| Need | How |
+| --- | --- |
+| PlatformIO | `pip install platformio`; call it as `pio.exe` from Git Bash, with `PYTHONUTF8=1 PYTHONIOENCODING=utf-8` set, or the build's Python scripts trip over non-ASCII output |
+| `python3` | Windows only has `python`. Put a two-line `python3` shim (`exec python "$@"`) first on PATH; many suites call `python3` |
+| A host C++ compiler | [w64devkit](https://github.com/skeeto/w64devkit) on PATH (after the system dirs) gives `c++`/`cc` for the host tests |
+| `clang-format` | `pip install clang-format`; the repo wrapper is `bin/clang-format-fix` |
+| Node | the Pages assemble step uses it to unpack the Brotli-compressed Pyodide files |
+
+```bash
+export PYTHONUTF8=1 PATH="<dir with the python3 shim>:$PATH:<w64devkit>/bin"
+PYTHONUTF8=1 PYTHONIOENCODING=utf-8 pio.exe run -e x4pro
+./scripts_local/check.sh --tests > gate.log 2>&1; grep CHECKSH-VERDICT gate.log
+```
+
+Known on Windows: the `installer` suite is skipped without a `.venv-study`
+(the Study page's Python tests), and the `site` suite fails on game cards
+missing from CrossPlay's own website, which CrossBoy does not publish.
+
+## The website (GitHub Pages)
+
+CrossBoy's pages are `pages/`: SEND A LINK, Wikipedia, Study. Publishing is
+`.github/workflows/pages.yml`, which runs `tools_local/pages/assemble.py` to
+add the Study page's large files from `site/` and unpack the Python runtime.
+Try it locally:
+
+```bash
+python3 tools_local/pages/assemble.py /tmp/pages-out
+mkdir -p /tmp/serve && cp -r /tmp/pages-out /tmp/serve/CrossBoy
+python3 -m http.server -d /tmp/serve 8000   # then open http://127.0.0.1:8000/CrossBoy/
+```
+
+On Windows, Python's `http.server` serves `.js` as `text/plain` and the Study
+page's worker refuses it; set `.js` to `text/javascript` in the handler's
+`extensions_map`. GitHub Pages itself is right.
+
+The repository's Pages source must be set once: Settings > Pages > Source:
+GitHub Actions.
+
+## After an upstream merge
+
+```bash
+bash host-tests/forkguard/run.sh    # nothing removed came back; no upstream host in code
+```
+
+Then the gate. [UPDATING.md](../../UPDATING.md) is the full procedure.
+
 ## Running CrossBoy's own suites directly
 
 Useful while working on one thing, and all of these run anywhere a host

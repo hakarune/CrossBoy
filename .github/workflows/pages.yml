@@ -1,0 +1,44 @@
+# FORK CHANGE: CrossBoy's own workflow, not upstream's. It runs in this fork.
+# Publishes pages/ to GitHub Pages (hakarune.github.io/CrossBoy). Plain files,
+# plus the Study page's large files from site/ (tools_local/pages/assemble.py):
+# no build, no trackers. src/apps_local/SiteUrls.h holds the address the
+# reader's QR codes point at.
+name: Pages
+
+on:
+  push:
+    branches: [crossboy/main]
+    paths:
+      - "pages/**"
+      - "site/study/**"
+      - "site/pyodide/**"
+      - "site/styles.css"
+      - "tools_local/pages/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Assemble pages/ with the Study page's runtime and fonts
+        run: python3 tools_local/pages/assemble.py _pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _pages
+      - id: deployment
+        uses: actions/deploy-pages@v4

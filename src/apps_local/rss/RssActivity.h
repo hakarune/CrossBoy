@@ -33,7 +33,7 @@
 #include <vector>
 
 #include "../../activities/Activity.h"
-#include "../hackernews/HackerNewsLibrary.h"
+#include "../article/ArticleLibrary.h"
 #include "../ui/ToyboxFormat.h"
 #include "../ui/ToyboxScreen.h"
 #include "../ui/ToyboxWrappedText.h"
@@ -57,7 +57,7 @@ class RssActivity final : public Activity {
   void render(RenderLock&&) override;
   // Not while a refresh or a fetch is under way, and not while a phone may be
   // talking to the page: a reader that sleeps mid-sentence looks broken.
-  bool preventAutoSleep() override { return phase_ == Phase::Busy || phase_ == Phase::Phone; }
+  bool preventAutoSleep() override { return phase_ == Phase::Busy || phase_ == Phase::Phone || phase_ == Phase::Link; }
   bool skipLoopDelay() override { return phase_ == Phase::Phone; }
 
  private:
@@ -67,10 +67,11 @@ class RssActivity final : public Activity {
     Reading,  // one post
     Notice,   // a refusal, with a way back
     Phone,    // the QR code and the page behind it
+    Link,     // SEND A LINK: waiting for a web address over Bluetooth
   };
   // What the next loop pass does. Set alongside a repaint so the work starts
   // after the screen announcing it is on the panel.
-  enum class Pending : uint8_t { None, Refresh, Article, Phone, AddFeed };
+  enum class Pending : uint8_t { None, Refresh, Article, Phone, AddFeed, Pictures };
 
   // --- The radio -------------------------------------------------------
   // Runs `what` once the radio is up, raising the picker first when it is not.
@@ -125,6 +126,17 @@ class RssActivity final : public Activity {
   int viewAt(int viewIndex);
   void openPost(int viewIndex);
   bool fetchArticle();
+  // The open post's pictures: fetched into kPicturesDir (one post's at a
+  // time), then shown in the image viewer, which pages between them.
+  void openPictures();
+  // SEND A LINK (src/apps_local/sendlink): Bluetooth on, a QR to the page, and a
+  // link that arrives is fetched, shown and saved.
+  void startLink();
+  void stopLink();
+  std::string sentLink_;
+  std::string linkStatus_;
+  bool fetchPictures();
+  std::string picturesPath(const std::string& id) const;
   void showDocument(const rss::Post& post, const std::string& words, const char* note);
   // The post being opened, from its feed's summary, when the radio was
   // declined: what there is, said to be all there is.
@@ -180,6 +192,10 @@ class RssActivity final : public Activity {
   // address made from its id when the feed gave it none.
   std::string readerKey_;
   bool readingSaved_ = false;
+  // The pictures of the post on screen, and whose are in kPicturesDir now.
+  std::vector<rss::Picture> pictures_;
+  std::string pictureId_;
+  std::string picturesOnCard_;
   bool saveFailedNotice_ = false;
   uint32_t topLine_ = 0;
   uint32_t lineCount_ = 0;
@@ -202,7 +218,7 @@ class RssActivity final : public Activity {
   // Opening on a refresh is asked for in the first loop pass, not in onEnter,
   // because the picker is an activity and onEnter is too early to start one.
   bool refreshOnFirstPass_ = false;
-  // See HackerNewsActivity: a Back RELEASE only means "go back" when this
+  // A Back RELEASE only means "go back" when this
   // activity also saw the press, because the picker acts on the press.
   bool backPressSeen_ = false;
 

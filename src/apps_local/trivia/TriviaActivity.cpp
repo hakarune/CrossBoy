@@ -1,8 +1,10 @@
 #include "TriviaActivity.h"
 
+#include <ArduinoJson.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <Utf8.h>
 #include <WiFi.h>
 
 #include <cstdint>
@@ -10,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "../../CrossPointSettings.h"
 #include "../../activities/network/WifiSelectionActivity.h"
@@ -18,6 +21,7 @@
 #include "../Shelf.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
+#include "TriviaBuild.h"
 
 namespace fui = freeink::ui;
 
@@ -26,22 +30,41 @@ namespace {
 constexpr const char* kDir = "/trivia";
 constexpr const char* kPackPath = "/trivia/pack.dat";
 constexpr const char* kPartPath = "/trivia/pack.dat.part";
-// A rolling PRERELEASE, so the OTA's releases/latest can never see it and a
-// 6MB question pack never lands in a firmware update. Same arrangement as the
-// xkcd archive; see docs/apps/trivia-pack-format.md.
-constexpr const char* kPackUrl = "https://github.com/ma-r-s/crossplay/releases/download/trivia-pack/pack.dat";
+// WHERE A PACK COMES FROM. Nobody's server by default:
+//  - a pack.dat already on the card (copied there by hand) is simply opened;
+//  - /trivia/source.txt, when present, names a folder on the web the owner
+//    chose (their own GitHub release or repository, for example) holding
+//    pack.dat and pack.json, and GET / SYNC fetch from there;
+//  - with neither, GET builds a pack on the device from Open Trivia DB
+//    (opentdb.com, CC BY-SA 4.0), which needs no account and no pack host.
+constexpr const char* kSourcePath = "/trivia/source.txt";
 constexpr const char* kStatePath = "/trivia/pack.state";
-// Published in the SAME release upload as pack.dat, so the two cannot skew.
-// Fetched straight from GitHub rather than through a service: the device is not
-// a browser, so the CORS problem that put api/firmware.js on the site does not
-// apply to it, and a freshness check needing no service beats one that does.
-constexpr const char* kManifestUrl = "https://github.com/ma-r-s/crossplay/releases/download/trivia-pack/pack.json";
 // Which build this card holds, and the reports waiting to go up.
 constexpr const char* kMetaPath = "/trivia/pack.meta";
 constexpr const char* kReportsPath = "/trivia/reports.dat";
 
 // A flagged question is hidden on this device and nowhere else: CrossBoy sends
 // no reports. The queue file is kept only so an older card's queue still opens.
+
+// The owner's pack folder from /trivia/source.txt, ending in '/', or "".
+std::string packSource() {
+  HalFile file;
+  if (!Storage.openFileForRead("TRIVIA", kSourcePath, file)) return {};
+  char buf[200] = {};
+  const int n = file.read(reinterpret_cast<uint8_t*>(buf), sizeof(buf) - 1);
+  file.close();
+  std::string url(buf, n > 0 ? static_cast<size_t>(n) : 0);
+  if (url.rfind("\xEF\xBB\xBF", 0) == 0) url.erase(0, 3);
+  const size_t eol = url.find_first_of("\r\n");
+  if (eol != std::string::npos) url.resize(eol);
+  while (!url.empty() && (url.back() == ' ' || url.back() == '\t')) url.pop_back();
+  size_t lead = 0;
+  while (lead < url.size() && (url[lead] == ' ' || url[lead] == '\t')) ++lead;
+  url.erase(0, lead);
+  if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) return {};
+  if (url.back() != '/') url += '/';
+  return url;
+}
 
 // One byte: the difficulty filter. It lived only in the activity, which is
 // deleted on exit, so leaving Trivia and coming back silently put a player who
@@ -362,8 +385,9 @@ void TriviaActivity::onEnter() {
     LOG_INF("TRIVIA", "Pack open: %u questions", static_cast<unsigned>(pack_.count()));
   } else {
     showNotice("NO QUESTIONS",
-               "There is no question pack on this card yet. Connect to WiFi and fetch one; it is about 6MB.",
-               "GET THE QUESTIONS", triviaui::ActionGetPack);
+               "No question pack on this card yet. GET fetches about 1,000 from Open Trivia DB over WiFi. "
+               "Or copy your own pack.dat into /trivia.",
+               "GET QUESTIONS", triviaui::ActionGetPack);
   }
 
   flashOnNextPaint_ = true;
@@ -487,6 +511,12 @@ void TriviaActivity::runPackDownload() {
       break;
   }
 
+  const std::string source = packSource();
+  if (source.empty()) {
+    runOpenTdb();
+    return;
+  }
+
   g_packFile.close();
   g_stateFile.close();
   downloadCancel_ = false;
@@ -516,7 +546,7 @@ void TriviaActivity::runPackDownload() {
   noticeAction_ = nullptr;
   requestUpdateAndWait();
 
-  const auto err = HttpDownloader::downloadToFile(kPackUrl, kPartPath, progress, &downloadCancel_);
+  const auto err = HttpDownloader::downloadToFile(source + "pack.dat", kPartPath, progress, &downloadCancel_);
   if (err != HttpDownloader::OK) {
     Storage.remove(kPartPath);
     // Every one of these offers TRY AGAIN. A screen that reports a failure and
@@ -567,9 +597,136 @@ void TriviaActivity::runPackDownload() {
   selected_ = -1;
 }
 
+// Open Trivia DB, built into a pack on the card. Twenty requests of fifty
+// multiple-choice questions, about a thousand, five seconds apart because the
+// service allows one request per five seconds from an address. A session
+// token keeps the batches from repeating each other. What arrived is kept even
+// when Back stops it part way, so a stop is never a loss.
+void TriviaActivity::runOpenTdb() {
+  g_packFile.close();
+  g_stateFile.close();
+  downloadCancel_ = false;
+  std::snprintf(noticeHead_, sizeof(noticeHead_), "%s", "FETCHING");
+  std::snprintf(noticeBody_, sizeof(noticeBody_), "%s", "Asking Open Trivia DB. Back stops it.");
+  noticeAction_ = nullptr;
+  requestUpdateAndWait();
+
+  const auto watchBack = [this]() {
+    mappedInput.update();
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
+      downloadCancel_ = true;
+    }
+  };
+
+  std::string token;
+  {
+    std::string text;
+    if (HttpDownloader::fetchUrl("https://opentdb.com/api_token.php?command=request", text)) {
+      JsonDocument doc;
+      if (!deserializeJson(doc, text) && (doc["response_code"] | -1) == 0) token = doc["token"] | "";
+    }
+  }
+
+  constexpr int kBatches = 20;
+  std::vector<trivia::NewQuestion> questions;
+  questions.reserve(kBatches * 50);
+  int misses = 0;
+  bool first = true;
+  for (int batch = 0; batch < kBatches && !downloadCancel_ && misses < 4;) {
+    if (!first || !token.empty()) {
+      const unsigned long until = millis() + 5200;
+      while (millis() < until && !downloadCancel_) {
+        watchBack();
+        delay(50);
+      }
+      if (downloadCancel_) break;
+    }
+    first = false;
+    std::string url = "https://opentdb.com/api.php?amount=50&type=multiple&encode=url3986";
+    if (!token.empty()) url += "&token=" + token;
+    std::string text;
+    if (!HttpDownloader::fetchUrl(url, text)) {
+      ++misses;
+      continue;
+    }
+    JsonDocument doc;
+    if (deserializeJson(doc, text)) {
+      ++misses;
+      continue;
+    }
+    const int code = doc["response_code"] | -1;
+    if (code == 1 || code == 4) break;  // nothing left that this token has not seen
+    if (code != 0) {                    // 5 is "too fast": the wait above covers it next time
+      ++misses;
+      continue;
+    }
+    for (JsonObject r : doc["results"].as<JsonArray>()) {
+      trivia::NewQuestion q;
+      q.clue = utf8FoldTypography(trivia::percentDecode(r["question"] | ""));
+      q.answer = utf8FoldTypography(trivia::percentDecode(r["correct_answer"] | ""));
+      for (JsonVariant wrong : r["incorrect_answers"].as<JsonArray>()) {
+        q.wrong.push_back(
+            utf8FoldTypography(trivia::percentDecode(wrong.as<const char*>() ? wrong.as<const char*>() : "")));
+      }
+      q.level = trivia::openTdbLevel(trivia::percentDecode(r["difficulty"] | ""));
+      if (!q.clue.empty() && !q.answer.empty() && q.wrong.size() == 3) questions.push_back(std::move(q));
+    }
+    ++batch;
+    std::snprintf(noticeBody_, sizeof(noticeBody_), "%u questions so far. Back stops it and keeps them.",
+                  static_cast<unsigned>(questions.size()));
+    requestUpdateAndWait();
+    watchBack();
+  }
+
+  if (questions.empty()) {
+    if (downloadCancel_) {
+      showNotice("STOPPED", "Stopped before any questions arrived. The card is unchanged.", "TRY AGAIN",
+                 triviaui::ActionGetPack);
+    } else {
+      showNotice("NO ANSWER", "Open Trivia DB did not answer. The card is unchanged.", "TRY AGAIN",
+                 triviaui::ActionGetPack);
+    }
+    return;
+  }
+
+  int skipped = 0;
+  const std::string bytes = trivia::buildPackBytes(questions, &skipped);
+  std::vector<trivia::NewQuestion>().swap(questions);
+  if (skipped > 0) LOG_INF("TRIVIA", "%d question(s) too long for a record, left out", skipped);
+  HalFile out;
+  if (bytes.empty() || !Storage.openFileForWrite("TRIVIA", kPartPath, out)) {
+    showNotice("CARD TROUBLE", "The card would not take the questions. Nothing was kept.", "TRY AGAIN",
+               triviaui::ActionGetPack);
+    return;
+  }
+  const bool wrote = out.write(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()) == bytes.size();
+  out.close();
+  Storage.remove(kPackPath);
+  if (!wrote || !Storage.rename(kPartPath, kPackPath)) {
+    Storage.remove(kPartPath);
+    showNotice("CARD TROUBLE", "The card would not take the questions. Nothing was kept.", "TRY AGAIN",
+               triviaui::ActionGetPack);
+    return;
+  }
+  // A built pack has no published build to name.
+  Storage.remove(kMetaPath);
+  if (!openPack()) {
+    showNotice("BAD PACK", "The questions were written but did not open.", "TRY AGAIN", triviaui::ActionGetPack);
+    return;
+  }
+  describePack(packLine_, sizeof(packLine_));
+  char body[96];
+  std::snprintf(body, sizeof(body), "%u questions from Open Trivia DB on the card.",
+                static_cast<unsigned>(pack_.count()));
+  showNotice("READY", body, "PLAY", triviaui::ActionMenuRow);
+  selected_ = -1;
+}
+
 trivia::PackManifest TriviaActivity::fetchManifest() {
+  const std::string source = packSource();
+  if (source.empty()) return trivia::PackManifest{};
   std::string text;
-  if (!HttpDownloader::fetchUrl(kManifestUrl, text)) return trivia::PackManifest{};
+  if (!HttpDownloader::fetchUrl(source + "pack.json", text)) return trivia::PackManifest{};
   return trivia::parseManifest(text.c_str(), text.size());
 }
 
@@ -625,6 +782,13 @@ void TriviaActivity::compactReports() {
 // SYNC: ask what is published. The busy screen is painted BEFORE the work, one
 // loop pass earlier, so the panel is never blank while the radio is up.
 void TriviaActivity::runSync() {
+  if (packSource().empty()) {
+    showNotice("NO SOURCE",
+               "No pack source is set. Name a web folder with pack.dat in /trivia/source.txt, or get fresh "
+               "questions from Open Trivia DB.",
+               "GET QUESTIONS", triviaui::ActionGetPack);
+    return;
+  }
   showNotice("SYNCING", "Checking for a newer pack.", nullptr, 0);
   requestUpdateAndWait();
 

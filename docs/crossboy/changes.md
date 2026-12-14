@@ -14,6 +14,20 @@ The 45 removed lines are the point of that last number: this fork **adds**.
 Nothing of the reader was rewritten, which is what keeps the next merge from
 two upstreams tractable.
 
+## December 2026: private by default, and fewer apps
+
+After the audit numbers above, CrossBoy stopped being purely additive. It
+**removed** CrossPlay's Hacker News, xkcd, Wallpapers, Instapaper and Live apps,
+the device report, Trivia's report sync, `site/wikipedia` and two of the
+author's servers (162 files), dropped every default server address, and
+changed RSS (on-device reading, pictures, SEND A LINK over Bluetooth), Trivia
+(Open Trivia DB or your own pack), Wikipedia (Kiwix ZIM, converted at home) and
+Study (its page on CrossBoy's own GitHub Pages).
+
+[UPDATING.md](../../UPDATING.md) is the list of all of it, file by file, with
+what to do on the next merge, and the 2026-12-13 count of what is whose.
+`host-tests/forkguard` fails if a merge undoes the removals.
+
 ## Status at a glance
 
 | Item | State |

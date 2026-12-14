@@ -1,6 +1,6 @@
 # RSS
 
-The sites you read, newest first, as text. Card #692, approved by Mario on
+The sites you read, newest first, as text, with their pictures one tap away. Card #692, approved by Mario on
 2026-10-17. This file is the design as built, and the things the code will not
 tell a reader.
 
@@ -9,9 +9,8 @@ tell a reader.
 - **On the shelf** as RSS, appended below NOTES (Reading Stats is the last row),
   so no existing row moved under a thumb that knew where it was.
 - **The first screen is every post from every feed**, newest first, with the
-  site's name at the right of each row, the way Hacker News's front page carries
-  its comment counts. A dot in front of a headline means the post has not been
-  opened. The last post opened is drawn inverted, as Hacker News marks it.
+  site's name at the right of each row. A dot in front of a headline means the
+  post has not been opened. The last post opened is drawn inverted.
 - **ALL, FEEDS, SAVED** along the foot, filled where you are. FEEDS lists the
   sites with how many of each one's posts are unread, or FAILED when the last
   refresh did not reach it; tapping one narrows the list to that site, its name
@@ -26,16 +25,33 @@ tell a reader.
 - **Refresh happens when the app opens**, over Wi-Fi, and at no other time.
   Nothing runs in the background or asleep. Declining the Wi-Fi picker is not
   leaving: the list read last time is on the card and opens as it was.
-- **Reading** is Hacker News's reader with no second view: the band carries the
-  headline, the page and SAVE; the footer is two page arrows. A post the feed
+- **Reading** is the shared article reader (`src/apps_local/article`): the band
+  carries the headline, the page and SAVE; the footer is two page arrows, with
+  PICTURES between them when the post has any. A post the feed
   carried whole (`content:encoded`, Atom `<content>`) is read off the card. Any
   other post's page is fetched by the device itself and the article pulled out
-  of it (`rss::articleFromPage`), then judged by Hacker News's readability gate.
+  of it (`rss::articleFromPage`), then judged by the readability gate.
   An outside reader service is used only if you name one (see below).
 - **Read posts are marked read** the moment they are opened, whether or not the
   words then arrive: the dot answers "have I looked at this".
 - **SAVE** keeps the post on the card exactly as it was shown, in the same
-  shelf format Hacker News's saved articles use, in a folder of its own.
+  shelf format the article library uses (`hn::Library`), in a folder of its own.
+- **PICTURES** fetches the post's images (every `<img>` in its feed entry, at
+  most twelve, tracking pixels skipped; `rss::picturesFromHtml`) into
+  `/.crosspoint/rss/pictures/`, one post's at a time, and opens the firmware's
+  image viewer on them: Left and Right page between them, Back returns to the
+  post, and Confirm offers to make one the sleep screen. PNG, JPEG and BMP are
+  shown as they come; a GIF is turned into a BMP first. A picture over 3 MB is
+  skipped. A post that is nothing but pictures (a web comic) opens with their
+  captions (the `title` text, else `alt`) as its words.
+- **SEND A LINK** (on SAVED) is read-later from another device. The reader
+  turns Wi-Fi off, starts Bluetooth, and shows a QR code to
+  [hakarune.github.io/CrossBoy/link](https://hakarune.github.io/CrossBoy/link/),
+  a plain page that writes the address into one Bluetooth characteristic with
+  Web Bluetooth (Chrome and Edge on Android and desktop; not iPhone or iPad).
+  When a whole link has arrived the reader turns Bluetooth off, fetches the
+  page over Wi-Fi, shows it, and saves it. Bluetooth is on only while that
+  screen is open. Code: `src/apps_local/sendlink/`, `pages/link/index.html`.
 - **No server of ours and no account.** The reader fetches each feed and each
   linked page from its own site. Nobody else is involved unless you opt in.
 
@@ -66,13 +82,12 @@ is appended to the prefix. Delete the file to go back to on-device reading.
 | `host-tests/rss/`                                | the formats, discovery, limits, broken feeds, dates, read and saved state, the desk                                                  |
 | `host-tests/ui/` (RSS block)                     | every screen's taps, the segments, the reader without a second view, the refresh's STOP                                              |
 
-Shared with Hacker News rather than copied: the reader (`hnui::buildReader`
-with `hasSwap = false`), the notice (`hnui::buildNotice` with `band = "RSS"`),
+Shared with the article code in `src/apps_local/article` (once the Hacker News
+app's, kept when that app was removed): the reader (`hnui::buildReader`, whose
+second view is PICTURES here), the notice (`hnui::buildNotice` with `band = "RSS"`),
 the empty-list block (`hnui::emptyBlock`), the saved shelf (`hn::Library`, which
 now takes its directory), the extractor's address and size cap
-(`reader_service::prefix()`, `hn::kMaxArticleBytes`) and the readability gate. Each
-change to Hacker News is a defaulted parameter or a moved constant; its screens
-and behaviour are unchanged, and its suites say so.
+(`reader_service::prefix()`, `hn::kMaxArticleBytes`) and the readability gate. 
 
 ## The three formats
 
@@ -166,7 +181,9 @@ Under `/.crosspoint/rss/`, plain text, readable in an editor:
 | `posts.tsv`                        | `rssposts 1`, then `id TAB feed TAB date TAB body TAB title TAB link`; `body` is 0 none, 1 whole, 2 summary                    |
 | `read.txt`                         | `rssread 1`, then one id per line; forgotten when the post leaves every feed                                                   |
 | `posts/<id>.txt`, `posts/<id>.sum` | a post's words, whole or summary; the kind is in the name so a post whose feed starts carrying the whole text is written again |
-| `saved/`                           | Hacker News's shelf format (`hnsaved 2`), one text file per saved post                                                         |
+| `posts/<id>.pic` | the post's pictures, one `address<TAB>caption` line each |
+| `pictures/` | the pictures of the last post whose PICTURES was opened |
+| `saved/`                           | the article library's shelf format (`hnsaved 2`), one text file per saved post                                                         |
 
 A body file is written once and pruned when no post points at it; one written
 by a refresh and pushed out by a newer post in the same feed is removed at

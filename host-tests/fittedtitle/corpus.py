@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
 """Emit the corpora this suite walks, DERIVED from where they really live.
 
-Two of the five corpora cannot be reached from the test's own C++: the link
-game titles are one string per game Activity header, and the xkcd titles are in
-a pack on the card rather than in the repository. Everything else the test
+One corpus cannot be reached from the test's own C++: the link game titles are
+one string per game Activity header. Everything else the test
 calls directly (forehead::kCategories, toybattle::terrainAt, the dungeon guide
 and Connections' own formatDate), because a corpus copied into a test is a
 corpus that stops matching the app the day somebody adds a game.
 
     host-tests/fittedtitle/corpus.py <out.h>
 
-The xkcd pack is looked for in $XKCD_PACK, then the workspace card, then the
-emulator's small canned pack. WHICH ONE WAS USED IS COMPILED IN and printed by
-the suite: a run over 32 comics and a run over 3279 are not the same evidence,
-and a suite that did not say which it had would let the small one pass for the
-big one.
 """
 
 import os
@@ -66,7 +60,7 @@ def hn_headlines():
     Thirty of them, captured from the live API, and the only corpus here that is
     somebody else's prose rather than the fork's own strings -- which is exactly
     what the reader's band carries. They are stored RAW; the test folds them
-    with utf8FoldTypography the way HackerNewsActivity does on the way in, so
+    with utf8FoldTypography the way the article reader does on the way in, so
     the curly quotes and the dash family are handled by the real function.
     """
     import json
@@ -76,15 +70,6 @@ def hn_headlines():
         return []
     hits = json.loads(path.read_text(encoding="utf-8")).get("hits", [])
     return [h["title"] for h in hits if h.get("title")]
-
-
-def pack_format_version():
-    """The layout XkcdCore.h reads, so this parser and the device agree."""
-    src = (REPO / "src/apps_local/xkcd/XkcdCore.h").read_text()
-    m = re.search(r"kFormatVersion\s*=\s*(\d+)", src)
-    if not m:
-        sys.exit("cannot find kFormatVersion in XkcdCore.h")
-    return int(m.group(1))
 
 
 def table_titles(path, opener, pattern):
@@ -101,66 +86,6 @@ def table_titles(path, opener, pattern):
     block = block[: block.index("\n};")]
     return re.findall(pattern, block)
 
-
-def xkcd_pack():
-    """-> (label, [titles]). Empty list when no pack is reachable."""
-    candidates = []
-    if os.environ.get("XKCD_PACK"):
-        candidates.append(pathlib.Path(os.environ["XKCD_PACK"]))
-    # The workspace card. Walking up from this checkout finds it from a normal
-    # worktree and NOT from the throwaway one check.sh --committed builds in,
-    # which lives under TMPDIR -- so the gate would silently fall through to the
-    # 32-comic canned pack while a developer's run walked 3279. Asking git for
-    # the common directory finds the real repository from either, and its
-    # parents are where the card sits.
-    roots = [REPO]
-    try:
-        common = subprocess.run(
-            ["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        if common:
-            roots.append(pathlib.Path(common))
-    except Exception:  # no git, no repo, no matter: the in-repo pack still answers
-        pass
-    for root in roots:
-        for up in list(root.parents)[:4]:
-            candidates.append(up / "fs_mario" / "xkcd")
-            candidates.append(up / "fs_agent" / "xkcd")
-    candidates.append(REPO / "tools_local" / "wasm" / "sdcard" / "xkcd")
-
-    for pack in candidates:
-        index = pack / "index.dat"
-        text = pack / "text.dat"
-        if not index.is_file() or not text.is_file():
-            continue
-        idx = index.read_bytes()
-        txt = text.read_bytes()
-        if len(idx) < 16:
-            continue
-        magic, version, _reserved, count, _max = struct.unpack_from("<IHHII", idx, 0)
-        # The version is CHECKED, not read for the label. This parser knows one
-        # record layout, and a pack of another version is not a smaller corpus,
-        # it is garbage that looks like one: the canned v2 pack in the repo has
-        # 32 records and this walked it into 2 "titles" and reported them as a
-        # corpus. The device rejects a stale pack whole (XkcdCore.h,
-        # kFormatVersion) and so does this, and the number it rejects on is read
-        # from that header rather than typed here.
-        if magic != 0x44434B58 or version != pack_format_version():
-            continue
-        titles = []
-        for i in range(count):
-            at = 16 + i * 40
-            if at + 40 > len(idx):
-                break
-            (text_offset,) = struct.unpack_from("<I", idx, at + 16)
-            end = txt.find(b"\0", text_offset)
-            if end < 0:
-                break
-            titles.append(txt[text_offset:end].decode("ascii", "replace"))
-        if titles:
-            return ("%s (format v%d)" % (pack, version), titles)
-    return ("NO PACK FOUND (none reachable at format v%d)" % pack_format_version(), [])
 
 
 def bindings():
@@ -215,7 +140,6 @@ def main():
         "kWalkPages[] = {",
         r'\{"([^"]+)",\s*(?:true|false),',
     )
-    label, xkcd = xkcd_pack()
     ids, faces, values = bindings()
 
     lines = [
@@ -263,15 +187,6 @@ def main():
         "};",
         "inline constexpr int kToyBattleHowToTitleCount = %d;" % len(walk),
         "",
-        "inline constexpr const char* kXkcdPackLabel = %s;" % c_string(label),
-        "inline constexpr const char* kXkcdTitles[] = {",
-    ]
-    lines += ["    %s," % c_string(t) for t in xkcd]
-    lines += [
-        '    "",  // never empty, so the array is well formed with no pack',
-        "};",
-        "inline constexpr int kXkcdTitleCount = %d;" % len(xkcd),
-        "",
         "// The font ids themselves. ToyboxFonts.h declares them next to a",
         "// GfxRenderer include, so a freestanding suite reads them from here.",
     ]
@@ -310,9 +225,9 @@ def main():
     ]
     out.write_text("\n".join(lines), encoding="utf-8")
     print(
-        "corpus: %d link game titles, %d HN headlines, %d dungeon guide pages, %d how-to pages, %d xkcd titles from %s;"
+        "corpus: %d link game titles, %d HN headlines, %d dungeon guide pages, %d how-to pages;"
         " %d font ids, %d face sets"
-        % (len(link), len(headlines), len(guide), len(walk), len(xkcd), label, len(ids), len(faces)),
+        % (len(link), len(headlines), len(guide), len(walk), len(ids), len(faces)),
         file=sys.stderr,
     )
 

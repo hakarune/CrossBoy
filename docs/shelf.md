@@ -12,7 +12,7 @@ Home
   ---------------
   Games >    chess, battleship, connections, solitaire
              [ (face) SPIKY GRIM BEARD  > ]   the footer bar, opens PLAYER
-  Apps  >    study, hacker news, ...
+  Apps  >    study, rss, ...
 ```
 
 Two folders, siblings, appended after upstream's rows. **Uniformly two taps to

@@ -140,7 +140,7 @@ untouched so merges from CrossPoint stay cheap.
 **Everything about one app lives in [apps/](apps/)**, named after its
 directory in `src/apps_local/` (`dungeon.md` for the app the shelf calls
 D&Diagrams, `connectfour.md`, `chess.md`). Auxiliary records keep a
-qualifying suffix (`study-deck-format.md`, `xkcd-viewing-plan.md`). Not every
+qualifying suffix (`study-deck-format.md`, `trivia-pack-format.md`). Not every
 app has a doc; one earns a doc when something about it would be rediscovered
 the hard way otherwise.
 
@@ -149,12 +149,14 @@ build requirements, the upstream chain and how to merge from it, the complete
 record of what this fork changed, and the rules for AI assistants. A directory
 rather than four root files because CrossBoy is a fork of a fork of a fork and
 "which upstream owns this" is the question that keeps coming up; keeping its
-answers together is what makes them findable.
+answers together is what makes them findable. Before any upstream merge, the
+root [UPDATING.md](../UPDATING.md) says what CrossBoy removed and changed and
+must not lose.
 
-**How the work itself is run lives in [workflow/](workflow/)**: the board and
-its cards, the orchestrator's runbook, the contract every worker session holds
-to, and the record of what Mario himself reported as against what our own side
-found. It is the directory that answers "who found this", which the rest of
+**How the work itself is run lives in [workflow/](workflow/)**: CrossPlay's
+process, inherited and not used by CrossBoy -- the board and its cards, the
+orchestrator's runbook, the contract every worker session holds to, and the
+record of what Mario himself reported as against what our own side found. It is the directory that answers "who found this", which the rest of
 these docs assume rather than state.
 
 **Who found what, everywhere in `docs/`.** A **critic**, a **critic agent** or a

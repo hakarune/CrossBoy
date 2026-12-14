@@ -68,7 +68,6 @@ The on-disk shapes. Read these before changing a writer.
 | [`study-deck-format.md`](study-deck-format.md) | |
 | [`study-anki-compatibility.md`](study-anki-compatibility.md) | What converts, what is reduced, what stays behind. |
 | [`trivia-pack-format.md`](trivia-pack-format.md) | |
-| [`xkcd-pack-format.md`](xkcd-pack-format.md) | |
 
 ## Decision records for things that shipped
 
@@ -78,14 +77,10 @@ than as history; only some carry a marker saying so at the top.
 
 | | |
 | --- | --- |
-| [`hackernews-saved-port.md`](hackernews-saved-port.md) | The saved-articles shelf. |
 | [`study-installer-plan.md`](study-installer-plan.md) | The browser page that converts a deck. |
 | [`study-sync-bridge-plan.md`](study-sync-bridge-plan.md) | Every device syncs, nobody runs a server. |
 | [`study-syncflow-ui.md`](study-syncflow-ui.md) | The sync flow rework. |
 | [`trivia-sync-design.md`](trivia-sync-design.md) | Report a question, filter what you get, sync the pack. |
-| [`wallpapers-phone-flow.md`](wallpapers-phone-flow.md) | From a picture on a phone to the sleep screen. |
-| [`wallpapers-shuffle.md`](wallpapers-shuffle.md) | Choosing a set and letting it take turns. |
-| [`xkcd-viewing-plan.md`](xkcd-viewing-plan.md) | Reworking how comics are shown. |
 
 ## Generated, not written
 
@@ -105,9 +100,9 @@ edited.
 | --- | --- |
 | [`guesswho.md`](guesswho.md) | There is no `src/apps_local/guesswho/`. The doc talks the idea down to the reason it does not work: the faces are hashes, and hashes have no askable attributes. |
 
-## Ten things on the shelf have no doc of their own
+## Seven things on the shelf have no doc of their own
 
-Battleship, Connections, Solitaire, Insider, Hacker News, xkcd, Wallpapers,
+Battleship, Connections, Solitaire, Insider,
 Tic Tac Toe, Hangman and Game Boy.
 Some have auxiliary records here (a format, a plan, a flow); none has a file
 saying what the app is. That is a gap

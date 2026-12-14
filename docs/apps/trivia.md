@@ -148,11 +148,25 @@ resolved, and one naming the wrong pack is worse than none.
 
 ## Getting the pack
 
-Nobody copies files to a card. A rolling `trivia-pack` GitHub **prerelease**, so
-the OTA's `releases/latest` can never see it and a 6MB question pack never rides
-in a firmware update. The first run offers GET THE QUESTIONS; the file lands as
-`pack.dat.part` and is renamed only when whole, so a torn download leaves the
-card exactly as it was and the app simply finds no pack.
+CrossBoy hosts no pack and fetches nothing from the upstream project. Three
+ways, in the order the app looks:
+
+1. **Your own file.** A `pack.dat` (the format in
+   [trivia-pack-format.md](trivia-pack-format.md)) copied into `/trivia` is
+   opened as it is.
+2. **Your own pack folder.** The first line of `/trivia/source.txt` names a web
+   folder (`https://...`, for example your own GitHub release) holding
+   `pack.dat` and `pack.json`. GET and SYNC fetch from there.
+3. **Open Trivia DB.** With neither, GET QUESTIONS asks
+   [opentdb.com](https://opentdb.com) for about a thousand multiple-choice
+   questions (twenty requests of fifty, five seconds apart as the service asks,
+   with a session token so batches do not repeat) and writes them as a
+   `pack.dat` on the device (`TriviaBuild.*`). Back stops it and keeps what
+   arrived. Its difficulty maps easy, medium and hard to levels 2, 3 and 4.
+   The questions are Open Trivia DB's, licensed CC BY-SA 4.0.
+
+Either way the file lands as `pack.dat.part` and is renamed only when whole, so
+a torn download leaves the card exactly as it was.
 
 `pack.state` is never downloaded. It is the device's own record of what it has
 served and what someone rejected, and it is rewritten locally when a new pack's

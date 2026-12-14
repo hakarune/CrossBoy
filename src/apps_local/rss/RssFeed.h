@@ -261,6 +261,11 @@ class Probe {
 // `text` receives the words to keep on the card (empty when there are none),
 // and post.body says which kind they are.
 // ---------------------------------------------------------------------------
-bool ingest(const Item& item, const std::string& feedUrl, const std::string& feedKey, Post& post, std::string& text);
+// `pictures`, when given, receives the post's pictures in the card form
+// (formatPictures), empty when it has none. A post that is ONLY pictures (an
+// xkcd strip) still gets a body: the pictures' captions, so it opens off the
+// card rather than through its web page.
+bool ingest(const Item& item, const std::string& feedUrl, const std::string& feedKey, Post& post, std::string& text,
+            std::string* pictures = nullptr);
 
 }  // namespace rss

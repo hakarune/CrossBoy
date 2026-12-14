@@ -126,19 +126,9 @@ screens. See `docs/apps/crossnext-ports.md`.
 
 ## Content on the SD card and in the browser build
 
-**xkcd**, by Randall Munroe, [CC BY-NC 2.5](https://xkcd.com/license.html). The
-device fetches comics from xkcd.com, and the browser demo at
-crossplay.ma-r-s.com carries a forty-comic slice packed from there. The licence
-permits non-commercial redistribution with attribution; nothing here is sold.
-
 **Connections** puzzles are the New York Times'. CrossPlay ships none of them.
 The app fetches a board at runtime, at the user's request, from a third-party
 mirror.
-
-**Hacker News** content belongs to its posters. The browser demo freezes a
-snapshot of the front page, one thread's comments and two articles so the app
-can be tried offline; the device itself fetches live from the public
-[Algolia API](https://hn.algolia.com/api).
 
 **Weather** forecasts and place names come from
 [Open-Meteo](https://open-meteo.com/), under
@@ -147,7 +137,21 @@ can be tried offline; the device itself fetches live from the public
 The device asks Open-Meteo when the app opens or is refreshed, and nothing of it
 is shipped in the firmware.
 
-**Trivia** questions are built from the
+**Open Trivia DB** questions, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+from [opentdb.com](https://opentdb.com). CrossBoy ships none of them: Trivia
+fetches a set on the device when the owner asks, and the pack it writes stays
+on their card.
+
+**Kiwix ZIM files** and the Wikipedia text in them are the Wikipedia
+contributors', [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+CrossBoy ships none; the Wikipedia page tells the owner where to download one.
+
+**Pyodide** (MPL 2.0), on CrossBoy's GitHub Pages site, runs the Study
+converter in the browser. It is CrossPlay's copy from `site/pyodide/`, unpacked
+at publish time.
+
+**Trivia's full pack**, when an owner builds one with `tools_local/trivia/`,
+is built from the
 [Jeopardy! clue dataset](https://github.com/jwolle1/jeopardy_clue_dataset), a
 community transcription of aired clues. JEOPARDY! is a trademark of Jeopardy
 Productions, Inc.; CrossPlay is not affiliated with, endorsed by or sponsored by

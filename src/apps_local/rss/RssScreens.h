@@ -43,6 +43,7 @@ enum : fui::ActionId {
   ActionAddFeeds = 345,  // the phone screen
   ActionPhoneDone = 346,
   ActionStopRefresh = 347,
+  ActionSendLink = 348,  // the Bluetooth link screen
 };
 
 enum class Tab : uint8_t { All, Feeds, Saved };
@@ -133,6 +134,8 @@ Empty emptyFor(Tab tab, bool haveFeeds, bool oneFeed);
 // --- The phone -----------------------------------------------------------
 
 struct PhoneModel {
+  const char* title = "ADD FEEDS";
+  const char* intro = "Scan this with your phone.";
   // What the QR carries: the device's own address, generated from the live IP
   // at the moment of drawing.
   const char* url = "";

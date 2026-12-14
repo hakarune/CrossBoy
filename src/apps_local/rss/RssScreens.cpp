@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "../hackernews/HackerNewsScreens.h"
+#include "../article/ArticleScreens.h"
 #include "../ui/ToyboxBackChrome.h"
 #include "../ui/ToyboxText.h"
 
@@ -168,7 +168,9 @@ Empty emptyFor(const Tab tab, const bool haveFeeds, const bool oneFeed) {
   if (tab == Tab::Saved) {
     // Hacker News's sentence for the same shelf, so one idea reads one way.
     empty.headline = "NOTHING SAVED YET";
-    empty.message = "Tap SAVE while you read.";
+    empty.message = "Tap SAVE while you read, or send a link from your phone.";
+    empty.actionLabel = "SEND A LINK";
+    empty.action = ActionSendLink;
     return empty;
   }
   if (!haveFeeds) {
@@ -197,6 +199,14 @@ void buildPosts(toybox::Screen& screen, const ListModel& model) {
     hnui::emptyBlock(screen, model.emptyHeadline, model.emptyMessage, model.emptyActionLabel, model.emptyAction);
     return;
   }
+  // The saved shelf's door for links that come from somewhere else.
+  if (model.tab == Tab::Saved) {
+    const fui::Rect strip = screen.takeBottom(kFooterHeight, toybox::kGutter);
+    fui::ButtonProps button;
+    button.label = "SEND A LINK";
+    button.action = ActionSendLink;
+    screen.button(button, fui::makeRect(strip.x, strip.y, strip.width, kFooterHeight));
+  }
   list(screen, model, ActionOpenPost, postRowHeight(screen.target(), screen.theme()), kMarkSize, 2);
 }
 
@@ -221,7 +231,7 @@ void buildFeeds(toybox::Screen& screen, const ListModel& model) {
 // --- The phone -----------------------------------------------------------
 
 fui::Rect buildPhone(toybox::Screen& screen, const PhoneModel& model) {
-  chrome(screen, "ADD FEEDS");
+  chrome(screen, model.title);
   const fui::DeviceContext& device = screen.device();
   const int16_t width = static_cast<int16_t>(device.width - 2 * toybox::kMargin);
   const int16_t footerY = static_cast<int16_t>(device.height - toybox::kMargin - kFooterHeight);
@@ -247,7 +257,7 @@ fui::Rect buildPhone(toybox::Screen& screen, const PhoneModel& model) {
   };
 
   int16_t y = static_cast<int16_t>(kBodyTop + toybox::kGutter);
-  fitted(y, "Scan this with your phone.", 1);
+  fitted(y, model.intro, 1);
   y = static_cast<int16_t>(y + lineHeight + toybox::kGutter * 2);
 
   // The code takes about half the panel, so the address under it -- the one

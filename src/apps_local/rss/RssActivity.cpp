@@ -1,6 +1,7 @@
 #include "RssActivity.h"
 
 #include <ESPmDNS.h>
+#include <GifToBmpConverter.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -9,12 +10,14 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <optional>
 
 #include "../../DevMode.h"
 #include "../../SilentRestart.h"
 #include "../../activities/network/WifiSelectionActivity.h"
+#include "../../activities/util/BmpViewerActivity.h"
 #include "../../components/UITheme.h"
 #include "../../network/HttpDownloader.h"
 #include "../../util/DeviceHostname.h"
@@ -23,9 +26,10 @@
 #include "../ReaderService.h"
 #include "../Shelf.h"
 #include "../ShelfScreen.h"
-#include "../hackernews/HackerNewsCore.h"
-#include "../hackernews/HackerNewsRows.h"
-#include "../hackernews/HackerNewsScreens.h"
+#include "../SiteUrls.h"
+#include "../article/ArticleCore.h"
+#include "../article/ArticleScreens.h"
+#include "../sendlink/BleLinkReceiver.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxIcons.h"
@@ -47,6 +51,12 @@ constexpr const char* kPostsPath = "/.crosspoint/rss/posts.tsv";
 constexpr const char* kReadPath = "/.crosspoint/rss/read.txt";
 // One file per post the feed carried words for, named by the post's id.
 constexpr const char* kBodiesDir = "/.crosspoint/rss/posts";
+// The pictures of the last post whose pictures were opened. One post's at a
+// time: emptied before the next post's arrive.
+constexpr const char* kPicturesDir = "/.crosspoint/rss/pictures";
+// A picture bigger than this is not fetched: the decoders and the card both
+// have better things to do than a 20 MB photograph.
+constexpr size_t kMaxPictureBytes = 3 * 1024 * 1024;
 
 // Ceilings on what is read back off the card. Each is many times what the
 // limits in RssCore.h can produce, so they only ever stop a damaged file.
@@ -142,9 +152,10 @@ void RssActivity::onEnter() {
 
 void RssActivity::onExit() {
   stopPhone();
+  blelink::stop();
   Activity::onExit();
   // The radio comes down with the app, unless Developer Mode raised it: see
-  // HackerNewsActivity::onExit, whose teardown this is.
+  // the radio teardown the removed Hacker News app used first.
   if (WiFi.getMode() != WIFI_MODE_NULL && !devmode::holdsRadio()) {
     WiFi.disconnect(false);
     delay(30);
@@ -196,6 +207,10 @@ void RssActivity::saveRead() {
   if (!writeText(kReadPath, rss::serializeRead(read_))) LOG_ERR("RSS", "could not write the read marks");
 }
 
+std::string RssActivity::picturesPath(const std::string& id) const {
+  return std::string(kBodiesDir) + "/" + id + ".pic";
+}
+
 std::string RssActivity::bodyPath(const std::string& id, const rss::Body body) const {
   // The kind is in the name, so a post whose feed starts carrying its whole
   // text is written again rather than read back as the summary it once was.
@@ -211,6 +226,7 @@ void RssActivity::pruneBodies() {
   std::vector<std::string> wanted;
   wanted.reserve(posts_.size());
   for (const rss::Post& post : posts_) {
+    wanted.push_back(post.id + ".pic");
     if (post.body == rss::Body::None) continue;
     const std::string path = bodyPath(post.id, post.body);
     wanted.push_back(path.substr(path.rfind('/') + 1));
@@ -230,14 +246,14 @@ void RssActivity::pruneBodies() {
 // --- The radio -----------------------------------------------------------
 
 void RssActivity::ensureConnected(const Pending what) {
-  // Asked of the radio every time rather than latched; see HackerNewsActivity.
+  // Asked of the radio every time rather than latched: it can drop on its own.
   if (WiFi.status() == WL_CONNECTED) {
     request(what);
     return;
   }
   afterConnect_ = what;
   // The press that may have been seen this frame belongs to the screen that is
-  // about to stop being on top. See HackerNewsActivity::ensureConnected.
+  // about to stop being on top.
   backPressSeen_ = false;
   WiFi.mode(WIFI_STA);
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
@@ -278,6 +294,9 @@ void RssActivity::request(const Pending what) {
         break;
       case Pending::Article:
         busyHeadline_ = "OPENING";
+        break;
+      case Pending::Pictures:
+        busyHeadline_ = "PICTURES";
         break;
       default:
         busyHeadline_ = "JOINING";
@@ -324,12 +343,19 @@ RssActivity::FetchResult RssActivity::fetchFeed(const std::string& url, const bo
     bool onItem(rss::Item& item) override {
       rss::Post post;
       std::string text;
-      if (!rss::ingest(item, url, key, post, text)) return !keeper.saturated();
+      std::string pictures;
+      if (!rss::ingest(item, url, key, post, text, &pictures)) return !keeper.saturated();
       const std::string id = post.id;
       const rss::Body body = post.body;
       std::string evicted;
       const bool kept = keeper.offer(std::move(post), evicted);
       if (!evicted.empty()) self->dropBodyWrittenNow(evicted, written);
+      if (kept && !pictures.empty()) {
+        const std::string path = self->picturesPath(id);
+        if (!Storage.exists(path.c_str()) && writeText(path.c_str(), pictures)) {
+          if (std::find(written.begin(), written.end(), id) == written.end()) written.push_back(id);
+        }
+      }
       if (kept && !text.empty()) {
         const std::string path = self->bodyPath(id, body);
         if (Storage.exists(path.c_str())) return !keeper.saturated();
@@ -423,6 +449,7 @@ void RssActivity::dropBodyWrittenNow(const std::string& id, std::vector<std::str
   if (known) return;
   Storage.remove(bodyPath(id, rss::Body::Full).c_str());
   Storage.remove(bodyPath(id, rss::Body::Summary).c_str());
+  Storage.remove(picturesPath(id).c_str());
 }
 
 void RssActivity::adopt(const std::vector<rss::Post>& fresh) {
@@ -511,7 +538,7 @@ void RssActivity::loop() {
         break;
       case Pending::Article:
         if (!fetchArticle()) {
-          showNotice(hn::kUnreachableHeadline, "Could not reach the site. Saved posts still work.", false);
+          showNotice("NO LUCK", "Could not reach the site. Saved posts still work.", false);
         }
         break;
       case Pending::Phone:
@@ -519,6 +546,17 @@ void RssActivity::loop() {
         break;
       case Pending::AddFeed:
         addFeed();
+        break;
+      case Pending::Pictures:
+        if (fetchPictures()) {
+          openPictures();
+        } else if (!stopRefresh_) {
+          showNotice("NO PICTURES", "None of this post's pictures came through in a form the reader can show.", false);
+        } else {
+          RenderLock lock(*this);
+          phase_ = Phase::Reading;
+        }
+        stopRefresh_ = false;
         break;
       case Pending::None:
         break;
@@ -528,6 +566,22 @@ void RssActivity::loop() {
   }
 
   if (phase_ == Phase::Phone) servePhone();
+  if (phase_ == Phase::Link) {
+    std::string link;
+    if (blelink::take(link)) {
+      // Bluetooth off before Wi-Fi on: the two share one radio and one heap.
+      blelink::stop();
+      LOG_INF("RSS", "a link arrived over Bluetooth");
+      sentLink_ = link;
+      openPostIndex_ = -1;
+      readingSaved_ = false;
+      pictures_.clear();
+      pictureId_.clear();
+      readerKey_ = link;
+      ensureConnected(Pending::Article);
+      return;
+    }
+  }
 
   if (backPressSeen_ && mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     backPressSeen_ = false;
@@ -539,6 +593,10 @@ void RssActivity::loop() {
         return;
       case Phase::Phone:
         stopPhone();
+        returnToList();
+        return;
+      case Phase::Link:
+        stopLink();
         returnToList();
         return;
       case Phase::List:
@@ -609,14 +667,29 @@ void RssActivity::loop() {
       ensureConnected(Pending::Phone);
       break;
     case rssui::ActionPhoneDone:
-      stopPhone();
+      if (phase_ == Phase::Link) {
+        stopLink();
+      } else {
+        stopPhone();
+      }
       returnToList();
+      break;
+    case rssui::ActionSendLink:
+      startLink();
       break;
     case hnui::ActionPagePrev:
       turnPage(-1);
       break;
     case hnui::ActionPageNext:
       turnPage(1);
+      break;
+    case hnui::ActionSwapView:
+      if (phase_ != Phase::Reading || pictures_.empty()) break;
+      if (picturesOnCard_ == pictureId_) {
+        openPictures();
+      } else {
+        ensureConnected(Pending::Pictures);
+      }
       break;
     case hnui::ActionSave:
       saveCurrent();
@@ -730,6 +803,13 @@ void RssActivity::openPost(const int viewIndex) {
   // The shelf's key: the post's own link, or one made from its id when the
   // feed gave none, so a post with no link can still be kept.
   readerKey_ = post.link.empty() ? "rss:" + post.id : post.link;
+  sentLink_.clear();
+  pictures_.clear();
+  pictureId_ = post.id;
+  {
+    std::string listed;
+    if (readText(picturesPath(post.id).c_str(), 4096, listed)) pictures_ = rss::parsePictures(listed);
+  }
 
   if (post.body == rss::Body::Full) {
     std::string words;
@@ -754,8 +834,17 @@ void RssActivity::openPost(const int viewIndex) {
 }
 
 bool RssActivity::fetchArticle() {
-  if (openPostIndex_ < 0 || openPostIndex_ >= static_cast<int>(posts_.size())) return false;
-  const rss::Post post = posts_[static_cast<size_t>(openPostIndex_)];
+  rss::Post post;
+  const bool sent = !sentLink_.empty();
+  if (sent) {
+    // A link from SEND A LINK: no feed, no summary; the page is all there is.
+    post.link = sentLink_;
+    post.id = rss::keyFor(sentLink_);
+    post.title = rss::hostOf(sentLink_);
+  } else {
+    if (openPostIndex_ < 0 || openPostIndex_ >= static_cast<int>(posts_.size())) return false;
+    post = posts_[static_cast<size_t>(openPostIndex_)];
+  }
   std::string summary;
   const bool haveSummary =
       post.body == rss::Body::Summary && readText(bodyPath(post.id, post.body).c_str(), kMaxBodyBytes, summary);
@@ -788,6 +877,10 @@ bool RssActivity::fetchArticle() {
   hn::Extracted extracted;
   std::vector<std::string> paragraphs;
   if (direct) {
+    if (sent) {
+      const std::string title = rss::pageTitle(response);
+      if (!title.empty()) post.title = title;
+    }
     paragraphs = rss::articleFromPage(response, hn::kMaxArticleBytes);
     std::string().swap(response);
     // The gate counts prose in markdown-ish text; paragraphs joined by blank
@@ -814,9 +907,40 @@ bool RssActivity::fetchArticle() {
     if (!words.empty()) words += "\n\n";
     words += paragraph;
   }
+  if (sent && !extracted.title.empty() && post.title == rss::hostOf(post.link)) post.title = extracted.title;
   showDocument(post, words, nullptr);
+  if (sent) {
+    // Sent to read later: it goes on the saved shelf as it arrives.
+    sentLink_.clear();
+    saveCurrent();
+  }
   return true;
 }
+
+// --- SEND A LINK ---------------------------------------------------------
+
+void RssActivity::startLink() {
+  // Wi-Fi down first: Bluetooth needs the radio and the heap to itself, and
+  // the link is fetched over Wi-Fi again once it is here.
+  if (WiFi.getMode() != WIFI_MODE_NULL && !devmode::holdsRadio()) {
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+  }
+  if (!blelink::start()) {
+    showNotice("NO BLUETOOTH", "Bluetooth would not start. Close the reader and try again.", false);
+    return;
+  }
+  {
+    RenderLock lock(*this);
+    phoneUrl_ = crossboy_site::kLinkUrl;
+    phoneReadable_ = crossboy_site::kLinkShown;
+    linkStatus_ = "Waiting for a link over Bluetooth.";
+    phase_ = Phase::Link;
+  }
+  requestUpdate();
+}
+
+void RssActivity::stopLink() { blelink::stop(); }
 
 void RssActivity::showSummaryOffline() {
   if (openPostIndex_ < 0 || openPostIndex_ >= static_cast<int>(posts_.size())) return;
@@ -826,6 +950,129 @@ void RssActivity::showSummaryOffline() {
     return;
   }
   showDocument(post, summary, kNoteOffline);
+}
+
+// --- Pictures ------------------------------------------------------------
+
+namespace {
+
+// What a downloaded file really is, by its first bytes: feeds lie about types
+// and plenty of image URLs have no extension at all.
+const char* pictureExtension(const char* path) {
+  HalFile file;
+  if (!Storage.openFileForRead("RSS", path, file)) return nullptr;
+  uint8_t head[8] = {};
+  const int n = file.read(head, sizeof(head));
+  file.close();
+  if (n >= 8 && head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') return ".png";
+  if (n >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF) return ".jpg";
+  if (n >= 4 && head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8') return ".gif";
+  if (n >= 2 && head[0] == 'B' && head[1] == 'M') return ".bmp";
+  return nullptr;
+}
+
+void emptyPicturesDir() {
+  const std::vector<String> files = Storage.listFiles(kPicturesDir, 64);
+  for (const String& name : files) Storage.remove((std::string(kPicturesDir) + "/" + name.c_str()).c_str());
+}
+
+}  // namespace
+
+bool RssActivity::fetchPictures() {
+  stopRefresh_ = false;
+  picturesOnCard_.clear();
+  Storage.mkdir(kPicturesDir);
+  emptyPicturesDir();
+  const std::vector<rss::Picture> wanted = pictures_;
+  int kept = 0;
+  bool tooBig = false;
+  for (size_t i = 0; i < wanted.size() && !stopRefresh_; ++i) {
+    {
+      RenderLock lock(*this);
+      phase_ = Phase::Busy;
+      busyHeadline_ = "PICTURES";
+      char progress[32];
+      std::snprintf(progress, sizeof(progress), "%u of %u", static_cast<unsigned>(i + 1),
+                    static_cast<unsigned>(wanted.size()));
+      busyMessage_ = progress;
+      busyStoppable_ = true;
+    }
+    requestUpdateAndWait();
+    pumpRefreshInput();
+    if (stopRefresh_) break;
+
+    char base[64];
+    std::snprintf(base, sizeof(base), "%s/%02u", kPicturesDir, static_cast<unsigned>(i + 1));
+    const std::string raw = std::string(base) + ".dl";
+    bool cancel = false;
+    tooBig = false;
+    const auto progress = [&](const size_t done, const size_t total) {
+      if (done > kMaxPictureBytes || total > kMaxPictureBytes) {
+        tooBig = true;
+        cancel = true;
+      }
+      pumpRefreshInput();
+      if (stopRefresh_) cancel = true;
+    };
+    const auto err = HttpDownloader::downloadToFile(wanted[i].url, raw, progress, &cancel);
+    if (err != HttpDownloader::OK) {
+      Storage.remove(raw.c_str());
+      LOG_INF("RSS", "picture %u not fetched%s", static_cast<unsigned>(i + 1), tooBig ? " (too big)" : "");
+      continue;
+    }
+    const char* ext = pictureExtension(raw.c_str());
+    if (ext == nullptr) {
+      Storage.remove(raw.c_str());
+      continue;
+    }
+    if (std::strcmp(ext, ".gif") == 0) {
+      // The viewer reads PNG, JPEG and BMP: a GIF becomes a BMP fitted to the
+      // panel, here, once.
+      HalFile gif;
+      HalFile bmp;
+      const std::string out = std::string(base) + ".bmp";
+      bool ok = Storage.openFileForRead("RSS", raw.c_str(), gif) && Storage.openFileForWrite("RSS", out.c_str(), bmp);
+      if (ok) ok = GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, 480, 800);
+      gif.close();
+      bmp.close();
+      Storage.remove(raw.c_str());
+      if (!ok) {
+        Storage.remove(out.c_str());
+        continue;
+      }
+    } else if (!Storage.rename(raw.c_str(), (std::string(base) + ext).c_str())) {
+      Storage.remove(raw.c_str());
+      continue;
+    }
+    ++kept;
+  }
+  busyStoppable_ = false;
+  {
+    RenderLock lock(*this);
+    phase_ = Phase::Reading;
+  }
+  if (kept == 0) return false;
+  picturesOnCard_ = pictureId_;
+  return true;
+}
+
+void RssActivity::openPictures() {
+  const std::vector<String> files = Storage.listFiles(kPicturesDir, 64);
+  std::vector<std::string> names;
+  for (const String& name : files) names.emplace_back(name.c_str());
+  std::sort(names.begin(), names.end());
+  if (names.empty()) {
+    picturesOnCard_.clear();
+    return;
+  }
+  backPressSeen_ = false;
+  auto viewer = makeUniqueNoThrow<BmpViewerActivity>(renderer, mappedInput,
+                                                     std::string(kPicturesDir) + "/" + names.front(), true);
+  if (!viewer) {
+    LOG_ERR("RSS", "OOM: picture viewer");
+    return;
+  }
+  startActivityForResult(std::move(viewer), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 void RssActivity::showDocument(const rss::Post& post, const std::string& words, const char* note) {
@@ -879,6 +1126,8 @@ void RssActivity::openSaved(const int viewIndex) {
     readerTitle_ = article.title;
     readerKey_ = article.url;
     readingSaved_ = true;
+    pictures_.clear();
+    pictureId_.clear();
     topLine_ = 0;
     lineCount_ = 0;
     visibleLines_ = 0;
@@ -1182,7 +1431,7 @@ void RssActivity::render(RenderLock&&) {
       const int count = static_cast<int>(view_.size());
       if (visibleRows_ > 0) {
         // Onto a page boundary, never onto "the last screenful"; see the
-        // same clamp in HackerNewsActivity::render for the bug that cost.
+        // same clamp the article reader has always needed.
         const int pages = shelfui::pageCountFor(count, visibleRows_);
         const int maxTop = pages > 0 ? (pages - 1) * visibleRows_ : 0;
         topIndex_ = std::min(std::max(topIndex_, 0), maxTop);
@@ -1294,7 +1543,10 @@ void RssActivity::render(RenderLock&&) {
       model.title = readerTitle_.c_str();
       model.topLine = topLine_;
       model.pageLabel = pageLabel_;
-      model.hasSwap = false;
+      // The middle button offers the post's pictures when it has any.
+      model.hasSwap = !pictures_.empty();
+      model.swapLabel = "PICTURES";
+      model.swapAvailable = true;
       model.canPagePrev = topLine_ > 0;
       model.canPageNext = lineCount_ > topLine_ + visibleLines_;
       model.canSave = !readerKey_.empty();
@@ -1319,6 +1571,19 @@ void RssActivity::render(RenderLock&&) {
       model.action = control.action;
       hnui::buildNotice(screen, model);
       what = "RSS notice";
+      break;
+    }
+
+    case Phase::Link: {
+      rssui::PhoneModel model;
+      model.title = "SEND A LINK";
+      model.intro = "Open this page on your phone. Bookmark it.";
+      model.url = phoneUrl_.c_str();
+      model.readable = phoneReadable_.c_str();
+      model.status = linkStatus_.c_str();
+      const fui::Rect qr = rssui::buildPhone(screen, model);
+      QrUtils::drawQrCode(renderer, Rect{qr.x, qr.y, qr.width, qr.height}, phoneUrl_);
+      what = "RSS link";
       break;
     }
 

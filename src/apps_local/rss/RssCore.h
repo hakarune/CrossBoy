@@ -263,4 +263,22 @@ std::vector<std::string> articleFromPage(std::string_view html, size_t maxBytes 
 // The page's own headline: og:title when it has one, else <title>. Plain text.
 std::string pageTitle(std::string_view html);
 
+// --- Pictures ------------------------------------------------------------
+//
+// A post's pictures, so the reader can offer them: every <img> in its markup
+// with a real address (relative ones resolved against `base`, the post's
+// link), in order, without repeats, at most `max`. Skipped: data: URIs and
+// tracking pixels (width or height of 1 or 2). The caption is the title
+// attribute when there is one (xkcd puts its joke there), else the alt text,
+// as plain text.
+struct Picture {
+  std::string url;
+  std::string caption;
+};
+inline constexpr size_t kMaxPictures = 12;
+std::vector<Picture> picturesFromHtml(std::string_view html, std::string_view base, size_t max = kMaxPictures);
+// The card form: one "url<TAB>caption" line each.
+std::string formatPictures(const std::vector<Picture>& pictures);
+std::vector<Picture> parsePictures(std::string_view text);
+
 }  // namespace rss

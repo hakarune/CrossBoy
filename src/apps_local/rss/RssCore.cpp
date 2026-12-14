@@ -9,7 +9,7 @@
 #include <cstring>
 #include <initializer_list>
 
-#include "../hackernews/HackerNewsSaved.h"
+#include "../article/ArticleSaved.h"
 
 namespace rss {
 namespace {
@@ -868,6 +868,60 @@ std::string pageTitle(const std::string_view html) {
   if (gt == std::string_view::npos) return {};
   const size_t close = html.find("</", gt);
   return plainLine(html.substr(gt + 1, (close == std::string_view::npos ? html.size() : close) - gt - 1));
+}
+
+std::vector<Picture> picturesFromHtml(const std::string_view html, const std::string_view base, const size_t max) {
+  std::vector<Picture> out;
+  size_t at = 0;
+  while (out.size() < max && (at = findOpenTag(html, "img", at)) != std::string_view::npos) {
+    const size_t lt = at++;
+    std::string_view src = attrValue(html, lt, "src");
+    if (src.empty()) src = attrValue(html, lt, "data-src");
+    if (src.empty() || startsWithFold(src, "data:")) continue;
+    const std::string_view w = attrValue(html, lt, "width");
+    const std::string_view h = attrValue(html, lt, "height");
+    if (w == "1" || w == "2" || h == "1" || h == "2") continue;
+    Picture p;
+    p.url = resolveUrl(base, decodeEntities(src));
+    if (p.url.empty()) continue;
+    bool repeat = false;
+    for (const Picture& seen : out) repeat = repeat || seen.url == p.url;
+    if (repeat) continue;
+    std::string_view caption = attrValue(html, lt, "title");
+    if (caption.empty()) caption = attrValue(html, lt, "alt");
+    p.caption = plainLine(caption);
+    out.push_back(std::move(p));
+  }
+  return out;
+}
+
+std::string formatPictures(const std::vector<Picture>& pictures) {
+  std::string out;
+  for (const Picture& p : pictures) {
+    out += flatField(p.url);
+    out += '\t';
+    out += flatField(p.caption);
+    out += '\n';
+  }
+  return out;
+}
+
+std::vector<Picture> parsePictures(const std::string_view text) {
+  std::vector<Picture> out;
+  size_t at = 0;
+  while (at < text.size() && out.size() < kMaxPictures) {
+    size_t eol = text.find('\n', at);
+    if (eol == std::string_view::npos) eol = text.size();
+    const std::string_view line = text.substr(at, eol - at);
+    at = eol + 1;
+    if (line.empty()) continue;
+    const size_t tab = line.find('\t');
+    Picture p;
+    p.url = std::string(line.substr(0, tab));
+    if (tab != std::string_view::npos) p.caption = std::string(line.substr(tab + 1));
+    if (!p.url.empty()) out.push_back(std::move(p));
+  }
+  return out;
 }
 
 std::string joinParagraphs(const std::vector<std::string>& paragraphs) {

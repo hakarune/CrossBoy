@@ -20,6 +20,7 @@
 #include "../../src/activities/home/HomeShelfRows.h"
 #include "../../src/apps_local/ShelfScreen.h"
 #include "../../src/apps_local/ShelfView.h"
+#include "../../src/apps_local/article/ArticleScreens.h"
 #include "../../src/apps_local/battleship/BattleshipScreens.h"
 #include "../../src/apps_local/checkers/CheckersScreens.h"
 #include "../../src/apps_local/chess/ChessScreens.h"
@@ -30,7 +31,6 @@
 #include "../../src/apps_local/game2048/Game2048Screens.h"
 #include "../../src/apps_local/gameboy/GameBoyScreens.h"
 #include "../../src/apps_local/go/GoScreens.h"
-#include "../../src/apps_local/hackernews/HackerNewsScreens.h"
 #include "../../src/apps_local/hangman/HangmanScreens.h"
 #include "../../src/apps_local/hearts/HeartsBrain.h"
 #include "../../src/apps_local/hearts/HeartsScreens.h"
@@ -65,13 +65,10 @@
 #include "../../src/apps_local/ui/ToyboxInk.h"
 #include "../../src/apps_local/ui/ToyboxText.h"
 #include "../../src/apps_local/ui/ToyboxWrappedText.h"
-#include "../../src/apps_local/wallpapers/WallpapersCore.h"
-#include "../../src/apps_local/wallpapers/WallpapersScreens.h"
 #include "../../src/apps_local/wavelength/WavelengthScreens.h"
 #include "../../src/apps_local/weather/WeatherScreens.h"
 #include "../../src/apps_local/wikipedia/WikipediaScreens.h"
 #include "../../src/apps_local/wordle/WordleScreens.h"
-#include "../../src/apps_local/xkcd/XkcdScreens.h"
 #include "../../src/apps_local/yahtzee/YahtzeeScreens.h"
 
 namespace fui = freeink::ui;
@@ -3238,7 +3235,7 @@ void checkShelfIconsSitOnTheirRows(const int page) {
   constexpr int kCount = 12;
   const freeink::Icon* const palette[kCount] = {&icon_chess_32,     &icon_battleship_32, &icon_connections_32,
                                                 &icon_solitaire_32, &icon_nearby_32,     &icon_games_32,
-                                                &icon_apps_32,      &icon_hackernews_32, &icon_unreadable_32,
+                                                &icon_apps_32,      &icon_rss_32,        &icon_unreadable_32,
                                                 &icon_study_32,     &icon_dungeon_32,    &icon_insider_32};
 
   fui::ListItem items[kCount] = {};
@@ -3340,9 +3337,9 @@ void checkShelfIconsSitOnTheirRows(const int page) {
 // component and used to invert on their own.
 void testShelfFolderMarksNoRow() {
   constexpr int kCount = 5;
-  const freeink::Icon* const palette[kCount] = {&icon_study_32, &icon_hackernews_32, &icon_xkcd_32, &icon_games_32,
+  const freeink::Icon* const palette[kCount] = {&icon_study_32, &icon_rss_32, &icon_calculator_32, &icon_games_32,
                                                 &icon_apps_32};
-  const char* titles[kCount] = {"STUDY", "HACKER NEWS", "XKCD", "WALLPAPERS", "NOTES"};
+  const char* titles[kCount] = {"STUDY", "RSS", "CALCULATOR", "WEATHER", "NOTES"};
   fui::ListItem items[kCount] = {};
   for (int i = 0; i < kCount; ++i) {
     items[i].label = titles[i];
@@ -12964,13 +12961,6 @@ void testNoPaperAboveAnyHeaderBand() {
     checkBandReachesThePanelTop(out.target, "knucklebones board: band reaches the panel top");
     checkBandReachesThePanelSides(out.target, "knucklebones board: band reaches the panel sides");
   }
-  {
-    xkcdui::MenuModel model;
-    Rendered out;
-    renderWithBezel<xkcdui::MenuModel, xkcdui::buildMenu>(out, model);
-    checkBandReachesThePanelTop(out.target, "xkcd menu: band reaches the panel top");
-    checkBandReachesThePanelSides(out.target, "xkcd menu: band reaches the panel sides");
-  }
 }
 
 // The other half of the split: paint bleeds under the glass, ink does not. A
@@ -13179,91 +13169,6 @@ void testTheGlassNeverMovesABodyTop() {
     checkTheGlassDoesNotMoveTheBody<hnui::ListModel, hnui::buildList>(
         model, "hacker news list: the glass does not move the body");
   }
-  {
-    xkcdui::ListModel model;
-    model.items = rows;
-    model.count = 3;
-    checkTheGlassDoesNotMoveTheBody<xkcdui::ListModel, xkcdui::buildList>(
-        model, "xkcd list: the glass does not move the body");
-  }
-  {
-    // The front door, whose headline is the one run inkCentred() expands.
-    xkcdui::MenuModel model;
-    checkTheGlassDoesNotMoveTheBody<xkcdui::MenuModel, xkcdui::buildMenu>(
-        model, "xkcd menu: the glass does not move the body");
-  }
-  {
-    xkcdui::NumberModel model;
-    model.typed = "12";
-    model.firstNum = 1;
-    model.maxNum = 3281;
-    checkTheGlassDoesNotMoveTheBody<xkcdui::NumberModel, xkcdui::buildNumber>(
-        model, "xkcd number pad: the glass does not move the body");
-  }
-  {
-    wallpapersui::GridChromeModel model;
-    model.title = "WALLPAPERS";
-    model.warning = "Card is nearly full";
-    checkTheGlassDoesNotMoveTheBody<wallpapersui::GridChromeModel, wallpapersui::buildGridChrome>(
-        model, "wallpapers grid: the glass does not move the body");
-  }
-  // Card 365's two screens, added to card 358's guard rather than left outside
-  // it. The grid above was the only wallpapers screen listed, and these two
-  // reach the panel by a different route (a hold, not a tap), so a clean run of
-  // the list above said nothing at all about them -- which is exactly how the
-  // ten-pixel drop survived in this app while twenty others were right.
-  {
-    wallpapersui::SheetModel model;
-    model.name = "Holiday In Lisbon";
-    checkTheGlassDoesNotMoveTheBody<wallpapersui::SheetModel, wallpapersui::buildSheet>(
-        model, "wallpapers hold sheet: the glass does not move the body");
-  }
-  {
-    wallpapersui::ConfirmModel model;
-    model.name = "Holiday In Lisbon";
-    model.consequence = "Your own wallpaper. The card holds the only copy, so this cannot be undone.";
-    checkTheGlassDoesNotMoveTheBody<wallpapersui::ConfirmModel, wallpapersui::buildConfirm>(
-        model, "wallpapers delete confirm: the glass does not move the body");
-  }
-}
-
-// Moving a body top moves everything under it, and this fork has already
-// shipped a box nudged to satisfy one rule that landed on its neighbour. So:
-// what did card 358 land on?
-//
-// Wallpapers is the screen that pays. Its grid is height-constrained between
-// the hint strip and the page dots, so the fourteen pixels the fix gave back
-// to the top come out of the THUMBNAILS, not off the bottom -- gridGeom()
-// re-fits the cells into whatever height is left, which is also why a
-// collision assertion here would be untestable: the cells shrink toward 1px
-// rather than ever overlapping the dots. Verified by inflating kBodyTop by
-// 300 and watching six other suites go red while a collision check stayed
-// green.
-//
-// A floor on the cell is therefore the assertion that can actually fail. The
-// measured size behind the glass is 150x249 after the fix, down from 154x256 --
-// BOTH axes, because the cell is height-bound here and the width follows the
-// aspect, so the thumbnails lost about 5.2% of their area.
-//
-// WHAT THIS DOES NOT CATCH, so nobody reads it as more than it is: the floor
-// trips at roughly +28px of body top on height and +44px on width, so it would
-// stay GREEN if this very bug were reintroduced -- a ten-pixel push leaves the
-// cell at 145x241, comfortably inside it. It is a gross-degradation guard, not
-// a guard on this card's defect; testTheGlassNeverMovesABodyTop and
-// testEveryAppsBodyStartsOnTheSameRow are what catch that, exactly. Set from
-// the measured size minus a little slack rather than tight against it, because
-// a floor that trips on any legitimate re-tuning gets deleted rather than
-// heeded.
-void testTheWallpapersThumbnailsStayBigEnoughToRead() {
-  for (const fui::DeviceContext& ctx : {device(), bezelDevice()}) {
-    const wallpapersui::GridGeom g = wallpapersui::gridGeom(ctx);
-    CHECK(g.cellW >= 140);
-    CHECK(g.cellH >= 240);
-    // And the first row still starts under the hint strip rather than in it.
-    CHECK(wallpapersui::cellRect(g, 0).y >= toybox::kBodyTop + 30);
-    // The bottom seam, for completeness: the last caption is above the dots.
-    CHECK(wallpapersui::captionRect(g, g.perPage - 1).bottom() <= g.pageDotsY);
-  }
 }
 
 // The two paths to a body top, pinned to each other.
@@ -13300,31 +13205,6 @@ void testTheHandRolledBodyTopMatchesTheReservedOne() {
   CHECK(toybox::bodyTopBelow(toybox::kHeaderHeight) == toybox::kBodyTop);
   CHECK(toybox::bodyTopBelow(56) == toybox::chromeBelow(56) + toybox::kBodyGutter);
   CHECK(toybox::bodyTopBelow(56) != toybox::kBodyTop);
-
-  // A REAL screen, not just the synthetic chrome above. The assertions so far
-  // drive headerBand() directly; this drives one of the ~41 app screens that
-  // reach insetContent({kBodyGutter, ...}) through their own chrome() helper,
-  // and reads where its first component-laid element actually landed.
-  //
-  // Without this the suite measures screen.body().y in exactly two places, both
-  // against kHeaderHeight, and no app screen's component-laid body top is
-  // measured anywhere -- so the two halves of the fork's layout could disagree
-  // with nothing to say so. takeTop() returns a rect at content_.y and consumes
-  // the gap AFTER it, so the first one is the body top exactly, and this run is
-  // drawn from a raw rect with no inkCentred() expansion.
-  for (const fui::DeviceContext& ctx : {device(), bezelDevice()}) {
-    wallpapersui::EmptyModel empty;
-    empty.title = "WALLPAPERS";
-    empty.warning = nullptr;
-    Rendered out;
-    const fui::InputSnapshot noInput{};
-    toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-    toybox::Screen screen(frame, toybox::themeTokens());
-    wallpapersui::buildEmpty(screen, empty);
-    const FakeTarget::TextRun* headline = out.target.find("NO WALLPAPERS");
-    CHECK(headline != nullptr);
-    if (headline != nullptr) CHECK(headline->rect.y == toybox::kBodyTop);
-  }
 }
 
 // And the alignment itself, from the geometry the Activities share rather than
@@ -13335,42 +13215,6 @@ void testEveryAppsBodyStartsOnTheSameRow() {
   const fui::DeviceContext glass = bezelDevice();
   CHECK(shelfui::listBand(glass, true, false).y == toybox::kBodyTop);
   CHECK(hnui::listBand(glass).y == toybox::kBodyTop);
-  CHECK(xkcdui::listBand(glass).y == toybox::kBodyTop);
-
-  // Wallpapers is deliberately NOT in the list above, and the reason is worth
-  // stating because this test used to assert it was.
-  //
-  // Its hint strip was standing in for a body top this screen does not export.
-  // That strip is CHROME -- one line about the grid, the twin of a subtitle --
-  // and its body is the grid itself, which hangs a fixed distance lower and
-  // never lined up with anybody's first row anyway. Pinning the strip to
-  // kBodyTop spent the whole body gutter above the sentence and left a sixth
-  // of it below, so it read as a caption stuck to the tiles. Mario reported
-  // that three times.
-  //
-  // What actually has to hold is below: the strip is centred between the rule
-  // and the grid, and the GRID has not moved, because on this screen every row
-  // given to the top comes out of the thumbnails
-  // (testTheWallpapersThumbnailsStayBigEnoughToRead).
-  wallpapersui::GridChromeModel model;
-  model.title = "WALLPAPERS";
-  model.warning = "Card is nearly full";
-  Rendered out;
-  renderWithBezel<wallpapersui::GridChromeModel, wallpapersui::buildGridChrome>(out, model);
-  const FakeTarget::TextRun* hint = out.target.find("Card is nearly full");
-  CHECK(hint != nullptr);
-  if (hint != nullptr) {
-    const wallpapersui::GridGeom g = wallpapersui::gridGeom(bezelDevice());
-    const int16_t ruleBottom = toybox::kChromeHeight;
-    const int16_t above = static_cast<int16_t>(hint->rect.y - ruleBottom);
-    const int16_t below = static_cast<int16_t>(g.originY - hint->rect.bottom());
-    // Within the strip's own slack: the box is centred, and where the ink sits
-    // inside it belongs to the cut's line box, not to this layout.
-    const int16_t skew = static_cast<int16_t>(above > below ? above - below : below - above);
-    CHECK(skew <= 4);
-    // And the strip sits BELOW the rule with room, never under the band.
-    CHECK(above > 0);
-  }
 }
 
 // The ink rule again, for the labels apps draw on the band THEMSELVES.
@@ -13613,55 +13457,6 @@ void testPicrossDrawsEveryClue() {
     for (const FakeTarget::TextRun& run : out.target.texts)
       if (allDigits(run.text)) ++drawn;
     CHECK(drawn == expected);
-  }
-}
-
-// --- Wallpapers -------------------------------------------------------------
-
-void buildWallpapersChrome(Rendered& out, const wallpapersui::GridChromeModel& model) {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  wallpapersui::buildGridChrome(screen, model);
-}
-
-void buildWallpapersEmpty(Rendered& out, const wallpapersui::EmptyModel& model) {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  wallpapersui::buildEmpty(screen, model);
-}
-
-// Two columns, always -- the point of the grid -- and slot 1 is to the right of
-// slot 0 on the same row; slot 2 drops to the next row's first column.
-void testWallpapersGridHasTwoColumns() {
-  const wallpapersui::GridGeom g = wallpapersui::gridGeom(device());
-  CHECK(g.cols == 2);
-  CHECK(g.perPage >= 2);
-  const fui::Rect c0 = wallpapersui::cellRect(g, 0);
-  const fui::Rect c1 = wallpapersui::cellRect(g, 1);
-  CHECK(c1.x > c0.x);
-  CHECK(c1.y == c0.y);
-  if (g.perPage >= 3) {
-    const fui::Rect c2 = wallpapersui::cellRect(g, 2);
-    CHECK(c2.y > c0.y);
-    CHECK(c2.x == c0.x);
-  }
-}
-
-// Every cell sits inside the panel: a thumbnail drawn off-screen is one nobody
-// sees.
-void testWallpapersCellsStayOnScreen() {
-  const fui::DeviceContext dev = device();
-  const wallpapersui::GridGeom g = wallpapersui::gridGeom(dev);
-  for (int slot = 0; slot < g.perPage; ++slot) {
-    const fui::Rect c = wallpapersui::cellRect(g, slot);
-    CHECK(c.x >= 0);
-    CHECK(c.y >= 0);
-    CHECK(c.right() <= dev.width);
-    CHECK(c.bottom() <= dev.height);
   }
 }
 
@@ -14421,378 +14216,6 @@ void testPicrossWinWithoutANameDrawsNoBand() {
   CHECK(bare.height >= withBand.height);
 }
 
-// The tap hit-test reads the SAME rectangles the Activity draws into: the centre
-// of each cell routes to that cell, and a point up in the header routes to none.
-void testWallpapersCellHitTestMatchesDraw() {
-  const wallpapersui::GridGeom g = wallpapersui::gridGeom(device());
-  for (int slot = 0; slot < g.perPage; ++slot) {
-    const fui::Rect c = wallpapersui::cellRect(g, slot);
-    CHECK(wallpapersui::cellAt(g, c.x + c.width / 2, c.y + c.height / 2) == slot);
-  }
-  CHECK(wallpapersui::cellAt(g, 0, 0) == -1);
-  CHECK(wallpapersui::cellAt(g, -5, -5) == -1);
-}
-
-// A grid with nothing set must SAY to tap one, or it reads as a selection that
-// failed to draw (a-silent-screen-reads-as-a-crash).
-void testWallpapersChromeSaysTapToSetWhenNothingIsSet() {
-  Rendered out;
-  wallpapersui::GridChromeModel model;
-  model.rightLabel = "6 SAVED";
-  model.hasActive = false;
-  buildWallpapersChrome(out, model);
-  CHECK(drewText(out, "WALLPAPERS"));
-  CHECK(drewText(out, "6 SAVED"));
-  CHECK(drewText(out, "Tap one to set"));
-}
-
-// With one set, the hint is gone -- the thick border the Activity draws is the
-// indicator.
-void testWallpapersChromeIsQuietWhenSomethingIsSet() {
-  Rendered out;
-  wallpapersui::GridChromeModel model;
-  model.rightLabel = "6 SAVED";
-  model.hasActive = true;
-  buildWallpapersChrome(out, model);
-  CHECK(!drewText(out, "Tap a wallpaper"));
-}
-
-// The page label is shown verbatim so a paged library says where you are.
-void testWallpapersChromeShowsThePage() {
-  Rendered out;
-  wallpapersui::GridChromeModel model;
-  model.rightLabel = "PAGE 2 / 3";
-  model.hasActive = true;
-  buildWallpapersChrome(out, model);
-  CHECK(drewText(out, "PAGE 2 / 3"));
-}
-
-// A note on the sleep screen is a standing state: with Sleep Screen on Note the
-// sleep path never reads /sleep.bmp, so the strip says the note is showing.
-void testWallpapersChromeSaysWhenANoteIsTheSleepScreen() {
-  {
-    Rendered out;
-    wallpapersui::GridChromeModel model;
-    model.hasActive = false;
-    model.noteOn = true;
-    buildWallpapersChrome(out, model);
-    CHECK(drewText(out, wallpapersui::noteStripLine()));
-    CHECK(!drewText(out, "Tap one to set"));
-  }
-  {
-    // News still wins.
-    Rendered out;
-    wallpapersui::GridChromeModel model;
-    model.noteOn = true;
-    model.note = "Was Note, now Custom.";
-    buildWallpapersChrome(out, model);
-    CHECK(drewText(out, "Was Note, now Custom."));
-    CHECK(!drewText(out, wallpapersui::noteStripLine()));
-  }
-}
-
-// The free-space advisory wins the hint strip and is shown verbatim: "full" and
-// "could not tell" are different sentences.
-void testWallpapersChromeWarningVerbatim() {
-  Rendered out;
-  wallpapersui::GridChromeModel model;
-  model.rightLabel = "1 SAVED";
-  model.hasActive = false;
-  model.warning = "Could not check card space.";
-  buildWallpapersChrome(out, model);
-  CHECK(drewText(out, "Could not check card space."));
-  CHECK(!drewText(out, "Tap a wallpaper"));
-}
-
-// The selection marker lives in the padding, and the caption's line box is
-// reserved for EVERY cell whether or not it is selected. A cell whose contents
-// move when it becomes selected is the same defect class as a marker that reads
-// as image content: selecting should ADD A MARK, never re-flow the cell.
-void testWallpapersCaptionNeverCollidesWithArtwork() {
-  const wallpapersui::GridGeom g = wallpapersui::gridGeom(device());
-  // The marker is drawn kMarkerGap (5) outside the thumbnail and is
-  // kMarkerWeight (4) thick, so it reaches 9px below the artwork.
-  const int markerReach = 5 + 4;
-  CHECK(g.markerRoom > markerReach);  // clearance, not a collision
-  for (int slot = 0; slot < g.perPage; ++slot) {
-    const fui::Rect th = wallpapersui::thumbRect(g, slot);
-    const fui::Rect cap = wallpapersui::captionRect(g, slot);
-    // The caption starts below the artwork AND below the marker's reach.
-    CHECK(cap.y >= th.bottom() + g.markerRoom);
-    CHECK(cap.y > th.bottom() + markerReach);
-    // It is inside the cell, so a caption cannot spill onto the row below.
-    const fui::Rect cell = wallpapersui::cellRect(g, slot);
-    CHECK(cap.bottom() <= cell.bottom());
-    CHECK(cap.y >= cell.y);
-  }
-}
-
-// The empty state names the gap and how to fix it -- and no longer sends anyone
-// to a computer. It named File Transfer until the phone flow existed.
-void testWallpapersEmptyStateSaysSomething() {
-  Rendered out;
-  wallpapersui::EmptyModel model;
-  buildWallpapersEmpty(out, model);
-  CHECK(drewText(out, "NO WALLPAPERS"));
-  CHECK(drewText(out, "+ Add a wallpaper"));
-  CHECK(!drewText(out, "File Transfer"));
-}
-
-// The address the QR encodes is NOT the one printed large, and the printed
-// second line disappears when there is nothing true to put in it.
-//
-// This pins the fix for a fault the code could already see: startAddServer()
-// logged a failed MDNS.begin() and then encoded the .local name anyway, so the
-// phone said "cannot find server" while the prose blamed the user's WiFi. The
-// activity now hands an EMPTY altUrl in that case, and this asserts the screen
-// draws nothing rather than an address that cannot resolve.
-void testWallpapersAddScreenDropsAnAddressItCannotStandBehind() {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  {
-    Rendered out;
-    toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-    toybox::Screen screen(frame, toybox::themeTokens());
-    wallpapersui::AddModel model;
-    model.url = "http://crossplay-a1b2c3.local/w";
-    model.altUrl = "http://192.168.1.42/w";
-    const wallpapersui::AddRects rects = wallpapersui::buildAdd(screen, model);
-    CHECK(drewText(out, "SCAN THIS CODE"));
-    CHECK(drewText(out, "crossplay-a1b2c3.local/w"));
-    CHECK(drewText(out, "192.168.1.42/w"));
-    // The scheme is encoded, never drawn: it costs the address its type cut.
-    CHECK(!drewText(out, "http://crossplay-a1b2c3.local/w"));
-    CHECK(rects.qr.width > 0 && rects.qr.height > 0);
-    // Nothing has arrived, so there is no picture to place and the Activity is
-    // told so rather than left to work it out from a name it does not have.
-    CHECK(rects.thumb.width == 0 && rects.thumb.height == 0);
-    // And once one has, the picture takes the square and the address goes with
-    // the code: the whole screen changes, so neither rect may be left behind.
-    {
-      Rendered landed;
-      toybox::Frame f2(landed.target, ctx, noInput, landed.interactions);
-      toybox::Screen s2(f2, toybox::themeTokens());
-      wallpapersui::AddModel arrived = model;
-      arrived.arrived = "w0007";
-      const wallpapersui::AddRects r2 = wallpapersui::buildAdd(s2, arrived);
-      CHECK(r2.thumb.width == wallpapersui::addPictureSide());
-      CHECK(r2.qr.width == 0 && r2.qr.height == 0);
-      CHECK(drewText(landed, "w0007"));
-      CHECK(!drewText(landed, "SCAN THIS CODE"));
-      CHECK(!drewText(landed, "crossplay-a1b2c3.local/w"));
-    }
-  }
-  {
-    Rendered out;
-    toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-    toybox::Screen screen(frame, toybox::themeTokens());
-    wallpapersui::AddModel model;
-    model.url = "http://192.168.1.42/w";  // mDNS did not start: the address takes the line
-    model.altUrl = nullptr;
-    wallpapersui::buildAdd(screen, model);
-    CHECK(drewText(out, "192.168.1.42/w"));
-    CHECK(!drewText(out, ".local"));
-  }
-}
-
-// The Offer screen is the ONLY screen a factory device shows, so the phone flow
-// has to be reachable from it. It was a sentence, and ActionAddOwn was routed
-// but drawn by nothing at all -- so a new reader could not reach the feature
-// this app is now built around.
-void testWallpapersOfferReachesTheAddFlow() {
-  Rendered out;
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  wallpapersui::OfferModel model;
-  model.count = 21;
-  model.bytes = 1009302;
-  wallpapersui::buildOffer(screen, model);
-  bool addOwn = false;
-  for (size_t i = 0; i < out.interactions.count(); ++i)
-    if (out.interactions.data()[i].action == wallpapersui::ActionAddOwn) addOwn = true;
-  CHECK(addOwn);
-  CHECK(!out.interactions.overflowed());
-}
-
-// --- Wallpapers: the hold sheet ---------------------------------------------
-
-void buildWallpapersSheet(Rendered& out, const wallpapersui::SheetModel& model) {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  wallpapersui::buildSheet(screen, model);
-}
-
-void buildWallpapersConfirm(Rendered& out, const wallpapersui::ConfirmModel& model) {
-  const fui::DeviceContext ctx = device();
-  const fui::InputSnapshot noInput{};
-  toybox::Frame frame(out.target, ctx, noInput, out.interactions);
-  toybox::Screen screen(frame, toybox::themeTokens());
-  wallpapersui::buildConfirm(screen, model);
-}
-
-bool registered(const Rendered& out, const fui::ActionId action) {
-  for (size_t i = 0; i < out.interactions.count(); ++i) {
-    if (out.interactions.data()[i].action == action) return true;
-  }
-  return false;
-}
-
-// The sheet a hold opens: it names the wallpaper, offers exactly the two things
-// a tap cannot do, and says how to get out of the preview BEFORE opening it --
-// the preview draws no chrome at all, so this is the only place that can.
-void testWallpapersSheetOffersPreviewAndDelete() {
-  Rendered out;
-  wallpapersui::SheetModel model;
-  model.name = "Duerer: Four Horsemen";
-  buildWallpapersSheet(out, model);
-  CHECK(drewText(out, "WALLPAPER"));
-  CHECK(drewText(out, "Duerer: Four Horsemen"));
-  CHECK(drewText(out, "PREVIEW"));
-  CHECK(drewText(out, "DELETE"));
-  CHECK(drewText(out, "tap it to come back"));
-  CHECK(registered(out, wallpapersui::ActionPreview));
-  CHECK(registered(out, wallpapersui::ActionDelete));
-  // The sheet is the SAFE screen: nothing on it deletes anything. That is what
-  // makes reusing its DELETE pixels for the confirm's KEEP IT sound.
-  CHECK(!registered(out, wallpapersui::ActionConfirmDelete));
-}
-
-// The sheet says so when the wallpaper it is about is the one in use, because
-// the delete's consequence differs for it and the user should learn that before
-// the confirm rather than in it.
-void testWallpapersSheetSaysWhenItIsTheOneInUse() {
-  Rendered active;
-  wallpapersui::SheetModel model;
-  model.name = "Bauhaus";
-  model.isActive = true;
-  buildWallpapersSheet(active, model);
-  CHECK(drewText(active, "on your sleep screen now"));
-
-  Rendered idle;
-  model.isActive = false;
-  buildWallpapersSheet(idle, model);
-  CHECK(!drewText(idle, "on your sleep screen now"));
-}
-
-// The confirm carries BOTH halves and says what deleting costs. The consequence
-// text itself is proved over all four of its combinations in
-// host-tests/wallpapers; this is that it reaches the panel at all.
-void testWallpapersConfirmSaysTheCostAndOffersBoth() {
-  Rendered out;
-  wallpapersui::ConfirmModel model;
-  model.name = "Bauhaus";
-  // Held in a named local: c_str() on the temporary would dangle before the
-  // builder ever read it, and the panel would draw whatever was left on the
-  // stack -- which is exactly the class of bug toybox::detail::OwnedDevice
-  // exists for.
-  const std::string cost = wallpapers::deleteConsequence(true, true);
-  model.consequence = cost.c_str();
-  buildWallpapersConfirm(out, model);
-  CHECK(drewText(out, "DELETE WALLPAPER"));
-  CHECK(drewText(out, "Bauhaus"));
-  CHECK(drewText(out, "whole set again"));
-  CHECK(drewText(out, "KEEP IT"));
-  CHECK(drewText(out, "DELETE IT"));
-  CHECK(registered(out, wallpapersui::ActionKeep));
-  CHECK(registered(out, wallpapersui::ActionConfirmDelete));
-}
-
-// A wallpaper the user added is named by its FILE, and the sheet must SHRINK
-// that name rather than mark it: no Toybox cut above toybox_10 carries U+2026,
-// so an ellipsis there draws as a hole and the name stops with a gap after it.
-// wallcaption proves toybox::fittedTitle behaves; this proves buildSheet CALLS
-// it, which is the half a helper-only test cannot see -- the builder used a
-// bare fitLines at the display cut until this went in.
-void testWallpapersSheetShrinksALongNameRatherThanMarkingIt() {
-  const auto runFor = [](const Rendered& out, const char* needle, fui::TextStyle& style) {
-    for (const auto& run : out.target.texts) {
-      if (run.text.find(needle) == std::string::npos) continue;
-      style = run.style;
-      return true;
-    }
-    return false;
-  };
-
-  Rendered shortName;
-  wallpapersui::SheetModel sm;
-  sm.name = "Bauhaus";
-  buildWallpapersSheet(shortName, sm);
-  fui::TextStyle shortStyle{};
-  CHECK(runFor(shortName, "Bauhaus", shortStyle));
-  CHECK(shortStyle.font == fui::FONT_SLOT_TITLE);  // a name that fits keeps the display cut
-
-  Rendered longName;
-  const char* huge = "supercalifragilisticexpialidociouswallpaperfromaphone";
-  sm.name = huge;
-  buildWallpapersSheet(longName, sm);
-  fui::TextStyle longStyle{};
-  bool found = false;
-  std::string drawn;
-  for (const auto& run : longName.target.texts) {
-    if (run.text.compare(0, 6, "superc") != 0) continue;
-    longStyle = run.style;
-    drawn = run.text;
-    found = true;
-  }
-  CHECK(found);
-  // Either it kept the whole name (by stepping down), or it marked it -- and if
-  // it marked it, only in the one cut that can draw the mark.
-  CHECK(drawn == huge || longStyle.font == fui::FONT_SLOT_SMALL);
-  // It must not still be sitting on the display cut untouched and overflowing.
-  CHECK(!(drawn == huge && longStyle.font == fui::FONT_SLOT_TITLE));
-}
-
-// The whole defence against same-pixel-different-action, asserted on the rects
-// the builders actually draw into rather than on the ones they were meant to.
-// wallcaption proves the same identity against the published helpers; this
-// proves the SHEET AND THE CONFIRM USE THEM, which is the half a helper-only
-// test cannot see.
-void testWallpapersConfirmReusesTheSheetsDeletePixelsForItsSafeHalf() {
-  const fui::DeviceContext ctx = device();
-  const fui::Rect sheetDelete = wallpapersui::sheetDeleteRect(ctx);
-  const fui::Rect kill = wallpapersui::confirmDeleteRect(ctx);
-
-  const auto rectOf = [](const Rendered& out, fui::ActionId action, fui::Rect& found) {
-    for (size_t i = 0; i < out.interactions.count(); ++i) {
-      if (out.interactions.data()[i].action != action) continue;
-      found = out.interactions.data()[i].rect;
-      return true;
-    }
-    return false;
-  };
-
-  Rendered sheet;
-  wallpapersui::SheetModel sm;
-  sm.name = "Bauhaus";
-  buildWallpapersSheet(sheet, sm);
-  fui::Rect drawnSheetDelete{};
-  CHECK(rectOf(sheet, wallpapersui::ActionDelete, drawnSheetDelete));
-  CHECK(drawnSheetDelete.x == sheetDelete.x && drawnSheetDelete.y == sheetDelete.y &&
-        drawnSheetDelete.width == sheetDelete.width && drawnSheetDelete.height == sheetDelete.height);
-
-  Rendered confirm;
-  wallpapersui::ConfirmModel cm;
-  cm.name = "Bauhaus";
-  cm.consequence = "x";
-  buildWallpapersConfirm(confirm, cm);
-  fui::Rect drawnKeep{};
-  fui::Rect drawnKill{};
-  CHECK(rectOf(confirm, wallpapersui::ActionKeep, drawnKeep));
-  CHECK(rectOf(confirm, wallpapersui::ActionConfirmDelete, drawnKill));
-
-  // A second press of the pixels that opened this screen CANCELS.
-  CHECK(drawnKeep.x == drawnSheetDelete.x && drawnKeep.y == drawnSheetDelete.y &&
-        drawnKeep.width == drawnSheetDelete.width && drawnKeep.height == drawnSheetDelete.height);
-  // And the destructive button is somewhere else entirely.
-  CHECK(drawnKill.y == kill.y);
-  CHECK(!(drawnKill.y < drawnSheetDelete.y + drawnSheetDelete.height &&
-          drawnSheetDelete.y < drawnKill.y + drawnKill.height));
-}
-
 // The layout is DERIVED now (positions hang off screen.body().y and off each
 // other) rather than written as ~100 absolute panel literals. This pins the
 // result of that derivation to the exact coordinates the literals used to
@@ -15463,7 +14886,7 @@ void testWikipediaInstallSaysTheAddressFirst() {
     CHECK(url->rect.height == out.target.lineHeight(toybox::kBodyFont));
   }
   // Each sentence is as tall as its words wrap to, in lines of the face.
-  const FakeTarget::TextRun* open = out.target.find("Open this in Chrome or Edge on a computer.");
+  const FakeTarget::TextRun* open = out.target.find("Open this on a computer for the steps.");
   CHECK(open != nullptr);
   if (open != nullptr) {
     CHECK(open->rect.height == open->style.maxLines * out.target.lineHeight(toybox::kBodyFont));
@@ -15596,7 +15019,7 @@ void testWikipediaInstallNamesTheLanguage() {
   Rendered out;
   buildWikiInstall(out, model);
   const FakeTarget::TextRun* line = out.target.find("On the card: Deutsch, October 2026.");
-  const FakeTarget::TextRun* status = out.target.find("Then plug the reader into the computer with its cable.");
+  const FakeTarget::TextRun* status = out.target.find("Then plug the reader in to copy the pack over.");
   const FakeTarget::TextRun* parts = out.target.find("1 OF 2 PARTS ON THE CARD");
   CHECK(line != nullptr && status != nullptr && parts != nullptr);
   if (line != nullptr && status != nullptr && parts != nullptr) {
@@ -17185,9 +16608,10 @@ void testRssEmptyStates() {
   const FakeTarget::TextRun* headline = out.target.find("NO FEEDS YET");
   CHECK(headline != nullptr && headline->color == fui::Color::Black);
 
-  // The saved shelf empty is complete, not a fault: no control.
-  CHECK(rssui::emptyFor(rssui::Tab::Saved, true, false).action == fui::NO_ACTION);
-  CHECK(rssui::emptyFor(rssui::Tab::Saved, false, false).action == fui::NO_ACTION);
+  // The saved shelf empty offers the one other way things arrive there:
+  // SEND A LINK, over Bluetooth, with or without feeds.
+  CHECK(rssui::emptyFor(rssui::Tab::Saved, true, false).action == rssui::ActionSendLink);
+  CHECK(rssui::emptyFor(rssui::Tab::Saved, false, false).action == rssui::ActionSendLink);
   // Feeds that have no posts yet, and one narrowed feed with none, say so
   // without offering to add what is already there.
   CHECK(rssui::emptyFor(rssui::Tab::All, true, false).action == fui::NO_ACTION);
@@ -19328,25 +18752,6 @@ int main() {
   heartsScoreSaysWhatHappened();
   heartsMenuFillsItsPanel();
   heartsHowToTeachesTheTwoTrickyRules();
-  testWallpapersGridHasTwoColumns();
-  testWallpapersCellsStayOnScreen();
-  testWallpapersCellHitTestMatchesDraw();
-  testWallpapersChromeSaysTapToSetWhenNothingIsSet();
-  testWallpapersChromeIsQuietWhenSomethingIsSet();
-  testWallpapersChromeShowsThePage();
-  testWallpapersChromeWarningVerbatim();
-  testWallpapersChromeSaysWhenANoteIsTheSleepScreen();
-  testWallpapersEmptyStateSaysSomething();
-  testWallpapersCaptionNeverCollidesWithArtwork();
-  // testWallpapersHelpCardPointsAtTheUploader is NOT here: app/wallqr deleted
-  // buildHelp and the test with it. Both sides' remaining wallpapers tests run.
-  testWallpapersSheetOffersPreviewAndDelete();
-  testWallpapersSheetSaysWhenItIsTheOneInUse();
-  testWallpapersConfirmSaysTheCostAndOffersBoth();
-  testWallpapersSheetShrinksALongNameRatherThanMarkingIt();
-  testWallpapersConfirmReusesTheSheetsDeletePixelsForItsSafeHalf();
-  testWallpapersAddScreenDropsAnAddressItCannotStandBehind();
-  testWallpapersOfferReachesTheAddFlow();
   testNoPaperAboveAnyHeaderBand();
   testAHandDrawnRightLabelSitsOnTheTitlesLine();
   testTheHeaderTitleStaysOutOfTheCoveredRows();
@@ -19355,7 +18760,19 @@ int main() {
   testTheGlassNeverMovesABodyTop();
   testTheHandRolledBodyTopMatchesTheReservedOne();
   testEveryAppsBodyStartsOnTheSameRow();
-  testTheWallpapersThumbnailsStayBigEnoughToRead();
+  testPicrossPickerHidesUnsolvedNames();
+  testPicrossPickerPagesTheWholeBank();
+  testPicrossShowsTheSizeOnlyOnTheTabs();
+  testPicrossPickerTabsReachEveryTier();
+  testPicrossMistakeIsAMarkNotAFilledCell();
+  testPicrossPageStepClampsAtBothEnds();
+  testPicrossPickerFitsTheInteractionBuffer();
+  testPicrossWinDrawsNoDesignerCredit();
+  testPicrossWinRevealsNameAndGrade();
+  testPicrossWinWithoutANameDrawsNoBand();
+  testWavelengthLayoutIsDerivedNotAbsolute();
+  testWavelengthNoSessionScoreButtonIsHonest();
+  testWavelengthIconsClearOfText();
   testTriviaOptionsCarryTheirIndex();
   testTriviaAlwaysOffersAWayOut();
   testTriviaDrawsNoOptionsWithoutAQuestion();
@@ -19420,16 +18837,6 @@ int main() {
   testPicrossBoardSpendsFewInteractions();
   testPicrossGridHitTestIsExactInverse();
   testPicrossDrawsEveryClue();
-  testPicrossPickerHidesUnsolvedNames();
-  testPicrossPickerPagesTheWholeBank();
-  testPicrossShowsTheSizeOnlyOnTheTabs();
-  testPicrossPickerTabsReachEveryTier();
-  testPicrossMistakeIsAMarkNotAFilledCell();
-  testPicrossPageStepClampsAtBothEnds();
-  testPicrossPickerFitsTheInteractionBuffer();
-  testPicrossWinDrawsNoDesignerCredit();
-  testPicrossWinRevealsNameAndGrade();
-  testPicrossWinWithoutANameDrawsNoBand();
   testMurdleGridResolvesEveryCellItDrew();
   testMurdleGridEdgesAreLive();
   testMurdleRefusalDoesNotMoveTheGrid();
@@ -19650,9 +19057,6 @@ int main() {
   testWavelengthTheLockIsAnOrdinaryButton();
   testWavelengthAStaleGameIsOfferedNotTaken();
   testWavelengthEverySlotIsTappable();
-  testWavelengthLayoutIsDerivedNotAbsolute();
-  testWavelengthNoSessionScoreButtonIsHonest();
-  testWavelengthIconsClearOfText();
   testFitLinesCutsAnUnbreakableTokenRatherThanVanishing();
 
   testInkCentredPutsTheInkInTheMiddleOfAnyBox();

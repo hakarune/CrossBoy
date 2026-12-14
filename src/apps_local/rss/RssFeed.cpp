@@ -758,9 +758,11 @@ void Probe::finish() {
 
 // --- Ingest --------------------------------------------------------------
 
-bool ingest(const Item& item, const std::string& feedUrl, const std::string& feedKey, Post& post, std::string& text) {
+bool ingest(const Item& item, const std::string& feedUrl, const std::string& feedKey, Post& post, std::string& text,
+            std::string* pictures) {
   post = Post{};
   text.clear();
+  if (pictures != nullptr) pictures->clear();
   post.feed = feedKey;
 
   std::string link = trimmed(item.link);
@@ -789,6 +791,25 @@ bool ingest(const Item& item, const std::string& feedUrl, const std::string& fee
     if (!paragraphs.empty()) post.body = Body::Summary;
   }
   if (!paragraphs.empty()) text = joinParagraphs(paragraphs);
+
+  if (pictures != nullptr) {
+    const std::string& markup = !item.content.empty() ? item.content : item.summary;
+    const std::vector<Picture> found = picturesFromHtml(markup, post.link.empty() ? feedUrl : post.link);
+    if (!found.empty()) {
+      *pictures = formatPictures(found);
+      if (paragraphs.empty()) {
+        // Only pictures: their captions are the words, so the post opens off
+        // the card and offers PICTURES instead of fetching its page.
+        for (const Picture& p : found) {
+          if (p.caption.empty()) continue;
+          if (!text.empty()) text += "\n\n";
+          text += p.caption;
+        }
+        if (text.empty()) text = found.size() == 1 ? "One picture." : std::to_string(found.size()) + " pictures.";
+        post.body = Body::Full;
+      }
+    }
+  }
 
   // A post with no headline (a microblog's, say) is named by its first words.
   if (post.title.empty() && !paragraphs.empty()) {

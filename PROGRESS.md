@@ -4,6 +4,27 @@ Run started 2026-12-05, finished 2026-12-06. Termux on Android (aarch64).
 
 ---
 
+## 2026-12-13: privacy cleanup, app removals, GitHub Pages
+
+Done on the Windows build machine; firmware builds (flash 89.8%) and the gate
+is green apart from CrossPlay's own website cards. Not run on a device.
+
+- Removed: Hacker News (its reader kept as `src/apps_local/article/`), xkcd,
+  Wallpapers, Instapaper, Live, the device report, Trivia's report sync,
+  `site/wikipedia`, `server/read-bridge`, `server/fridge-bridge`.
+- No default servers: KOReader sync, Study sync (`/study/bridge.txt`).
+- RSS: articles read on the device (opt-in reader service), PICTURES,
+  SEND A LINK over Bluetooth (`src/apps_local/sendlink/`, `pages/link/`).
+- Trivia: Open Trivia DB on the device, or your own pack / `/trivia/source.txt`.
+- Wikipedia: Kiwix ZIM converted at home (`pages/wikipedia/`).
+- Study: the converter page ported to `pages/study/` (no CDN, no emulator).
+- GitHub Pages: `pages/`, `.github/workflows/pages.yml`,
+  `tools_local/pages/assemble.py`. Needs Settings > Pages > Source: Actions.
+- Merge safety: `UPDATING.md` and `host-tests/forkguard`.
+
+Deferred to a device: SEND A LINK end to end (Web Bluetooth to the reader),
+PICTURES decoding real feeds' images, Open Trivia DB's full 20-batch fetch.
+
 ## 2026-12-08, later: item 5's app side is closed
 
 The Controllers screen, the auto-reconnect and the input merge are written and

@@ -11,11 +11,15 @@ several decks; the deck screen switches between them.
 
 ## The no-terminal way
 
-The site has an installer page: **[crossplay.ma-r-s.com/study](https://crossplay.ma-r-s.com/study/)**.
-Export your deck from Anki (`File > Export`, .apkg, scheduling included),
-drop it on the page, see your own cards running on the emulated device, and
-write the deck to the SD card. After studying, press SYNC on the deck screen;
-the device sends the reviews back through the bridge. Everything happens in the tab;
+CrossBoy's site has an installer page:
+**[hakarune.github.io/CrossBoy/study](https://hakarune.github.io/CrossBoy/study/)**
+(source in `pages/study/`). Export your deck from Anki (`File > Export`, .apkg,
+scheduling included), drop it on the page, check that every card renders, and
+write the deck to the SD card. (CrossPlay's own copy of the page also shows
+the cards on an emulated device; CrossBoy's does not carry the emulator.)
+SYNC on the deck screen sends reviews back only to a bridge you run yourself
+(`server/study-bridge`), named in `/study/bridge.txt`; with no file, SYNC is
+off. Everything happens in the tab;
 nothing is uploaded anywhere. The page runs the exact tools documented
 below, so the two routes cannot disagree; the command line remains the power
 tool, and the only route that pushes to AnkiWeb itself.

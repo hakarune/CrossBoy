@@ -5,11 +5,13 @@
 // The fixtures are written in the shapes real feeds take -- WordPress's RSS
 // 2.0, a static site's Atom, Slashdot-style RSS 1.0 -- with made-up words.
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
 
+#include "../../src/apps_local/sendlink/BleLinkReceiver.h"
 #include "../../src/apps_local/rss/RssCore.h"
 #include "../../src/apps_local/rss/RssDesk.h"
 #include "../../src/apps_local/rss/RssFeed.h"
@@ -471,6 +473,68 @@ void testUntitledPost() {
   CHECK(c.posts[0].title.rfind("Just a thought about tea", 0) == 0);
   CHECK(c.posts[0].title.size() <= 123);
   CHECK(c.posts[0].link.empty());
+}
+
+// Pictures: an xkcd-shaped post (nothing but a strip) opens off the card with
+// its hover text as the words, and the reader can offer the picture.
+// SEND A LINK's bytes: 20-byte writes, a newline ends a link, junk is dropped.
+void testLinkAssembler() {
+  blelink::Assembler a;
+  const std::string url = "https://example.com/a/rather/long/path/to/an/article?id=42";
+  bool done = false;
+  for (size_t at = 0; at < url.size(); at += 20) done = a.feed(url.data() + at, std::min<size_t>(20, url.size() - at));
+  CHECK(!done);
+  CHECK(a.feed("\n", 1));
+  CHECK_EQ(a.link(), url);
+  CHECK(!a.feed("javascript:alert(1)\n", 20));
+  CHECK(!a.feed("https://bad space\n", 18));
+  CHECK(a.feed("  http://x.example/  \r\n", 23));
+  CHECK_EQ(a.link(), std::string("http://x.example/"));
+  std::string huge = "https://e.example/" + std::string(2000, 'a') + "\n";
+  CHECK(!a.feed(huge.data(), huge.size()));
+  CHECK(a.feed("https://ok.example/\n", 20));
+  CHECK_EQ(a.link(), std::string("https://ok.example/"));
+}
+
+void testPictures() {
+  const std::string html =
+      "<p>Intro</p><img src=\"/comics/strip.png\" title=\"The joke &amp; more\" alt=\"Strip\" />"
+      "<img src=\"https://t.example/pixel.gif\" width=\"1\" height=\"1\">"
+      "<img src=\"data:image/png;base64,AAAA\"><img src='https://imgs.example/b.jpg' alt='Second'>"
+      "<img src=\"/comics/strip.png\">";
+  const std::vector<rss::Picture> p = rss::picturesFromHtml(html, "https://xkcd.example/3000/");
+  CHECK(p.size() == 2);
+  if (p.size() == 2) {
+    CHECK_EQ(p[0].url, std::string("https://xkcd.example/comics/strip.png"));
+    CHECK_EQ(p[0].caption, std::string("The joke & more"));
+    CHECK_EQ(p[1].url, std::string("https://imgs.example/b.jpg"));
+    CHECK_EQ(p[1].caption, std::string("Second"));
+  }
+  const std::vector<rss::Picture> back = rss::parsePictures(rss::formatPictures(p));
+  CHECK(back.size() == 2);
+  if (back.size() == 2) CHECK_EQ(back[1].caption, std::string("Second"));
+  CHECK(rss::picturesFromHtml("<p>No pictures</p>", "https://a.example/").empty());
+
+  rss::Item item;
+  item.title = "Strip";
+  item.link = "https://xkcd.example/3000/";
+  item.summary = "<img src=\"https://imgs.xkcd.example/comics/strip.png\" title=\"Hover text.\" alt=\"Strip\" />";
+  rss::Post post;
+  std::string text;
+  std::string pictures;
+  CHECK(rss::ingest(item, "https://xkcd.example/rss.xml", rss::keyFor("https://xkcd.example/rss.xml"), post, text,
+                    &pictures));
+  CHECK(post.body == rss::Body::Full);
+  CHECK_EQ(text, std::string("Hover text."));
+  CHECK(rss::parsePictures(pictures).size() == 1);
+
+  // A post with words keeps its words and still lists its picture.
+  item.summary = "<p>Words here.</p><img src=\"https://a.example/x.png\">";
+  CHECK(rss::ingest(item, "https://xkcd.example/rss.xml", rss::keyFor("https://xkcd.example/rss.xml"), post, text,
+                    &pictures));
+  CHECK(post.body == rss::Body::Summary);
+  CHECK_EQ(text, std::string("Words here."));
+  CHECK(rss::parsePictures(pictures).size() == 1);
 }
 
 void testIdsAreScopedToTheirFeed() {
@@ -1040,6 +1104,8 @@ void testJsonString() {
 }  // namespace
 
 int main() {
+  testLinkAssembler();
+  testPictures();
   testArticleFromPage();
   testRss2();
   testAtom();

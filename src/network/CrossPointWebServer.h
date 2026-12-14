@@ -59,17 +59,10 @@ class CrossPointWebServer {
   // the file manager persistently would quietly turn "I left dev mode on" into
   // "anyone on this network can browse my card".
   //
-  // WallpapersOnly exists for the same reason one step further: the Wallpapers
-  // app puts an address in a QR CODE and invites you to scan it, which is the
-  // opposite of deliberate-and-temporary. Reusing Full there would have meant
-  // /files, /download, /delete, /api/settings, /api/wifi (the saved network
-  // list) and WebDAV over the whole card, all reachable from a code printed on
-  // a screen. It serves one page and takes one upload.
   enum class Surface : uint8_t {
-    Full,            // the reader's web UI: file manager, settings, WebDAV, WebSocket
-    DeveloperOnly,   // /api/dev/* and nothing else
-    WallpapersOnly,  // GET /w, its script, and PUT /w/upload. No dev routes either.
-    // NotesOnly exists for the same reason one step further again: the Notes
+    Full,           // the reader's web UI: file manager, settings, WebDAV, WebSocket
+    DeveloperOnly,  // /api/dev/* and nothing else
+    // NotesOnly exists for the same reason one step further: the Notes
     // app puts an address in a QR code and invites a phone to scan it, and what
     // is behind that code is ONE note -- the one the reader has open -- not the
     // card. It serves one page and reads and writes one file, whose path the
@@ -132,21 +125,8 @@ class CrossPointWebServer {
   bool notesChanged = false;
   bool isFull() const { return surface == Surface::Full; }
   bool isDev() const { return surface == Surface::DeveloperOnly; }
-  bool isWallpapers() const { return surface == Surface::WallpapersOnly; }
   bool isNotes() const { return surface == Surface::NotesOnly; }
 
-  // The wallpaper upload, streamed straight to the card. Separate from
-  // UploadState because it shares nothing with the multipart path: no
-  // filename from the client, no directory from a query string.
-  struct WallUpload {
-    HalFile file;
-    std::string target;  // the .part being written
-    std::string final;   // where it is renamed on success
-    size_t written = 0;
-    bool accepted = false;  // the precondition passed and the file opened
-    bool ok = false;        // the body arrived complete and the rename worked
-    const char* refusal = nullptr;
-  } wallUpload;
   bool apMode = false;  // true when running in AP mode, false for STA mode
   uint16_t port = 80;
   uint16_t wsPort = 81;      // WebSocket port
@@ -225,14 +205,9 @@ class CrossPointWebServer {
   // setting is on AND the caller carries a token from a successful pair.
   void handleDevPair();
 
-  // The Wallpapers surface.
-  void handleWallpaperPage() const;
   void handleNotesPage() const;
   void handleNotesText();
   void handleNotesSave();
-  void handleWallpaperScript() const;
-  void handleWallpaperUpload();      // the reply, after the body
-  void handleWallpaperUploadData();  // the raw body, streamed
   void handleDevFlash();
   void handleDevUpload();      // POST completion
   void handleDevUploadData();  // streaming body

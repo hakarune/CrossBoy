@@ -1,12 +1,16 @@
 # Upstreams: where CrossBoy's code comes from, and how to stay current
 
-CrossBoy sits at the end of a chain of forks and vendors from six other
+CrossBoy sits at the end of a chain of forks and vendors from seven other
 projects. This file is the map: who owns what, what was borrowed, what was
 changed, and how to pull each one forward without losing the fork's own work.
 
 If you only read one thing: **`crossboy/main` merges FROM upstreams and never
 pushes TO them.** Nothing in this tree is a pull request anybody upstream is
 waiting for.
+
+**What a merge must not undo** (removed apps, privacy changes, files we keep
+our side of) is in [UPDATING.md](../../UPDATING.md). This file is the how;
+that one is the what.
 
 ## The chain
 
@@ -29,7 +33,7 @@ and alongside the firmware, a submodule and two vendored emulator cores:
    hellominecraft913-dev/Ink-boy  --read-> reference/inkboy                 reference only
 ```
 
-## The six upstreams, one table
+## The seven upstreams, one table
 
 | # | Project | Owner | How it reaches us | Watch for |
 | --- | --- | --- | --- | --- |
@@ -39,6 +43,7 @@ and alongside the firmware, a submodule and two vendored emulator cores:
 | 4 | [Peanut-GB](https://github.com/deltabeard/Peanut-GB) | Mahyar Koshkouei | vendored header | emulator accuracy fixes |
 | 5 | [Walnut-CGB](https://github.com/Mr-PauI) | Mr. Paul (Mr-PauI) | vendored header | colour emulator fixes |
 | 6 | [Ink-boy](https://github.com/hellominecraft913-dev/Ink-boy) | thebitsworld | `reference/inkboy`, pinned | ideas only, never code |
+| 7 | [CrossNext](https://github.com/manuelx900/CrossNext) | manuelx900 | ported by hand (Flashcards, Reading Quest, 2048, Othello, The Intercept, Home styles, Study paging) | fixes to port by hand; never merged |
 
 Licences and the exact attribution text for all six are in
 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). That file is the legal
@@ -88,8 +93,8 @@ mirror discipline worth understanding before using it:
   what the fork owns.
 - **`xteink`** is CrossPlay's integration branch. `base` merges into it, never
   the reverse.
-- **`crossboy/main`** is ours, and is currently **29 commits ahead of
-  `xteink`**.
+- **`crossboy/main`** is ours. `git rev-list --count upstream/xteink..HEAD`
+  says how far ahead; UPDATING.md has the 2026-12-13 count of what is whose.
 
 ```bash
 scripts_local/sync.sh            # report what changed upstream, change nothing
@@ -139,6 +144,11 @@ point:
 | --- | --- | --- |
 | upstream | `crossplay-sdk` -> ma-r-s/freeink-sdk | `main` |
 | ours | `origin` -> hakarune/freeink-sdk | `gb/main` |
+
+A checkout made before `.gitmodules` moved to `hakarune/freeink-sdk` still has
+`origin` -> ma-r-s/freeink-sdk inside `freeink-sdk/` (this one did, on
+2026-12-13). `git submodule sync` fixes `origin`; add `crossplay-sdk` by hand:
+`git -C freeink-sdk remote add crossplay-sdk https://github.com/ma-r-s/freeink-sdk.git`.
 
 ```bash
 cd freeink-sdk
@@ -230,7 +240,10 @@ Reference for both:
 Short, because the long version is in `sync.sh` and `merge_state.sh`.
 
 1. `scripts_local/merge_state.sh` -- not mid-conflict.
-2. Merge one level at a time, upstream-most first.
+2. Merge one level at a time, upstream-most first. Resolve with
+   [UPDATING.md](../../UPDATING.md)'s rules; `git rm` a removed app that
+   upstream edited.
+2a. `bash host-tests/forkguard/run.sh` -- nothing removed came back.
 3. Run the gate. In Termux it cannot run whole; see [building.md](building.md).
 4. Check the submodule pin is pushed before the superproject.
 5. Check `platformio.ini`'s `[crossboy] version` survived the merge. It is

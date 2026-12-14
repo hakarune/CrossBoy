@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send a link · CrossBoy</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../">CrossBoy</a></header>
+<main>
+<h1>Send a link to the reader.</h1>
+<p>Paste a web address, then send it over Bluetooth. The reader fetches the page, shows the article, and keeps it
+on its <b>Saved</b> shelf to read later. Bookmark this page so it is one tap away.</p>
+<p class="note" id="unsupported" hidden>This browser cannot use Bluetooth from a web page. It works in Chrome or Edge on
+Android, Windows, macOS, Linux and ChromeOS. Safari and every browser on iPhone and iPad do not offer it.</p>
+
+<h2>On the reader</h2>
+<p>Open <b>RSS</b>, go to the <b>Saved</b> tab, and tap <b>SEND A LINK</b>. The reader listens over Bluetooth only while
+that screen is open. Make sure the reader can reach Wi-Fi: it fetches the page itself.</p>
+
+<h2>Here</h2>
+<label for="link">Link</label>
+<input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://">
+<p><button id="send" type="button">Send to the reader</button></p>
+<p id="status" class="status" role="status"></p>
+
+<h2>What happens</h2>
+<p>The link goes straight from this browser to the reader over Bluetooth. There is no server in between: this page is a
+plain file, and nothing you type here is sent anywhere else. The reader then opens the link itself, the same as any
+browser would. The first time, the browser asks you to pick the reader (it appears as <b>CrossBoy</b>).</p>
+</main>
+<script>
+"use strict";
+// Must match src/apps_local/sendlink/BleLinkReceiver.h.
+const SERVICE = "7a1f0001-3c4b-4e7a-9d5e-c205b0751e00";
+const LINK = "7a1f0002-3c4b-4e7a-9d5e-c205b0751e00";
+const CHUNK = 20;  // the reader's smallest packet: each write is appended, a newline ends the link
+
+const input = document.getElementById("link");
+const button = document.getElementById("send");
+const status = document.getElementById("status");
+const say = (text) => { status.textContent = text; };
+
+// A link handed over by the system share sheet or as ?url= (a bookmarklet can open this page that way).
+const given = new URLSearchParams(location.search);
+input.value = given.get("url") || given.get("text") || "";
+
+if (!navigator.bluetooth) {
+  document.getElementById("unsupported").hidden = false;
+  button.disabled = true;
+}
+
+function cleanLink(raw) {
+  const text = raw.trim();
+  const found = text.match(/https?:\/\/\S+/);
+  const candidate = found ? found[0] : text;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+let device = null;
+
+async function characteristic() {
+  if (!device) {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+  }
+  const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE);
+  return service.getCharacteristic(LINK);
+}
+
+button.addEventListener("click", async () => {
+  const link = cleanLink(input.value);
+  if (!link) {
+    say("That does not look like a web address.");
+    return;
+  }
+  const bytes = new TextEncoder().encode(link + "\n");
+  if (bytes.length > 1024) {
+    say("That link is too long for the reader.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    say("Looking for the reader...");
+    const target = await characteristic();
+    say("Sending...");
+    for (let at = 0; at < bytes.length; at += CHUNK) {
+      await target.writeValueWithResponse(bytes.slice(at, at + CHUNK));
+    }
+    say("Sent. The reader is fetching it now.");
+    input.value = "";
+    device.gatt.disconnect();
+  } catch (error) {
+    if (error && error.name === "NotFoundError") {
+      say("No reader picked. Is SEND A LINK open on it?");
+    } else {
+      say("Could not send: " + (error && error.message ? error.message : error));
+    }
+    if (device && device.gatt.connected) device.gatt.disconnect();
+  } finally {
+    button.disabled = !navigator.bluetooth;
+  }
+});
+</script>
+</body>
+</html>

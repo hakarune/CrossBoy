@@ -21,10 +21,10 @@ link added one thing:
 | | |
 | --- | --- |
 | [**CrossPoint**](https://crosspointreader.com/) | made these devices good at **reading**: the EPUB engine, sync, the file browser |
-| [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, comics, a read-later queue, and two devices that play together |
+| [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
 | **CrossBoy** | adds a **Game Boy emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **32 games and 12 apps**, six of the games
+Between them the shelf holds **32 games and 9 apps**, six of the games
 CrossBoy's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, and all of it is listed below -- you do not have to go and read
 their feature lists to find out what this firmware does.
@@ -44,12 +44,13 @@ it instead.
 ## Status: what works and what has not been tested
 
 **This fork is unfinished, and the honest state matters more than the feature
-list.** It was written on an Android tablet in Termux, where no ESP32 toolchain
-exists, so:
+list.** It was started on an Android tablet in Termux, where no ESP32 toolchain
+exists, and is now built and gated on Windows, but it still has not run on a
+device:
 
 | | |
 | --- | --- |
-| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue, never compiled when it was written, now **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, RAM 59.7%, flash 91.9%): two bugs found and fixed on that first compile, on 2026-12-08. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
+| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, flash 89.8% on 2026-12-13); the first compile, on 2026-12-08, found two bugs, both fixed. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
 | **Turbo is written but unmeasured** | The panel driver really does change the temperature, frame rate and waveform, and turbo-off is asserted byte-identical to stock. Nobody has watched it run. The 2-3x figure is Ink-boy's measurement, not ours. |
 | **Gamepads are implemented; not yet on hardware** | The descriptor parser, the scan, the radio handover, the button mapping and the in-app Controllers screen are written and host-tested. Pairing and mapping have never run against a real pad; CHECKPOINT 3a/3b is the test plan. The Stadia descriptor is still constructed until 3a captures it. |
 | **No release has been built** | There is no `firmware.bin` to download yet. |
@@ -156,6 +157,31 @@ mid-game cannot leave the reader running in turbo.
 **Not yet measured on hardware.** See
 [CHECKPOINTS.md](CHECKPOINTS.md) checkpoint 4.
 
+### Private by default
+
+Nothing on a CrossBoy reader talks to a server of CrossBoy's or of the
+projects underneath it. Compared with CrossPlay:
+
+- **Removed:** the device report, the Live, Instapaper, Hacker News, xkcd and
+  Wallpapers apps, Trivia's report sync, and every default server address
+  (KOReader sync, Study sync). Sync now goes only where you point it.
+- **Wikipedia** comes from a [Kiwix](https://www.kiwix.org/) ZIM file you
+  download and convert yourself; the steps are on
+  [hakarune.github.io/CrossBoy/wikipedia](https://hakarune.github.io/CrossBoy/wikipedia/).
+- **Trivia** fetches about a thousand questions from
+  [Open Trivia DB](https://opentdb.com) on the device, or reads your own pack
+  from `/trivia`.
+- **RSS** reads articles on the device, shows a post's **pictures**, and takes
+  links from your phone with **SEND A LINK**: a page on
+  [hakarune.github.io/CrossBoy/link](https://hakarune.github.io/CrossBoy/link/)
+  hands the address over Bluetooth, no server involved.
+- **Study's** Anki converter runs in your browser at
+  [hakarune.github.io/CrossBoy/study](https://hakarune.github.io/CrossBoy/study/).
+
+[What it does over the network](#what-it-does-over-the-network) has the
+details; [UPDATING.md](UPDATING.md) lists exactly what was removed and changed,
+so an upstream update does not bring it back.
+
 ### Two more games
 
 **Tic Tac Toe** against the device at two strengths or pass-and-play, and
@@ -214,13 +240,10 @@ leaving this page.
 |                 |                                                                          |
 | --------------- | ------------------------------------------------------------------------ |
 | **Study**       | Anki decks with the FSRS scheduler, offline.                             |
-| **Hacker News** | The front page in a reading serif, articles kept on the card.            |
-| **xkcd**        | The archive, packed for the card and drawn one to one.                   |
-| **Wallpapers**  | Pick an image on the card as the sleep screen, one tap to set it.        |
-| **Wikipedia**   | Fifty thousand articles on the card, read like a book, no internet.      |
+| **Wikipedia**   | A Kiwix ZIM you convert and copy to the card, read like a book, offline.  |
 | **Calculator**  | A calculator with keys the size of a thumb, and the sums you already did. |
 | **Notes**       | Lists you tick with one hand, kept as plain text files on the card.      |
-| **RSS**         | The sites you read, newest first, as text. Feeds are added from a phone. |
+| **RSS**         | The sites you read, newest first, with their pictures. Feeds are added from a phone; links are sent over Bluetooth to read later. |
 | **Weather**     | Today and the next six days for your city, read only when you open it.   |
 | **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. |
 | **Flashcards**  | Anki and CSV decks imported from the card, reviewed with Study's scheduler. |
@@ -234,11 +257,11 @@ browser are theirs and stay theirs.
 
 ### Try the games in your browser
 
-[**crossplay.ma-r-s.com**](https://crossplay.ma-r-s.com) runs the real firmware
-in the browser against an SD card of its own. **It runs CrossPlay, not
-CrossBoy**, so the Game Boy app, Turbo and the two new games are not in it --
-but everything in the two tables above except those is, and it is the quickest
-way to see what the shelf is like without a device.
+CrossPlay's own site, [crossplay.ma-r-s.com](https://crossplay.ma-r-s.com), runs
+CrossPlay's firmware in the browser. **It is CrossPlay, not CrossBoy**, and it
+is run by CrossPlay's author, not by this project: the Game Boy app and
+CrossBoy's games are not in it, and apps CrossBoy removed still are. It is a
+quick way to see what the shelf feels like without a device.
 
 ### Two devices, nothing to type
 
@@ -278,11 +301,8 @@ short version of one of them:
 > the browser installers read the chip off the device before writing anything,
 > and stop with "Nothing was written" if it is a C3.
 
-**There is no CrossBoy release to download yet.** Nothing has been built,
-because the machine this was written on cannot build firmware at all
-(see [Status](#status-what-works-and-what-has-not-been-tested)). Until a release
-exists you have to build it yourself -- see [Build it](#build-it) -- and then
-install the `.bin` by hand:
+**There is no CrossBoy release to download yet.** Until one exists you build
+it yourself -- see [Build it](#build-it) -- and install the `.bin` by hand:
 
 Open [**crosspointreader.com/install**](https://crosspointreader.com/install) in
 Chrome or Edge on a computer, choose **X4 Pro**, then **Advanced options** and
@@ -299,10 +319,10 @@ Flashing replaces the firmware, not the SD card: your library, your reading
 positions and your fonts are left alone, and installing stock CrossPoint or
 CrossPlay over the top puts the device back where it was.
 
-If you want the firmware underneath this one instead,
-[**crossplay.ma-r-s.com/#get**](https://crossplay.ma-r-s.com/#get) installs
-CrossPlay in one press, and it is the better choice if you do not specifically
-want the emulator.
+If you want the firmware underneath this one instead, CrossPlay's
+[releases](https://github.com/ma-r-s/crossplay/releases) and its own site
+install it; it is the better choice if you do not specifically want the
+emulator or CrossBoy's privacy changes.
 
 [**docs/install.md**](docs/install.md) covers the rest: installing by hand with
 esptool, updating a device you already flashed, a **USB-locked X4 Pro** (the
@@ -371,22 +391,28 @@ Most of the shelf never touches the network. Of the parts that do:
   private choice.
 - **Study sync has no default server either.** Put the address of your own
   `server/study-bridge` in `/study/bridge.txt` to turn it on.
-- **Connections, Wordle, xkcd, Hacker News and Trivia**
+- **Connections, Wordle and Trivia**
   fetch what you ask them for, when you ask. Connections downloads the
   published puzzle archive in one go when you press the button for it, from a
   GitHub mirror rather than from the New York Times, and no build here ships
   any of the puzzles. Wordle does the same from another mirror, and asks the New
   York Times itself only for the day or two that mirror has not caught up with,
-  never for a day after today; Trivia's question pack and xkcd's comics are downloaded once onto
-  the card.
-- **Articles linked from RSS and Hacker News are read on the device.** The
+  never for a day after today. Trivia asks
+  [Open Trivia DB](https://opentdb.com) for about a thousand questions and
+  keeps them on the card, unless you copy your own `pack.dat` into `/trivia`
+  or name your own pack folder in `/trivia/source.txt`.
+- **Articles linked from RSS are read on the device.** The
   page is fetched from its own site and the article pulled out of it, so no
   one in the middle learns what you read. If you want a stronger extractor
   you can opt in by putting its URL prefix (for example `https://r.jina.ai/`)
   in `/.crosspoint/reader-service.txt`. Jina AI / Elastic sees your real
   public IP address alongside the exact URL of every article you open.
-- **Hacker News's story list comes from the public
-  [Algolia API](https://hn.algolia.com/api)**, a third party.
+- **SEND A LINK uses Bluetooth, not a server.** The
+  [send-a-link page](https://hakarune.github.io/CrossBoy/link/) is a plain
+  file on GitHub Pages; the address you type goes from your browser straight
+  to the reader, which listens only while its SEND A LINK screen is open.
+- **Pictures in RSS posts** are fetched from wherever the post points, only
+  when you tap PICTURES.
 - **File Transfer answers LocalSend on the local network** while its screen
   is open: it announces the device's player name by multicast on
   224.0.0.167:53317 and accepts files only after you press Accept. Nothing
@@ -405,9 +431,9 @@ pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRT
 ./scripts_local/check.sh                  # host tests and both builds
 ```
 
-**It builds now** -- the first `pio run`, on 2026-12-08, found two compile bugs
-(both fixed); see [Status](#status-what-works-and-what-has-not-been-tested).
-What has never happened is a device running it.
+**It builds** on Windows and Linux (see
+[Status](#status-what-works-and-what-has-not-been-tested)); what has never
+happened is a device running it.
 [**docs/crossboy/building.md**](docs/crossboy/building.md) is CrossBoy's own
 build guide: the toolchain versions, how to read `check.sh`'s verdict, which
 suites run where, and what to do first on a machine that can actually compile.
@@ -424,33 +450,40 @@ owns and what it turns down, [docs/shelf.md](docs/shelf.md) for the shelf
 contract, and [docs/building-apps.md](docs/building-apps.md) for how an app is
 put together. [docs/README.md](docs/README.md) indexes the rest, including
 [docs/workflow/](docs/workflow/), which is how the work itself is run.
-`site/` is the static website and the browser build;
-[site/README.md](site/README.md) says how to serve it.
+`pages/` is CrossBoy's own website (GitHub Pages: SEND A LINK, Wikipedia,
+Study), published by `.github/workflows/pages.yml` through
+`tools_local/pages/assemble.py`. `site/` is CrossPlay's website, kept because it
+merges from upstream and because the Study page borrows its large files; it is
+not published here.
 
 ## Upstream: CrossPlay and CrossPoint
 
 CrossBoy is a GitHub fork of [**CrossPlay**](https://github.com/ma-r-s/crossplay),
 which is itself a fork of
 [**CrossPoint Reader**](https://github.com/crosspoint-reader/crosspoint-reader).
-It shares their commit history and merges from them rather than
-re-implementing anything: this fork has added about 32,500 lines and removed
-about 115, against CrossPlay's `xteink`.
+It shares their commit history and merges from them. About three quarters of
+the tree is theirs, untouched; roughly 12% of the files are CrossBoy's own, 7%
+are theirs with CrossBoy changes, and 162 of CrossPlay's files were removed
+(counted 2026-12-13; [UPDATING.md](UPDATING.md) has the table).
 
 | | |
 | --- | --- |
-| **CrossPlay** | [repo](https://github.com/ma-r-s/crossplay) &middot; [browser demo](https://crossplay.ma-r-s.com) &middot; [releases](https://github.com/ma-r-s/crossplay/releases) |
+| **CrossPlay** | [repo](https://github.com/ma-r-s/crossplay) &middot; [its site](https://crossplay.ma-r-s.com) &middot; [releases](https://github.com/ma-r-s/crossplay/releases) |
 | **CrossPoint Reader** | [site](https://crosspointreader.com/) &middot; [repo](https://github.com/crosspoint-reader/crosspoint-reader) &middot; [its README](docs/crosspoint-readme.md) |
 | **FreeInk SDK** | [freeink.org](https://freeink.org/), the hardware layer under all three |
 
-**Issues and pull requests about the reader, the games or the apps belong
-upstream, not here.** CrossBoy's own scope is the Game Boy app, the gamepad and
-Turbo. If GitHub offers to open a pull request after you push to this fork, it
+**Issues and pull requests about the reader and CrossPlay's games belong
+upstream, not here.** CrossBoy's own scope is the Game Boy app, the gamepad,
+Turbo, the games and apps it added, and its privacy changes. If GitHub offers to open a pull request after you push to this fork, it
 is proposing to send CrossBoy's commits to CrossPlay -- that is not wanted;
 dismiss it.
 
-[**docs/crossboy/upstreams.md**](docs/crossboy/upstreams.md) is the maintenance
-map: all six upstreams, who owns each, and how to pull each one forward without
-losing this fork's work.
+**Before merging from any upstream, read [UPDATING.md](UPDATING.md):** what
+CrossBoy removed and must stay removed, what it changed and must keep, and what
+it takes but does not use. `host-tests/forkguard` fails if a merge brings a
+removed app or an upstream server address back.
+[docs/crossboy/upstreams.md](docs/crossboy/upstreams.md) is the mechanics: every
+upstream, who owns each, and the commands.
 
 ## Credit and licence
 
@@ -473,8 +506,9 @@ Those cores are **Peanut-GB** by Mahyar Koshkouei
 vendored unmodified. CrossBoy ships no ROMs; the app plays your own dumps from
 `/Games/GB/` on the card.
 
-xkcd comics are by Randall Munroe, [CC BY-NC 2.5](https://xkcd.com/license.html),
-fetched by the device from [xkcd.com](https://xkcd.com). Connections puzzles are
+Trivia questions fetched on the device come from
+[Open Trivia DB](https://opentdb.com), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Connections puzzles are
 the New York Times'; no build here ships any of them, and the archive is
 fetched, when you ask for it, from the community mirror at
 [Eyefyre/NYT-Connections-Answers](https://github.com/Eyefyre/NYT-Connections-Answers).

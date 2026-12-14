@@ -3,13 +3,14 @@
 Game Boy emulation, BLE gamepad support and a Turbo refresh mode for the
 Xteink X4 Pro, on top of CrossPlay, on top of CrossPoint Reader.
 
-These four files are CrossBoy's own documentation. Everything else in `docs/`
+These files are CrossBoy's own documentation. Everything else in `docs/`
 is inherited and describes the reader.
 
 | File | Read it when |
 | --- | --- |
 | [building.md](building.md) | setting up a machine, running the gate, flashing |
-| [upstreams.md](upstreams.md) | merging from upstream, or asking who wrote something |
+| [../../UPDATING.md](../../UPDATING.md) | **before any upstream merge**: what was removed, changed and kept |
+| [upstreams.md](upstreams.md) | the merge mechanics, or asking who wrote something |
 | [changes.md](changes.md) | finding out what this fork did and did not do |
 | [agents.md](agents.md) | before letting an AI assistant edit this tree |
 
@@ -23,11 +24,11 @@ And at the tree root:
 | [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) | licences and attribution |
 | [LOCAL_SCOPE.md](../../LOCAL_SCOPE.md) | what this fork owns, overriding `SCOPE.md` |
 
-## Three things worth knowing immediately
+## Four things worth knowing immediately
 
 1. **The device glue compiles and links for the ESP32-S3, but nothing has run on
-   hardware.** The first `pio run`, on 2026-12-08, found and fixed two compile
-   bugs; both `x4pro` images build clean. Everything freestanding is host-tested;
+   hardware.** It builds on Windows (see building.md); the first `pio run`, on
+   2026-12-08, found and fixed two compile bugs. Everything freestanding is host-tested;
    the parts that need a panel, radio or card have not been run.
 2. **Turbo drives the panel outside its rated limits** and may shorten the
    screen's life. It is off by default, resets to off at every boot, arms only
@@ -37,3 +38,7 @@ And at the tree root:
    origin, with Walnut-CGB (Mr. Paul) adding colour and parts from SameBoy
    (Lior Halphon). Ink-boy is where they reached this tree from.
    See [upstreams.md](upstreams.md).
+4. **CrossBoy is local and private first.** It removed CrossPlay's apps and
+   hooks that talked to its author's servers and every default server address.
+   [UPDATING.md](../../UPDATING.md) lists them; `host-tests/forkguard` keeps
+   them out.

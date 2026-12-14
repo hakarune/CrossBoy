@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "TriviaBuild.h"
 #include "TriviaCore.h"
 
 using namespace trivia;
@@ -833,7 +834,57 @@ void testBackFrom() {
 
 }  // namespace
 
+// A pack written ON THE DEVICE from Open Trivia DB answers, read back by the
+// real reader: the writer and the reader agree byte for byte.
+void testBuildPackFromOpenTdb() {
+  CHECK(percentDecode("What%20is%20%22caf%C3%A9%22%3F") == "What is \"caf\xC3\xA9\"?");
+  CHECK(percentDecode("100%") == "100%");
+  CHECK(percentDecode("%zz") == "%zz");
+  CHECK(openTdbLevel("easy") == 2);
+  CHECK(openTdbLevel("medium") == 3);
+  CHECK(openTdbLevel("hard") == 4);
+
+  std::vector<NewQuestion> qs;
+  for (int i = 0; i < 40; ++i) {
+    NewQuestion q;
+    q.clue = "Question " + std::to_string(i) + "?";
+    q.answer = "Right " + std::to_string(i);
+    q.wrong = {"Wrong A", "Wrong B", "Wrong C"};
+    q.level = openTdbLevel(i % 3 == 0 ? "easy" : (i % 3 == 1 ? "medium" : "hard"));
+    qs.push_back(q);
+  }
+  NewQuestion huge;
+  huge.clue = std::string(500, 'x');
+  huge.answer = "a";
+  huge.wrong = {"b", "c", "d"};
+  qs.insert(qs.begin() + 5, huge);  // must be skipped, not truncated
+
+  int skipped = -1;
+  const std::string bytes = buildPackBytes(qs, &skipped);
+  CHECK(skipped == 1);
+  MemorySource source(std::vector<uint8_t>(bytes.begin(), bytes.end()));
+  Pack pack;
+  CHECK(pack.open(source));
+  CHECK(pack.count() == 40);
+  Question q;
+  CHECK(pack.read(0, q));
+  CHECK(std::strcmp(q.clue(), "Question 0?") == 0);
+  CHECK(std::strcmp(q.answer(), "Right 0") == 0);
+  CHECK(q.distractorCount() == 3);
+  CHECK(q.playableAsChoice());
+  CHECK(q.difficulty() == 2);
+  CHECK(!q.usCentric());
+  CHECK(pack.read(39, q));
+  CHECK(std::strcmp(q.clue(), "Question 39?") == 0);
+  CHECK(std::strcmp(q.distractor(2), "Wrong C") == 0);
+  // Question 5 in the pack is the one after the skipped giant.
+  CHECK(pack.read(5, q));
+  CHECK(std::strcmp(q.clue(), "Question 5?") == 0);
+  CHECK(buildPackBytes({}).empty());
+}
+
 int main() {
+  testBuildPackFromOpenTdb();
   testFormat();
   testRejectsBadFiles();
   testState();

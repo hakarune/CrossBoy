@@ -1,5 +1,9 @@
 # The Wikipedia pack
 
+> **CrossBoy, 2026-12:** nothing is hosted. The `base` and `languages.json`
+> addresses below were the upstream author's; in this fork the pack is built
+> locally with `build_pack.py --zim` and copied to the card.
+
 What `tools_local/wikipedia/build_pack.py` writes under `/wikipedia/` on the
 card, and what the app reads back. The design is argued in
 [wikipedia-plan.md](wikipedia-plan.md); this is the format, version 1.

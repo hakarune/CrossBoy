@@ -740,7 +740,6 @@ for path in \
   platformio.ini \
   scripts_local/check.sh \
   host-tests/ci/run.sh \
-  site/wikipedia/plan.js \
   .github/workflows/crossplay-ci.yml \
   .github/workflows/crossplay-release.yml \
   docs/release-notes.md \

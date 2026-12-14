@@ -66,6 +66,8 @@ class TriviaActivity final : public Activity {
   int reasonRows(triviaui::ReasonModel& model) const;
   void onWifiChosen(bool connected);
   void runPackDownload();
+  // No pack source set: build a pack on the device from Open Trivia DB.
+  void runOpenTdb();
   void showNotice(const char* headline, const char* body, const char* actionLabel = nullptr,
                   freeink::ui::ActionId action = 0);
   bool ensureState(uint32_t count);

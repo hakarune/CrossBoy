@@ -44,8 +44,9 @@ bool overlaySleepMode() {
 }
 }  // namespace
 
-BmpViewerActivity::BmpViewerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path)
-    : Activity("BmpViewer", renderer, mappedInput), filePath(std::move(path)) {}
+BmpViewerActivity::BmpViewerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path,
+                                     const bool returnOnBack)
+    : Activity("BmpViewer", renderer, mappedInput), filePath(std::move(path)), returnOnBack(returnOnBack) {}
 
 void BmpViewerActivity::loadSiblingImages() {
   siblingImages.clear();
@@ -460,6 +461,10 @@ void BmpViewerActivity::loop() {
   };
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    if (returnOnBack) {
+      finish();
+      return;
+    }
     activityManager.goToFileBrowser(filePath);
     return;
   }

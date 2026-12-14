@@ -168,7 +168,7 @@ void WeatherActivity::onEnter() {
 void WeatherActivity::onExit() {
   Activity::onExit();
   // The radio comes down with the app, unless Developer Mode raised it: see
-  // HackerNewsActivity::onExit, whose teardown this is.
+  // the radio teardown the removed Hacker News app used first.
   if (WiFi.getMode() != WIFI_MODE_NULL && !devmode::holdsRadio()) {
     WiFi.disconnect(false);
     delay(30);
@@ -223,7 +223,7 @@ void WeatherActivity::saveCache() {
 // --- The radio ---------------------------------------------------------------------
 
 void WeatherActivity::ensureConnected(const Pending what) {
-  // Asked of the radio every time rather than latched; see HackerNewsActivity.
+  // Asked of the radio every time rather than latched: it can drop on its own.
   if (WiFi.status() == WL_CONNECTED) {
     request(what);
     return;

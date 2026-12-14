@@ -24,12 +24,12 @@
 #include <string>
 #include <vector>
 
+#include "ArticleScreens.h"
 #include "ConnectionsScreens.h"
 #include "DungeonPuzzles.h"
 #include "DungeonScreens.h"
 #include "ForeheadScreens.h"
 #include "ForeheadWords.h"
-#include "HackerNewsScreens.h"
 #include "HeartsScreens.h"
 #include "LinkScreens.h"
 #include "ToyBattleCore.h"
@@ -38,7 +38,6 @@
 #include "ToyboxScreen.h"
 #include "ToyboxText.h"
 #include "Utf8.h"
-#include "XkcdScreens.h"
 #include "corpus.generated.h"
 #include "fonts/instrument_10.h"
 #include "fonts/instrument_13.h"
@@ -754,7 +753,7 @@ void toyBattleHowTo() {
 // Walking it with the control both present and absent is what holds that shut.
 //
 // The headlines are folded with utf8FoldTypography first, exactly as
-// HackerNewsActivity does on the way in -- unfolded, a curly quote would draw
+// the article reader does on the way in -- unfolded, a curly quote would draw
 // as a hole and this suite would be measuring a different defect.
 void hackerNewsReader() {
   Tally tally{"hacker news: story headlines"};
@@ -794,56 +793,9 @@ void hackerNewsReader() {
   // The residual stays high because the band is ONE line and a Hacker News
   // headline is a whole sentence: no single-line cut this fork owns holds "New
   // Mexico court orders Meta to pay $567m over harms to children's mental
-  // health". That is the same class as the xkcd bar's residual below -- a second
+  // health". A second
   // line, not a smaller cut, is what would take it -- and like it, it is
   // reported, not gated. Gating avoidable at 0 is the fix this card asked for.
-  report(tally);
-}
-
-void xkcdReaderBar() {
-  Tally tally{"xkcd: comic titles in the bar"};
-  std::printf("xkcd pack: %s\n", fitted::kXkcdPackLabel);
-  // The ONE corpus that is not in this repository: the comics live in a pack on
-  // the card. With no pack this walked zero titles and reported `0 walked 0
-  // avoidable`, which is indistinguishable from a clean run -- and it is the
-  // corpus that catches 588 avoidable cuts, on the runner nobody can skip.
-  //
-  // So it says SKIP, on its own line, at the start of the line, because that is
-  // what scripts_local/check.sh greps for and prints beside an otherwise-green
-  // suite. A check that did not run must not scroll past looking like one that
-  // passed.
-  if (fitted::kXkcdTitleCount == 0) {
-    std::printf(
-        "SKIP fittedtitle: no xkcd pack reachable, so NOT ONE comic title was walked.\n"
-        "     That is the corpus that found 588 avoidable cuts; everything else here still ran.\n"
-        "     Put a pack on the card or point XKCD_PACK at one.\n");
-    return;
-  }
-  for (int i = 0; i < fitted::kXkcdTitleCount; ++i) {
-    Paint paint("readingChromeFaces");
-    // The panel NEVER rotates for this reader: a wide comic is stored already
-    // turned on its side and the player turns the device, so the bar keeps the
-    // 480px width every other screen has (XkcdActivity::onEnter). Handing this
-    // an 800px landscape context -- the obvious guess -- makes the bar 320px
-    // wider than it is and hides all but eight of the titles it cuts.
-    toybox::Frame frame(paint.target, panel(), fui::InputSnapshot{}, paint.interactions);
-    // The shared palette, which is what XkcdActivity::render takes: its old
-    // headerHeight override was assigning the default over itself.
-    toybox::Screen screen(frame);
-    xkcdui::ReaderModel model;
-    model.num = static_cast<uint32_t>(i + 1);
-    model.title = fitted::kXkcdTitles[i];
-    model.imageW = 600;
-    model.imageH = 900;
-    model.viewW = 600;
-    model.viewH = 480;
-    model.hasOverview = true;
-    model.hasAlt = true;
-    xkcdui::buildReaderBar(screen, model);
-    char line[128];
-    std::snprintf(line, sizeof(line), "#%u  %s", static_cast<unsigned>(model.num), fitted::kXkcdTitles[i]);
-    expectWhole(tally, paint.target, line);
-  }
   report(tally);
 }
 
@@ -864,7 +816,6 @@ int main() {
   toyBattleMaps();
   toyBattleHowTo();
   hackerNewsReader();
-  xkcdReaderBar();
   std::printf("\n%d real strings walked, %d of them shown short because no bound cut could take them\n", walked,
               residual);
   std::printf("%d checks, %d failed\n", checks, failed);

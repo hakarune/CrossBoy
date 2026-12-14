@@ -22,7 +22,7 @@ SRC=../../src/apps_local/trivia
 TOOLS=../../tools_local/trivia
 
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 -I$SRC \
-  test_trivia.cpp "$SRC/TriviaCore.cpp" -o "$BUILD_DIR/test_trivia"
+  test_trivia.cpp "$SRC/TriviaCore.cpp" "$SRC/TriviaBuild.cpp" -o "$BUILD_DIR/test_trivia"
 "$BUILD_DIR/test_trivia"
 
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O2 -I$SRC \

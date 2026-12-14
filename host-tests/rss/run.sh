@@ -29,10 +29,11 @@ done
   -DXML_GE=0 -DXML_CONTEXT_BYTES=1024 \
   -I../../lib/Utf8 -I$EXPAT -I../../lib/XmlParserUtils \
   ../../lib/Utf8/Utf8.cpp \
-  ../../src/apps_local/hackernews/HackerNewsSaved.cpp \
+  ../../src/apps_local/article/ArticleSaved.cpp \
   ../../src/apps_local/rss/RssCore.cpp \
   ../../src/apps_local/rss/RssFeed.cpp \
   ../../src/apps_local/rss/RssDesk.cpp \
+  ../../src/apps_local/sendlink/BleLinkAssembler.cpp \
   "$BUILD_DIR/xmlparse.o" "$BUILD_DIR/xmlrole.o" "$BUILD_DIR/xmltok.o" \
   test_rss.cpp -o "$BUILD_DIR/test_rss"
 "$BUILD_DIR/test_rss"

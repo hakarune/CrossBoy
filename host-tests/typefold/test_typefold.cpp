@@ -461,7 +461,7 @@ int main() {
   // -- how much longer a fold can make a string --------------------------
   //
   // Stated as a RATIO, because that is the shape every caller cares about and a
-  // byte count is not: XkcdActivity reads four times its output buffer before
+  // byte count is not: a caller that reads four times its output buffer before
   // folding, so what matters there is that folding cannot turn a field that
   // would have fitted into one that does not. The widest row is U+2122, three
   // bytes in and four out. Nothing in the tree relies on the exact number; this

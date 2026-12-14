@@ -2,10 +2,9 @@
 """The side keys on a Study card are the reader's page keys (card #761).
 
 StudyActivity needs Arduino and a panel, so its loop cannot be compiled here;
-this reads it instead. The card view must read the same two calls Hacker
-News's reader reads, in the same order, so the side-button layout in
-Settings (swapped, NEXT_NEXT, PREV_PREV, disabled) means the same thing on a
-card as on a story. A raw Button::Up/Down there ignores that setting, which
+this reads it instead. The card view must read the reader's two page calls,
+PageForward then PageBack, so the side-button layout in Settings (swapped,
+NEXT_NEXT, PREV_PREV, disabled) means the same thing on a card as in a book. A raw Button::Up/Down there ignores that setting, which
 is the mistake this exists to catch.
 
     python3 host-tests/study/test_page_keys.py
@@ -41,11 +40,7 @@ def between(text, start, end, label):
 
 KEY = r"wasReleased\(MappedInputManager::Button::(\w+)\)"
 
-hn = (ROOT / "src/apps_local/hackernews/HackerNewsActivity.cpp").read_text()
-hn_block = between(
-    hn, "if (phase_ == Phase::Reading) {", "turnPage(-1)", "Hacker News reader"
-)
-hn_keys = re.findall(KEY, hn_block)
+PAGE_KEYS = ["PageForward", "PageBack"]
 
 study_dir = ROOT / "src/apps_local/study"
 study = (study_dir / "StudyActivity.cpp").read_text()
@@ -55,14 +50,9 @@ card_keys = re.findall(KEY, card)
 routes = re.findall(KEY + r"\)\s*\{\s*applyCardInput\(study::CardInput::(\w+)\)", card)
 
 check(
-    hn_keys == ["PageForward", "PageBack"],
-    "Hacker News's reader pages with the page keys",
-    str(hn_keys),
-)
-check(
-    card_keys == hn_keys,
-    "a Study card reads the same keys as the Hacker News reader",
-    f"{card_keys} vs {hn_keys}",
+    card_keys == PAGE_KEYS,
+    "a Study card reads the reader's page keys, forward then back",
+    str(card_keys),
 )
 check(
     routes == [("PageForward", "KeyNext"), ("PageBack", "KeyPrevious")],

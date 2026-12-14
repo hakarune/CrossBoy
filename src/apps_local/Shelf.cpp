@@ -28,7 +28,6 @@
 #include "game2048/Game2048Activity.h"
 #include "gameboy/GameBoyActivity.h"
 #include "go/GoActivity.h"
-#include "hackernews/HackerNewsActivity.h"
 #include "hangman/HangmanActivity.h"
 #include "hearts/HeartsActivity.h"
 #include "hex/HexActivity.h"
@@ -54,12 +53,10 @@
 #include "tictactoe/TicTacToeActivity.h"
 #include "trivia/TriviaActivity.h"
 #include "ui/ToyboxIcons.h"
-#include "wallpapers/WallpapersActivity.h"
 #include "wavelength/WavelengthActivity.h"
 #include "weather/WeatherActivity.h"
 #include "wikipedia/WikipediaActivity.h"
 #include "wordle/WordleActivity.h"
-#include "xkcd/XkcdActivity.h"
 #include "yahtzee/YahtzeeActivity.h"
 
 namespace {
@@ -118,15 +115,12 @@ constexpr shelf::Item kGames[] = {
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
-    {"HACKER NEWS", &icon_hackernews_32, &HackerNewsActivity::create},
-    {"XKCD", &icon_xkcd_32, &XkcdActivity::create},
-    {"WALLPAPERS", &icon_wallpapers_32, &WallpapersActivity::create},
     {"WIKIPEDIA", &icon_wikipedia_32, &WikipediaActivity::create},
     {"CALCULATOR", &icon_calculator_32, &CalculatorActivity::create},
     // Card #516. The icon is the Lucide list mark borrowed from Murdle while
     // the screens are being chosen; a Notes mark comes with the real app.
     {"NOTES", &icon_murdle_face_clues_32, &NotesActivity::create},
-    // Appended rather than placed beside Hacker News: a row inserted above
+    // Appended: a row inserted above
     // others moves every one of them under a thumb that knows where they were.
     {"RSS", &icon_rss_32, &RssActivity::create},
     // Card #763. Appended, like RSS, so no row above it moves.

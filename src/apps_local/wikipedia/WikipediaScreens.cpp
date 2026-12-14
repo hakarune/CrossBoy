@@ -735,11 +735,11 @@ fui::Rect buildInstall(toybox::Screen& screen, const InstallModel& model) {
   const char* url = model.url ? model.url : "";
   const char* slash = strchr(url, '/');
   const bool split = slash != nullptr && slash != url;
-  // No time here. It depends on the language and the route, which the page
-  // knows and this screen does not, and the page states it beside the choice.
-  const char* open = "Open this in Chrome or Edge on a computer.";
-  const char* status = "Then plug the reader into the computer with its cable.";
-  if (model.stage == InstallModel::Stage::Connected) status = "Connected. Follow the page on the computer.";
+  // The steps (which ZIM, how to convert it) are on the page; this screen only
+  // points at it and shares the card over the cable.
+  const char* open = "Open this on a computer for the steps.";
+  const char* status = "Then plug the reader in to copy the pack over.";
+  if (model.stage == InstallModel::Stage::Connected) status = "Connected. Copy the wikipedia folder to the card.";
   if (failed) status = "The card could not be shared. Try again.";
 
   const int16_t addressHeight = static_cast<int16_t>(lineHeight * (split ? 2 : 1));

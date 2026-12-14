@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wikipedia on the reader · CrossBoy</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../">CrossBoy</a></header>
+<main>
+<h1>Wikipedia, on the card.</h1>
+<p>The reader keeps Wikipedia on its SD card and reads it with no internet.
+The articles come from <a href="https://www.kiwix.org/">Kiwix</a>, who publish
+every Wikipedia as one file (a <b>ZIM</b>). You download the one you want, turn
+it into the reader's format on your computer, and copy it onto the card.
+Nothing here is hosted by CrossBoy, and nobody learns what you read.</p>
+
+<h2>1. Download a ZIM</h2>
+<p>From Kiwix's own server, <a href="https://download.kiwix.org/zim/wikipedia/">download.kiwix.org/zim/wikipedia</a>,
+or the Wikimedia mirror, <a href="https://dumps.wikimedia.org/kiwix/zim/wikipedia/">dumps.wikimedia.org/kiwix/zim/wikipedia</a>.
+The file names say what is inside:
+<code>wikipedia_&lt;language&gt;_&lt;selection&gt;_&lt;flavour&gt;_&lt;date&gt;.zim</code>.
+The reader shows text only, so pick a <b>nopic</b> file. Take the newest date.</p>
+<table>
+<tr><th>Start with</th><th>What it is</th></tr>
+<tr><td><code>wikipedia_en_top_nopic_…</code></td><td>The most-read English articles, without pictures. The smallest
+useful file and the one to try first.</td></tr>
+<tr><td><code>wikipedia_en_&lt;topic&gt;_nopic_…</code></td><td>A subject on its own, for example <code>medicine</code>,
+<code>history</code>, <code>physics</code>, <code>computer</code>.</td></tr>
+<tr><td><code>wikipedia_de_top_nopic_…</code>, <code>wikipedia_fr_top_nopic_…</code></td><td>The same for another language:
+change <code>en</code> for its code.</td></tr>
+</table>
+<p class="note">Avoid the <code>all</code> files for now. They hold every article (millions), and the converter below
+keeps the whole set in memory while it works, so it is meant for the <code>top</code> and topic files.</p>
+
+<h2>2. Convert it on your computer</h2>
+<p>You need <a href="https://www.python.org/downloads/">Python</a> 3.10 or newer and the
+<a href="https://github.com/facebook/zstd/releases">zstd</a> command-line tool on your PATH
+(Python 3.14 has zstd built in and needs no separate tool). Then, from a copy of the
+<a href="https://github.com/hakarune/CrossBoy">CrossBoy repository</a>:</p>
+<pre>python3 tools_local/wikipedia/build_pack.py --zim wikipedia_en_top_nopic_2026-10.zim --out wikipedia</pre>
+<p>It reads the ZIM's language and date from the file and writes the pack into the folder
+<code>wikipedia</code>. A second language goes in a folder inside it named by its code, so for
+German next to English write <code>--out wikipedia/de</code>. English and German have tuned
+settings; any other language works with general ones.</p>
+
+<h2>3. Copy it onto the card</h2>
+<p>Either take the SD card out and put it in the computer, or on the reader open
+<b>Apps → Wikipedia</b> and plug the reader in with its cable: the card shows up as a drive.
+Copy the <code>wikipedia</code> folder to the top of the card, so the card has
+<code>/wikipedia/manifest.json</code>. Copy <code>manifest.json</code> <b>last</b> if you copy files one by one:
+the reader treats the pack as present the moment it sees it.</p>
+<p>Eject the drive, unplug, and open Wikipedia on the reader.</p>
+
+<footer>The articles are Wikipedia's, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+This page loads nothing but itself and its style sheet.</footer>
+</main>
+</body>
+</html>

@@ -17,13 +17,27 @@ Also read, in this order:
 4. [upstreams.md](upstreams.md) and [building.md](building.md).
 5. [changes.md](changes.md) -- what the fork has already done, so you do not
    redo or undo it.
+6. [UPDATING.md](../../UPDATING.md) -- before any merge from upstream: what
+   was removed, what was changed, and what must survive.
 
-## The five rules that matter most
+## The six rules that matter most
 
-### 1. You probably cannot compile for the device. Write as if you cannot.
+### 0. Local and private first. No upstream servers, ever.
 
-If you are in Termux on Android, there is no ESP32 toolchain and there will not
-be one. Do not install PlatformIO; do not run `pio run`. Instead:
+Nothing on the device may talk to a server run by this project or by the
+upstream author (ma-r-s.com and its subdomains), by default or as a fallback.
+A feature that needs a server takes an address the owner types or puts in a
+file on the card, and is off without one. A third-party service is opt-in,
+with a sentence in the docs saying what it learns. `host-tests/forkguard`
+fails on an upstream host in code and on any removed app coming back;
+[UPDATING.md](../../UPDATING.md) says what was removed and why.
+
+### 1. On a phone you cannot compile for the device. Write as if you cannot.
+
+The tree builds on Windows and Linux (`pio run -e x4pro`; see
+[building.md](building.md)). If you are in Termux on Android, there is no
+ESP32 toolchain and there will not be one. Do not install PlatformIO; do not
+run `pio run`. Instead:
 
 - Follow the APIs, includes and patterns already in the repo **exactly**.
   Nothing can catch a typo in device glue.
@@ -89,6 +103,13 @@ is tested in both directions; do not blur it.
 
 The ESP32-S3 is **BLE only**. There is no BR/EDR, so Classic controllers can
 never work, however the code is written.
+
+**One exception, written down:** SEND A LINK (`src/apps_local/sendlink/`)
+starts NimBLE itself, as a peripheral, while its screen is open. It first
+refuses if a gamepad lease is held and asks the page turner to stop
+(`bleturner::stopNow`), and it brings the stack down when the screen closes.
+Do not copy that pattern into another app; route new radio users through
+`lib/BlePageTurner`.
 
 ### 5. Storage goes through `HalFile`, and the render lock is not recursive.
 
