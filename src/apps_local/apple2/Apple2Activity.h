@@ -1,7 +1,7 @@
 #pragma once
 
 // The Apple II app: an Apple II+ with 64KB and a Disk II, playing .dsk, .do,
-// .po and .nib images from /Games/Apple2 on the card. Written for CrossRetro
+// .po, .d13 and .nib images from /Games/Apple2 on the card. Written for CrossRetro
 // (GPL-3.0-or-later).
 //
 // The player supplies the ROMs (see Apple2Library.h): Apple's are copyrighted,
@@ -68,6 +68,9 @@ class Apple2Activity final : public Activity {
   // `disk` is an index into the library, or -1 for no disk (BASIC).
   bool start(int disk);
   bool insertDisk(int disk);
+  // Puts the boot PROM the inserted disk needs at $C600; false (with `error`
+  // set) when the card has no dump of that one.
+  bool pickDiskRom();
   // Stops the machine; with `save`, writes the disk back and the state out.
   void stop(bool save);
   void flushDisk();
@@ -100,6 +103,7 @@ class Apple2Activity final : public Activity {
   bool basicHasState = false;
   char romPath[apple2::library::kMaxPath] = {};
   char diskRomPath[apple2::library::kMaxPath] = {};
+  char diskRom13Path[apple2::library::kMaxPath] = {};
   char error[160] = {};
 
   // The session: all of it in PSRAM, all of it freed on the way out.

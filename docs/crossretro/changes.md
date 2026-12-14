@@ -79,7 +79,7 @@ CrossRetro. No Apple code is in it: the player's own ROM dumps are read from
 | File | What |
 | --- | --- |
 | `apple2/Cpu6502.{h,cpp}` | the NMOS 6502: every documented opcode, decimal mode, the JMP (ind) page bug, LAX/SAX |
-| `apple2/DiskII.{h,cpp}` | nibblizing .dsk/.do/.po (6-and-2), the controller's soft switches, writes decoded back to sectors |
+| `apple2/DiskII.{h,cpp}` | nibblizing .dsk/.do/.po (6-and-2) and DOS 3.2's .d13 (5-and-3), the controller's soft switches, writes decoded back to sectors |
 | `apple2/Apple2Machine.{h,cpp}` | memory map, language card, keyboard queue, paddles, video switches, save states |
 | `apple2/Apple2Video.{h,cpp}` | text (own 5x7 font), lo-res as dithered greys, hi-res as mono dots |
 | `apple2/Apple2Keyboard.{h,cpp}` | the 280-to-480 picture mapping and the touch keyboard's layout |
@@ -91,8 +91,18 @@ CrossRetro. No Apple code is in it: the player's own ROM dumps are read from
 ROM image the test builds; set `A2_FUNCTIONAL_TEST` to also run Klaus Dormann's
 6502 suite. The icon is drawn by `tools_local/toybox/apple2_icon.py`.
 `tools_local/apple2/a2r2disk.py` turns Applesauce `.a2r` flux captures (bare or
-zipped) into `.dsk`, or `.nib` when sectors do not read; `test_a2r.py` in the
-same suite checks it on A2R 2.x and 3.x files it builds.
+zipped) into `.dsk` (`.d13` for a 13-sector disk), or `.nib` when sectors do
+not read; `test_a2r.py` in the same suite checks it on A2R 1.x, 2.x and 3.x
+files it builds.
+
+13-sector disks (added 2026-12-14): the 5-and-3 encoding was worked out from
+real DOS 3.2 disks and checked against them (3,662 sectors from 35 disks
+decode and re-encode to the same disk bytes DOS wrote). A 13-sector disk
+boots only from the 13-sector Disk II boot PROM, which DOS 3.2's second
+stage calls back into, so that PROM is the player's own dump too:
+`isThirteenSectorProm()` tells it from the 16-sector one by the mark its
+address search compares (CMP #$B5 against CMP #$96), the machine holds both,
+and the activity puts the one the disk needs at $C600.
 
 ### The Controllers screen (2026-12-08)
 

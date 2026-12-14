@@ -28,10 +28,11 @@ bool Machine::loadRom(const uint8_t* data, const size_t size) {
   return true;
 }
 
-bool Machine::loadDiskRom(const uint8_t* data, const size_t size) {
+bool Machine::loadDiskRom(const uint8_t* data, const size_t size, const bool thirteen) {
   if (data == nullptr || size != kDiskRomBytes) return false;
-  std::memcpy(diskRom, data, kDiskRomBytes);
-  diskRomLoaded = true;
+  const int which = thirteen ? 1 : 0;
+  std::memcpy(diskRom[which], data, kDiskRomBytes);
+  diskRomLoaded[which] = true;
   return true;
 }
 
@@ -191,7 +192,7 @@ uint8_t Machine::busRead(void* ctx, const uint16_t addr) {
   if (addr < 0xC000) return m->mem[addr];
   if (addr < 0xC100) return m->io(addr, false, 0);
   if (addr < 0xD000) {
-    if ((addr >> 8) == 0xC6 && m->diskRomLoaded) return m->diskRom[addr & 0xFF];
+    if ((addr >> 8) == 0xC6 && m->diskRomLoaded[m->diskRomSel]) return m->diskRom[m->diskRomSel][addr & 0xFF];
     return 0xFF;
   }
   if (m->cardRead) return m->card[m->cardOffset(addr)];

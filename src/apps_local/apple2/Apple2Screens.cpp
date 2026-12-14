@@ -96,8 +96,8 @@ void buildLibrary(toybox::Screen& screen, const LibraryModel& model) {
     // exactly where the player's own dump goes.
     message(screen,
             "THE APPLE II NEEDS ITS ROM. PUT YOUR OWN APPLE II+ ROM DUMP (A 12KB .ROM FILE) IN /GAMES/APPLE2/ ON "
-            "THE CARD. FOR DISKS, ALSO PUT THE DISK II BOOT ROM THERE (A 256-BYTE .ROM FILE). THEN ADD .DSK, .DO, "
-            ".PO OR .NIB DISK IMAGES.");
+            "THE CARD. FOR DISKS, ALSO PUT THE DISK II BOOT ROM THERE (A 256-BYTE .ROM FILE; THE 13-SECTOR ONE TOO "
+            "FOR DOS 3.2 DISKS). THEN ADD .DSK, .DO, .PO, .D13 OR .NIB DISK IMAGES.");
     return;
   }
   if (model.error != nullptr && model.error[0] != '\0') {

@@ -8,13 +8,16 @@ search for both. Each A2R becomes one image beside its input (or in --out):
 
   NAME.dsk  when every sector of all 35 tracks reads with a good checksum.
             Small, and the game can save to it.
+  NAME.d13  the same for a 13-sector DOS 3.2 disk (116,480 bytes). It boots
+            from the 13-sector Disk II boot ROM, which goes on the card
+            beside the 16-sector one.
   NAME.nib  otherwise: one revolution of each track as raw disk bytes, so
             nonstandard formats and simple copy protection survive. The
             emulator reads it but cannot save to it.
 
 Only 5.25" A2R files are read (1.x, 2.x and 3.x), and only whole tracks 0-34: data
-on half or quarter tracks, timing-based protection and 13-sector (DOS 3.2)
-disks do not survive the trip, and the script says so when it sees them.
+on half or quarter tracks and timing-based protection do not survive the
+trip, and the script says so when it sees them.
 Python 3 standard library only; nothing is fetched or sent anywhere.
 
 The A2R layout follows Applesauce's published A2R 2.x and 3.x specs. A2R 1.x
@@ -32,6 +35,8 @@ TRACKS = 35
 SECTORS = 16
 SECTOR_BYTES = 256
 DSK_BYTES = TRACKS * SECTORS * SECTOR_BYTES  # 143,360
+SECTORS13 = 13
+D13_BYTES = TRACKS * SECTORS13 * SECTOR_BYTES  # 116,480
 NIB_TRACK = 6656
 NIB_BYTES = TRACKS * NIB_TRACK  # 232,960
 CELL_NS = 4000.0  # one bit cell on a 5.25" Apple disk
@@ -49,6 +54,13 @@ assert len(WRITE62) == 64
 READ62 = [0xFF] * 256
 for _i, _b in enumerate(WRITE62):
     READ62[_b] = _i
+
+# DOS 3.2's 5-and-3 encoding: the same table as DiskII::kWrite53.
+WRITE53 = bytes.fromhex("ABADAEAFB5B6B7BABBBDBEBFD6D7DADBDDDEDFEAEBEDEEEFF5F6F7FAFBFDFEFF")
+assert len(WRITE53) == 32
+READ53 = [0xFF] * 256
+for _i, _b in enumerate(WRITE53):
+    READ53[_b] = _i
 
 
 class A2RError(Exception):
@@ -325,24 +337,56 @@ def decode62(field):
     return bytes(out)
 
 
+def decode53(field):
+    """411 disk bytes of a DOS 3.2 data field -> 256 bytes, or None. The
+    inverse of DiskII::encode53: 154 "three" values (stored last first), then
+    256 "five" values; bytes come in chunks of five, the last chunk first."""
+    vals = [0] * 410
+    prev = 0
+    for k in range(410):
+        v = READ53[field[k]]
+        if v == 0xFF:
+            return None
+        prev ^= v
+        vals[k] = prev
+    if READ53[field[410]] != prev:
+        return None
+    three = vals[153::-1]
+    five = vals[154:]
+    out = bytearray(256)
+    for c in range(51):
+        i = 50 - c
+        t1, t2, t3 = three[i], three[51 + i], three[102 + i]
+        out[c * 5 + 0] = (five[i] << 3 | t1 >> 2) & 0xFF
+        out[c * 5 + 1] = (five[51 + i] << 3 | t2 >> 2) & 0xFF
+        out[c * 5 + 2] = (five[102 + i] << 3 | t3 >> 2) & 0xFF
+        out[c * 5 + 3] = (five[153 + i] << 3 | (t1 & 2) << 1 | (t2 & 2) | (t3 & 2) >> 1) & 0xFF
+        out[c * 5 + 4] = (five[204 + i] << 3 | (t1 & 1) << 2 | (t2 & 1) << 1 | (t3 & 1)) & 0xFF
+    out[255] = (five[255] << 3 | three[153] & 7) & 0xFF
+    return bytes(out)
+
+
 def _get44(n, i):
     return ((n[i] << 1) | 1) & n[i + 1]
 
 
-def find_sectors(nibs, track):
+def find_sectors(nibs, track, thirteen=False):
     """Every sector on `track` whose address and data checksums are good:
-    {physical sector: 256 bytes}."""
+    {physical sector: 256 bytes}. 16-sector (D5 AA 96, 6-and-2) by default;
+    with `thirteen`, DOS 3.2's 13-sector format (D5 AA B5, 5-and-3)."""
+    mark, count, size, decode = (b"\xd5\xaa\xb5", SECTORS13, 411, decode53) if thirteen else \
+        (b"\xd5\xaa\x96", SECTORS, 343, decode62)
     found = {}
-    i = nibs.find(b"\xd5\xaa\x96")
+    i = nibs.find(mark)
     while i >= 0 and i + 11 <= len(nibs):
         vol, trk, sec, chk = (_get44(nibs, i + 3 + 2 * k) for k in range(4))
-        if (vol ^ trk ^ sec) == chk and trk == track and sec < SECTORS and sec not in found:
+        if (vol ^ trk ^ sec) == chk and trk == track and sec < count and sec not in found:
             j = nibs.find(b"\xd5\xaa\xad", i + 11, i + 11 + 96)
-            if j >= 0 and j + 3 + 343 <= len(nibs):
-                data = decode62(nibs[j + 3:j + 3 + 343])
+            if j >= 0 and j + 3 + size <= len(nibs):
+                data = decode(nibs[j + 3:j + 3 + size])
                 if data is not None:
                     found[sec] = data
-        i = nibs.find(b"\xd5\xaa\x96", i + 3)
+        i = nibs.find(mark, i + 3)
     return found
 
 
@@ -407,6 +451,7 @@ class Result:
     def __init__(self):
         self.image = b""
         self.kind = ""
+        self.sectors = SECTORS  # 13 for a DOS 3.2 disk
         self.missing = {}  # track -> number of sectors not read
         self.notes = []
 
@@ -421,29 +466,46 @@ def convert(a2r, want=None):
             off_track.add(cap.location)
     res = Result()
     dsk = bytearray(DSK_BYTES)
+    d13 = bytearray(D13_BYTES)
     nib = bytearray()
-    thirteen = 0
+    missing13 = {}
+    read16 = read13 = 0
     for t in range(TRACKS):
         caps = by_track.get(t, [])
         caps.sort(key=lambda c: (not c.solved, c.kind == 2))
-        merged = {}
+        merged, merged13 = {}, {}
         best_turn, best_count = None, -1
         for cap in caps:
             nibs, ntimes = capture_nibbles(cap)
             sectors = find_sectors(nibs, t)
-            thirteen += nibs.count(b"\xd5\xaa\xb5")
+            sectors13 = find_sectors(nibs, t, thirteen=True) if b"\xd5\xaa\xb5" in nibs else {}
             for s, d in sectors.items():
                 merged.setdefault(s, d)
-            if len(sectors) > best_count:
-                best_turn, best_count = one_revolution(nibs, ntimes, cap), len(sectors)
+            for s, d in sectors13.items():
+                merged13.setdefault(s, d)
+            count = max(len(sectors), len(sectors13))
+            if count > best_count:
+                best_turn, best_count = one_revolution(nibs, ntimes, cap), count
         for s, d in merged.items():
             o = (t * SECTORS + DOS_ORDER[s]) * SECTOR_BYTES
             dsk[o:o + SECTOR_BYTES] = d
+        # A .d13 keeps sectors in address-field order, as the emulator does.
+        for s, d in merged13.items():
+            o = (t * SECTORS13 + s) * SECTOR_BYTES
+            d13[o:o + SECTOR_BYTES] = d
         if len(merged) < SECTORS:
             res.missing[t] = SECTORS - len(merged)
+        if len(merged13) < SECTORS13:
+            missing13[t] = SECTORS13 - len(merged13)
+        read16 += len(merged)
+        read13 += len(merged13)
         nib += best_turn if best_turn is not None else b"\xff" * NIB_TRACK
-    if thirteen and not any(t not in res.missing for t in range(TRACKS)):
-        res.notes.append("looks like a 13-sector DOS 3.2 disk, which needs a boot ROM the app does not use")
+    thirteen = read13 > read16
+    if thirteen:
+        res.sectors = SECTORS13
+        res.missing = missing13
+        dsk = d13
+        res.notes.append("a 13-sector DOS 3.2 disk: it boots from the 13-sector Disk II boot ROM")
     # Applesauce captures every quarter track and out to track 39 as a matter
     # of course; that is only worth a word when something did not read, or
     # when the tracks past 34 really hold sectors.
@@ -453,14 +515,16 @@ def convert(a2r, want=None):
     for cap in a2r.captures:
         t = cap.location // 4
         if cap.location % 4 == 0 and t >= TRACKS and cap.data:
-            past += bool(find_sectors(capture_nibbles(cap)[0], t))
+            past += bool(find_sectors(capture_nibbles(cap)[0], t, thirteen))
     if past:
         res.notes.append("sectors past track 34 were left out (the app's drive has 35 tracks)")
     res.notes += machine_notes(a2r.meta)
     kind = want or ("dsk" if not res.missing else "nib")
+    if kind == "dsk" and thirteen:
+        kind = "d13"
     res.kind = kind
-    res.image = bytes(dsk) if kind == "dsk" else bytes(nib)
-    assert len(res.image) == (DSK_BYTES if kind == "dsk" else NIB_BYTES)
+    res.image = bytes(dsk) if kind != "nib" else bytes(nib)
+    assert len(res.image) == {"dsk": DSK_BYTES, "d13": D13_BYTES, "nib": NIB_BYTES}[kind]
     return res
 
 
@@ -545,7 +609,8 @@ def main(argv=None):
     ap.add_argument("inputs", nargs="+", help=".a2r files, .zip files holding them, or folders")
     ap.add_argument("--out", help="folder for the images (default: beside each input)")
     ap.add_argument("--nib", action="store_true", help="always write .nib")
-    ap.add_argument("--dsk", action="store_true", help="always write .dsk, with unread sectors left as zeros")
+    ap.add_argument("--dsk", action="store_true",
+                    help="always write .dsk (.d13 for a 13-sector disk), with unread sectors left as zeros")
     ap.add_argument("--force", action="store_true", help="overwrite images that already exist")
     args = ap.parse_args(argv)
     want = "nib" if args.nib else "dsk" if args.dsk else None
@@ -574,8 +639,8 @@ def main(argv=None):
         if title:
             line += f"  ({title})"
         print(line)
-        if res.missing and all(res.missing.get(t) == SECTORS for t in range(TRACKS)):
-            print("      no standard 16-sector track read at all")
+        if res.missing and all(res.missing.get(t) == res.sectors for t in range(TRACKS)):
+            print(f"      no standard {res.sectors}-sector track read at all")
         elif res.missing:
             bad = ", ".join(f"{t}:{n}" for t, n in sorted(res.missing.items()))
             print(f"      unread sectors (track:count): {bad}")

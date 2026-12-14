@@ -37,7 +37,7 @@ bool isDiskFilename(const char* name) {
   char ext[8];
   extensionOf(name, ext, sizeof(ext));
   return std::strcmp(ext, "dsk") == 0 || std::strcmp(ext, "do") == 0 || std::strcmp(ext, "po") == 0 ||
-         std::strcmp(ext, "nib") == 0;
+         std::strcmp(ext, "nib") == 0 || std::strcmp(ext, "d13") == 0;
 }
 
 bool isRomFilename(const char* name) {
@@ -53,10 +53,27 @@ RomKind romKindForSize(const size_t size) {
   return RomKind::None;
 }
 
+bool isThirteenSectorProm(const uint8_t* rom, const size_t size, const char* name) {
+  if (rom == nullptr || size != 0x100) return false;
+  bool cmp96 = false;
+  bool cmpB5 = false;
+  for (size_t i = 0; i + 1 < size; ++i) {
+    if (rom[i] != 0xC9) continue;
+    cmp96 = cmp96 || rom[i + 1] == 0x96;
+    cmpB5 = cmpB5 || rom[i + 1] == 0xB5;
+  }
+  if (cmp96 != cmpB5) return cmpB5;
+  return name != nullptr && std::strstr(name, "13") != nullptr;
+}
+
 DiskFormat formatFor(const char* name, const size_t size) {
   char ext[8];
   extensionOf(name, ext, sizeof(ext));
   if (std::strcmp(ext, "nib") == 0) return size == DiskII::kNibBytes ? DiskFormat::Nib : DiskFormat::None;
+  if (size == DiskII::kImage13Bytes &&
+      (std::strcmp(ext, "d13") == 0 || std::strcmp(ext, "dsk") == 0 || std::strcmp(ext, "do") == 0)) {
+    return DiskFormat::Thirteen;
+  }
   if (size != DiskII::kImageBytes) return DiskFormat::None;
   if (std::strcmp(ext, "po") == 0) return DiskFormat::ProdosOrder;
   if (std::strcmp(ext, "dsk") == 0 || std::strcmp(ext, "do") == 0) return DiskFormat::DosOrder;

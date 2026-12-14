@@ -53,8 +53,30 @@ def encode62(data):
     return out
 
 
-def track_bits(image, t, corrupt=None):
-    """Bit cells of one revolution. corrupt=(sector) spoils that data field."""
+def encode53(data):
+    """A port of DiskII::encode53 (DOS 3.2's 5-and-3 data field)."""
+    three, five = [0] * 154, [0] * 256
+    for c in range(51):
+        i = 50 - c
+        b = data[c * 5:c * 5 + 5]
+        for j in range(5):
+            five[j * 51 + i] = b[j] >> 3
+        three[i] = (b[0] & 7) << 2 | ((b[3] >> 2) & 1) << 1 | ((b[4] >> 2) & 1)
+        three[51 + i] = (b[1] & 7) << 2 | ((b[3] >> 1) & 1) << 1 | ((b[4] >> 1) & 1)
+        three[102 + i] = (b[2] & 7) << 2 | (b[3] & 1) << 1 | (b[4] & 1)
+    five[255] = data[255] >> 3
+    three[153] = data[255] & 7
+    out, prev = [], 0
+    for v in three[::-1] + five:
+        out.append(a.WRITE53[(v ^ prev) & 0x1F])
+        prev = v
+    out.append(a.WRITE53[prev & 0x1F])
+    return out
+
+
+def track_bits(image, t, corrupt=None, thirteen=False):
+    """Bit cells of one revolution. corrupt=(sector) spoils that data field.
+    With `thirteen`, a DOS 3.2 track of 13 5-and-3 sectors from a .d13 image."""
     bits = []
 
     def byte(v):
@@ -70,8 +92,9 @@ def track_bits(image, t, corrupt=None):
         byte(v | 0xAA)
 
     sync(48)
-    for s in range(16):
-        for v in (0xD5, 0xAA, 0x96):
+    for pos in range(13 if thirteen else 16):
+        s = pos * 10 % 13 if thirteen else pos
+        for v in (0xD5, 0xAA, 0xB5 if thirteen else 0x96):
             byte(v)
         for v in (254, t, s, 254 ^ t ^ s):
             b44(v)
@@ -80,10 +103,14 @@ def track_bits(image, t, corrupt=None):
         sync(6)
         for v in (0xD5, 0xAA, 0xAD):
             byte(v)
-        o = (t * 16 + a.DOS_ORDER[s]) * 256
-        field = encode62(image[o:o + 256])
+        if thirteen:
+            o = (t * 13 + s) * 256
+            field = encode53(image[o:o + 256])
+        else:
+            o = (t * 16 + a.DOS_ORDER[s]) * 256
+            field = encode62(image[o:o + 256])
         if corrupt == s:
-            field[100] = 0x96 if field[100] != 0x96 else 0x97
+            field[100] = 0xAB if field[100] != 0xAB else 0xAD
         for v in field:
             byte(v)
         for v in (0xDE, 0xAA, 0xEB):
@@ -154,11 +181,11 @@ def a2r1(tracks, meta):
             + b"INFO" + struct.pack(">I", len(info)) + info)
 
 
-def build(image, version, rng, speed=1.0, corrupt=None, half_tracks=False):
+def build(image, version, rng, speed=1.0, corrupt=None, half_tracks=False, thirteen=False):
     tick = 62.5 if version == 3 else 125.0
     tracks = []
     for t in range(35):
-        bits = track_bits(image, t, corrupt[1] if corrupt and corrupt[0] == t else None)
+        bits = track_bits(image, t, corrupt[1] if corrupt and corrupt[0] == t else None, thirteen)
         data, rot = flux(bits, tick, 1.25, rng, speed)
         tracks.append((t * 4, data, rot))
         if half_tracks and t < 34:
@@ -208,6 +235,23 @@ def main():
     o = (17 * 16 + a.DOS_ORDER[5]) * 256
     check(forced.image[o:o + 256] == bytes(256), "the unread sector is zeros")
     check(forced.image[:o] == image[:o], "the sectors before it are intact")
+
+    # A 13-sector DOS 3.2 disk: a .d13, byte for byte, and a note on the ROM.
+    image13 = bytes(rng.randrange(256) for _ in range(a.D13_BYTES))
+    zeros = bytes(256)
+    check(a.decode53(encode53(zeros)) == zeros and encode53(zeros) == [0xAB] * 411,
+          "5-and-3 zeros are $AB throughout, as DOS 3.2 writes them")
+    res = a.convert(a.parse_a2r(build(image13, 3, rng, 1.02, thirteen=True)))
+    check(res.kind == "d13" and res.image == image13, "a 13-sector disk comes out as a .d13, byte for byte",
+          f"{res.kind} missing {res.missing}")
+    check(any("13-sector" in n for n in res.notes), "a 13-sector disk says which boot ROM it needs")
+    res = a.convert(a.parse_a2r(build(image13, 2, rng, corrupt=(3, 7), thirteen=True)))
+    check(res.kind == "nib" and res.missing == {3: 1}, "a 13-sector disk with a bad sector is a .nib, the sector named",
+          f"{res.kind} {res.missing}")
+    forced = a.convert(a.parse_a2r(build(image13, 2, rng, corrupt=(3, 7), thirteen=True)), "dsk")
+    o = (3 * 13 + 7) * 256
+    check(forced.kind == "d13" and forced.image[o:o + 256] == zeros and forced.image[:o] == image13[:o],
+          "--dsk on a 13-sector disk writes a .d13 with the bad sector zeroed")
 
     # Files, zips and names.
     def run(argv):

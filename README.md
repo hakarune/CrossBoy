@@ -95,12 +95,16 @@ ported from **Ink-boy** by thebitsworld. See
 An Apple II+ with 64KB and a Disk II drive, for the slow, turn-based games of
 the late 70s and 80s: text adventures, strategy, simulations, BASIC programs.
 Put `.dsk`, `.do`, `.po` or `.nib` disk images (the 140KB 5.25-inch kind) in
-**`/Games/Apple2/`** on the SD card.
+**`/Games/Apple2/`** on the SD card, and `.d13` images of the older 13-sector
+DOS 3.2 disks.
 
 **CrossRetro ships no Apple ROMs**: they are Apple's and copyrighted, so the
 emulator needs your own dumps in the same folder. Any `.rom` file of 12KB (or
 16KB) is taken as the Apple II+ ROM, and any `.rom` file of 256 bytes as the
-Disk II boot ROM; the names do not matter. With only the 12KB ROM the
+Disk II boot ROM; the names do not matter. DOS 3.2 disks boot from the older
+13-sector Disk II boot ROM, so put your dump of that one there too if you
+have such disks: the app tells the two 256-byte ROMs apart by their code and
+boots each disk from the one it needs. With only the 12KB ROM the
 **APPLESOFT BASIC** row still works, at the `]` prompt with no disk.
 
 The picture is 280x192 drawn across the full width in portrait, dark on light
@@ -126,13 +130,13 @@ first, with Python 3 and nothing else installed:
 python3 tools_local/apple2/a2r2disk.py "Oregon Trail.zip"
 ```
 
-It writes `Oregon Trail.dsk` beside the zip when every sector reads cleanly,
-and a `.nib` (raw disk bytes, which keep simple copy protection) when some do
+It writes `Oregon Trail.dsk` beside the zip when every sector reads cleanly
+(`.d13` for a 13-sector DOS 3.2 disk), and a `.nib` (raw disk bytes, which keep simple copy protection) when some do
 not. A folder can be given instead of a file. Protection that depends on
 half tracks or exact timing does not survive the conversion, so a few
 originals will not boot. 3.5-inch disks (Apple IIgs era) are skipped, and the
-script warns about 13-sector DOS 3.2 disks and about disks whose labels say
-they need an Apple IIe, IIc or IIgs, or more than 64KB.
+script warns about disks whose labels say they need an Apple IIe, IIc or IIgs,
+or more than 64KB.
 
 The emulator (CPU, memory, Disk II, video and its text font) is CrossRetro's
 own, written for this firmware.

@@ -6,10 +6,11 @@
 // A 140KB sector image (.dsk/.do in DOS 3.3 order, .po in ProDOS order) is
 // turned into the bytes a real drive would read off the surface: 35 tracks of
 // 6656 "nibbles", each sector an address field and a 6-and-2 data field, the
-// format DOS 3.3 and ProDOS both write. A .nib image already is that and is
-// used as it stands. Software then reads the disk through the controller's
-// sixteen soft switches exactly as it would on the machine, which is what lets
-// unmodified DOS, ProDOS and their games boot.
+// format DOS 3.3 and ProDOS both write. A .d13 image (116KB) is the older
+// 13-sector format of DOS 3.2, written out the same way with its 5-and-3 data
+// fields. A .nib image already is nibbles and is used as it stands. Software then reads the disk through the
+// controller's sixteen soft switches exactly as it would on the machine, which is what lets unmodified DOS, ProDOS and
+// their games boot.
 //
 // The simplification every emulator of this class makes: a read of the data
 // latch returns the next nibble at once, with its high bit set, rather than
@@ -27,7 +28,7 @@
 
 namespace apple2 {
 
-enum class DiskFormat : uint8_t { None, DosOrder, ProdosOrder, Nib };
+enum class DiskFormat : uint8_t { None, DosOrder, ProdosOrder, Nib, Thirteen };
 
 class DiskII {
  public:
@@ -38,9 +39,14 @@ class DiskII {
   static constexpr int kSectors = 16;
   static constexpr size_t kImageBytes = static_cast<size_t>(kTracks) * kSectors * kSectorBytes;  // 143,360
   static constexpr uint8_t kVolume = 254;
+  // DOS 3.2's 13-sector disks: 116,480 bytes, sectors in address-field order.
+  static constexpr int kSectors13 = 13;
+  static constexpr size_t kImage13Bytes = static_cast<size_t>(kTracks) * kSectors13 * kSectorBytes;
 
   // The six-bit value to disk byte table of the 6-and-2 encoding.
   static const uint8_t kWrite62[64];
+  // The five-bit value to disk byte table of the 5-and-3 encoding.
+  static const uint8_t kWrite53[32];
   // Which image sector each physical sector holds, per ordering.
   static const uint8_t kDosOrder[16];
   static const uint8_t kProdosOrder[16];
@@ -50,12 +56,17 @@ class DiskII {
   void attachBuffer(uint8_t* nib) { this->nib = nib; }
 
   // Inserts a disk. `image` is kImageBytes of sectors for the two sector
-  // formats, or kNibBytes for Nib. False when the size is wrong or there is no
+  // formats, kImage13Bytes for Thirteen, or kNibBytes for Nib. False when the size is wrong or there is no
   // buffer.
   bool insert(const uint8_t* image, size_t size, DiskFormat format, bool writeProtected);
   void eject();
   bool hasDisk() const { return format != DiskFormat::None; }
   DiskFormat diskFormat() const { return format; }
+  // A DOS 3.2 disk: a .d13, or a .nib whose track 0 has 13-sector address
+  // marks (D5 AA B5). It boots only from the 13-sector boot PROM.
+  bool thirteenSector() const { return hasDisk() && thirteen; }
+  // Sectors per track of the image file: 13 or 16. Nib has none.
+  int sectorsPerTrack() const { return format == DiskFormat::Thirteen ? kSectors13 : kSectors; }
 
   // Every access to $C0E0-$C0EF lands here; `reg` is the low four bits.
   uint8_t access(uint8_t reg, bool isWrite, uint8_t value);
@@ -67,7 +78,8 @@ class DiskII {
   void clearDirty() { dirty = 0; }
 
   // Decodes one track of the nibble buffer back into sector data, laid out in
-  // the IMAGE's order (so the bytes go to the file at track*4096 unchanged).
+  // the IMAGE's order (so the bytes go to the file at
+  // track * sectorsPerTrack() * 256 unchanged).
   // `found` gets a bit per image sector that decoded with a good checksum; only
   // those should be written back. False when the format has no sectors (Nib).
   bool decodeTrack(int track, uint8_t* out4096, uint16_t& found) const;
@@ -93,14 +105,19 @@ class DiskII {
   // bytes, and back. decode returns false on a bad nibble or checksum.
   static void encode62(const uint8_t* data256, uint8_t* out343);
   static bool decode62(const uint8_t* in343, uint8_t* data256);
+  // The same for DOS 3.2's 5-and-3 data field: 411 disk bytes.
+  static void encode53(const uint8_t* data256, uint8_t* out411);
+  static bool decode53(const uint8_t* in411, uint8_t* data256);
 
  private:
   void nibblizeTrack(const uint8_t* image, int track);
+  void nibblizeTrack13(const uint8_t* image, int track);
   void stepHead(int phase, bool on);
 
   uint8_t* nib = nullptr;
   DiskFormat format = DiskFormat::None;
   bool writeProtected = false;
+  bool thirteen = false;
   int halfTrack = 0;
   uint8_t phases = 0;
   bool motor = false;

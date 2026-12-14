@@ -115,6 +115,7 @@ void Apple2Activity::scanLibrary() {
   library.count = 0;
   romPath[0] = '\0';
   diskRomPath[0] = '\0';
+  diskRom13Path[0] = '\0';
   basicHasState = false;
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   // Created if missing, so the folder is there to put things in from the web
@@ -125,7 +126,8 @@ void Apple2Activity::scanLibrary() {
     auto name = makeUniqueNoThrow<char[]>(lib::kMaxName + 16);
     auto full = makeUniqueNoThrow<char[]>(lib::kMaxPath);
     auto state = makeUniqueNoThrow<char[]>(lib::kMaxPath);
-    if (!name || !full || !state) {
+    auto prom = makeUniqueNoThrow<uint8_t[]>(apple2::Machine::kDiskRomBytes);
+    if (!name || !full || !state || !prom) {
       LOG_ERR(TAG, "OOM: scan buffers");
       return;
     }
@@ -143,9 +145,15 @@ void Apple2Activity::scanLibrary() {
           case lib::RomKind::Main:
             if (romPath[0] == '\0') std::snprintf(romPath, sizeof(romPath), "%s", full.get());
             break;
-          case lib::RomKind::Disk:
-            if (diskRomPath[0] == '\0') std::snprintf(diskRomPath, sizeof(diskRomPath), "%s", full.get());
+          case lib::RomKind::Disk: {
+            // Which of the two boot PROMs it is, from its code.
+            size_t got = 0;
+            if (!readWholeFile(full.get(), prom.get(), apple2::Machine::kDiskRomBytes, got)) break;
+            const bool thirteen = lib::isThirteenSectorProm(prom.get(), got, name.get());
+            char* path = thirteen ? diskRom13Path : diskRomPath;
+            if (path[0] == '\0') std::snprintf(path, lib::kMaxPath, "%s", full.get());
             break;
+          }
           case lib::RomKind::None:
             break;
         }
@@ -212,9 +220,13 @@ bool Apple2Activity::start(const int disk) {
       (!readWholeFile(diskRomPath, image, DiskII::kNibBytes, size) || !machine->loadDiskRom(image, size))) {
     LOG_ERR(TAG, "Disk II ROM unreadable: %s", diskRomPath);
   }
+  if (diskRom13Path[0] != '\0' && (!readWholeFile(diskRom13Path, image, DiskII::kNibBytes, size) ||
+                                   !machine->loadDiskRom(image, size, /*thirteen=*/true))) {
+    LOG_ERR(TAG, "13-sector Disk II ROM unreadable: %s", diskRom13Path);
+  }
 
   if (disk >= 0) {
-    if (!insertDisk(disk)) {
+    if (!insertDisk(disk) || !pickDiskRom()) {
       const std::string why = error;
       freeSession();
       showError(why.c_str());
@@ -273,12 +285,29 @@ bool Apple2Activity::insertDisk(const int disk) {
   const apple2::DiskFormat format = lib::formatFor(name, imageSize);
   if (format == apple2::DiskFormat::None || !machine->disk().insert(image, imageSize, format, false)) {
     std::snprintf(error, sizeof(error), "%s",
-                  "NOT A 140KB 5.25-INCH DISK IMAGE. .DSK, .DO AND .PO MUST BE 143,360 BYTES; .NIB 232,960.");
+                  "NOT A 5.25-INCH DISK IMAGE. .DSK, .DO AND .PO MUST BE 143,360 BYTES; .D13 116,480; .NIB "
+                  "232,960.");
     return false;
   }
   currentDisk = disk;
   std::snprintf(title, sizeof(title), "%s", name);
   return true;
+}
+
+bool Apple2Activity::pickDiskRom() {
+  // A disk boots from the PROM of its own format: DOS 3.2's 13-sector disks
+  // from the 13-sector PROM, everything else from the 16-sector one.
+  const bool thirteen = machine->disk().thirteenSector();
+  if (machine->hasDiskRom(thirteen)) {
+    machine->selectDiskRom(thirteen);
+    return true;
+  }
+  std::snprintf(error, sizeof(error), "%s",
+                thirteen ? "THIS IS A 13-SECTOR DOS 3.2 DISK. IT BOOTS FROM THE 13-SECTOR DISK II BOOT ROM: PUT YOUR "
+                           "OWN DUMP OF IT (A 256-BYTE .ROM FILE) IN /GAMES/APPLE2/."
+                         : "THIS DISK BOOTS FROM THE 16-SECTOR DISK II BOOT ROM: PUT YOUR OWN DUMP OF IT (A "
+                           "256-BYTE .ROM FILE) IN /GAMES/APPLE2/.");
+  return false;
 }
 
 void Apple2Activity::stop(const bool save) {
@@ -302,7 +331,8 @@ void Apple2Activity::flushDisk() {
     return;
   }
   const bool nibFormat = drive.diskFormat() == apple2::DiskFormat::Nib;
-  auto* track = static_cast<uint8_t*>(nibFormat ? nullptr : bigAlloc(DiskII::kSectors * DiskII::kSectorBytes));
+  const size_t trackBytes = static_cast<size_t>(drive.sectorsPerTrack()) * DiskII::kSectorBytes;
+  auto* track = static_cast<uint8_t*>(nibFormat ? nullptr : bigAlloc(trackBytes));
   for (int t = 0; t < DiskII::kTracks; ++t) {
     if (((dirty >> t) & 1u) == 0) continue;
     if (nibFormat) {
@@ -316,14 +346,14 @@ void Apple2Activity::flushDisk() {
     if (!drive.decodeTrack(t, track, found)) continue;
     // Only sectors that decoded with a good checksum go back to the image: a
     // half-written track never overwrites good data with garbage.
-    uint8_t* trackImage = image + static_cast<size_t>(t) * DiskII::kSectors * DiskII::kSectorBytes;
-    for (int s = 0; s < DiskII::kSectors; ++s) {
+    uint8_t* trackImage = image + static_cast<size_t>(t) * trackBytes;
+    for (int s = 0; s < drive.sectorsPerTrack(); ++s) {
       if (found & (1u << s)) {
         std::memcpy(trackImage + s * DiskII::kSectorBytes, track + s * DiskII::kSectorBytes, DiskII::kSectorBytes);
       }
     }
-    if (file.seekSet(static_cast<size_t>(t) * DiskII::kSectors * DiskII::kSectorBytes)) {
-      (void)file.write(trackImage, DiskII::kSectors * DiskII::kSectorBytes);
+    if (file.seekSet(static_cast<size_t>(t) * trackBytes)) {
+      (void)file.write(trackImage, trackBytes);
     }
   }
   if (track != nullptr) bigFree(track);
@@ -482,7 +512,7 @@ void Apple2Activity::fillLibraryModel(a2ui::LibraryModel& model) const {
   model.library = &library;
   model.topRow = libraryTopRow;
   model.hasRom = romPath[0] != '\0';
-  model.hasDiskRom = diskRomPath[0] != '\0';
+  model.hasDiskRom = diskRomPath[0] != '\0' || diskRom13Path[0] != '\0';
   model.swapping = screen == Screen::Swap;
   model.basicHasState = basicHasState;
   model.error = error[0] != '\0' ? error : nullptr;
@@ -498,6 +528,11 @@ void Apple2Activity::openRow(const int row) {
     xSemaphoreTake(machineLock, portMAX_DELAY);
     flushDisk();
     const bool ok = insertDisk(disk);
+    // A swap keeps the running program; the PROM only matters at the next
+    // boot, so it follows the new disk when there is one for it.
+    if (ok && machine->hasDiskRom(machine->disk().thirteenSector())) {
+      machine->selectDiskRom(machine->disk().thirteenSector());
+    }
     xSemaphoreGive(machineLock);
     if (!ok) {
       requestUpdate();  // the swap screen shows why

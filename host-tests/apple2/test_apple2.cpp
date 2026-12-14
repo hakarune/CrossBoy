@@ -339,6 +339,109 @@ static void testEncodeRoundTrip() {
   CHECK(all96);
 }
 
+// DOS 3.2's 5-and-3 encoding and its 13-sector disks.
+static void testThirteenSector() {
+  // The table: 32 bytes, rising, high bit set, no two zero bits in a row, and
+  // never the D5/AA marks.
+  for (int i = 0; i < 32; ++i) {
+    const uint8_t v = DiskII::kWrite53[i];
+    if (i > 0) CHECK(v > DiskII::kWrite53[i - 1]);
+    CHECK((v & 0x80) != 0);
+    CHECK(v != 0xD5 && v != 0xAA);
+    bool pair = false;
+    for (int b = 0; b < 7; ++b) pair = pair || ((v >> b) & 3) == 0;
+    CHECK(!pair);
+  }
+  uint8_t data[256];
+  uint8_t enc[411];
+  uint8_t back[256];
+  for (int pattern = 0; pattern < 8; ++pattern) {
+    uint32_t seed = 777u + static_cast<uint32_t>(pattern) * 104729u;
+    for (int i = 0; i < 256; ++i) {
+      seed = seed * 1103515245u + 12345u;
+      data[i] = pattern == 0 ? 0 : (pattern == 1 ? 0xFF : (pattern == 2 ? static_cast<uint8_t>(i) : (seed >> 16)));
+    }
+    DiskII::encode53(data, enc);
+    bool valid = true;
+    for (int k = 0; k < 411; ++k) valid = valid && enc[k] >= 0xAB;
+    CHECK(valid);
+    CHECK(DiskII::decode53(enc, back));
+    CHECK(std::memcmp(data, back, 256) == 0);
+  }
+  // Zeros encode to $AB throughout; a flipped byte fails the checksum.
+  std::memset(data, 0, sizeof(data));
+  DiskII::encode53(data, enc);
+  bool allAB = true;
+  for (int k = 0; k < 411; ++k) allAB = allAB && enc[k] == 0xAB;
+  CHECK(allAB);
+  for (int i = 0; i < 256; ++i) data[i] = static_cast<uint8_t>(i * 5 + 1);
+  DiskII::encode53(data, enc);
+  enc[200] = enc[200] == 0xAB ? 0xAD : 0xAB;
+  CHECK(!DiskII::decode53(enc, back));
+  // The values land where DOS 3.2's RWTS puts them: byte 0's top five bits
+  // are the 205th value written (154 "three" values, then "five" values
+  // with the last chunk of bytes first), and byte 255's low three bits are
+  // the first value written.
+  std::memset(data, 0, sizeof(data));
+  data[0] = 0xF8;  // five value 31 at index 154 + 50
+  DiskII::encode53(data, enc);
+  CHECK_EQ(enc[204], DiskII::kWrite53[31]);
+  CHECK_EQ(enc[205], DiskII::kWrite53[31]);  // XOR back to zero after it
+  std::memset(data, 0, sizeof(data));
+  data[255] = 0x05;
+  DiskII::encode53(data, enc);
+  CHECK_EQ(enc[0], DiskII::kWrite53[5]);
+
+  // A .d13 image: every track decodes back to what went in, and the drive
+  // knows it for a 13-sector disk.
+  std::vector<uint8_t> image(DiskII::kImage13Bytes);
+  for (size_t i = 0; i < image.size(); ++i) image[i] = static_cast<uint8_t>((i * 13) ^ (i >> 8));
+  std::vector<uint8_t> nib(DiskII::kNibBytes);
+  DiskII d;
+  d.attachBuffer(nib.data());
+  CHECK(!d.insert(image.data(), image.size() - 1, DiskFormat::Thirteen, false));
+  CHECK(d.insert(image.data(), image.size(), DiskFormat::Thirteen, false));
+  CHECK(d.thirteenSector());
+  CHECK_EQ(d.sectorsPerTrack(), 13);
+  std::vector<uint8_t> trackBack(13 * 256);
+  bool allTracks = true;
+  for (int t = 0; t < DiskII::kTracks; ++t) {
+    uint16_t found = 0;
+    CHECK(d.decodeTrack(t, trackBack.data(), found));
+    allTracks = allTracks && found == 0x1FFF &&
+                std::memcmp(trackBack.data(), image.data() + static_cast<size_t>(t) * 13 * 256, 13 * 256) == 0;
+  }
+  CHECK(allTracks);
+
+  // Around the track the sectors come in DOS 3.2's order: 0, 10, 7, 4, ...
+  d.access(0x9, false, 0);
+  d.access(0xE, false, 0);
+  int order[3] = {-1, -1, -1};
+  int seen = 0;
+  for (size_t i = 0; i < DiskII::kTrackBytes && seen < 3; ++i) {
+    if (d.access(0xC, false, 0) != 0xD5 || d.access(0xC, false, 0) != 0xAA || d.access(0xC, false, 0) != 0xB5) {
+      continue;
+    }
+    uint8_t f[6];
+    for (uint8_t& b : f) b = d.access(0xC, false, 0);
+    order[seen++] = ((f[4] << 1) | 1) & f[5];
+  }
+  CHECK_EQ(order[0], 0);
+  CHECK_EQ(order[1], 10);
+  CHECK_EQ(order[2], 7);
+
+  // A .nib of a 13-sector disk is known by its marks; a 16-sector one is not.
+  std::vector<uint8_t> raw(nib);
+  CHECK(d.insert(raw.data(), raw.size(), DiskFormat::Nib, false));
+  CHECK(d.thirteenSector());
+  std::vector<uint8_t> image16(DiskII::kImageBytes, 0x42);
+  CHECK(d.insert(image16.data(), image16.size(), DiskFormat::DosOrder, false));
+  CHECK(!d.thirteenSector());
+  raw.assign(nib.begin(), nib.end());
+  CHECK(d.insert(raw.data(), raw.size(), DiskFormat::Nib, false));
+  CHECK(!d.thirteenSector());
+}
+
 static std::vector<uint8_t> markedImage() {
   std::vector<uint8_t> image(DiskII::kImageBytes);
   for (int t = 0; t < DiskII::kTracks; ++t) {
@@ -710,6 +813,18 @@ static void testMachineDiskBoot() {
   m->run(20000);
   CHECK_EQ(m->ram()[0x300], 0);  // the first sector after gap 1 is physical 0
   CHECK(m->disk().motorOn());
+
+  // Both boot PROMs: $C600 shows the one selected, so a 13-sector disk boots
+  // from its own.
+  std::vector<uint8_t> prom13(256, 0x13);
+  CHECK(!m->hasDiskRom(true));
+  CHECK(m->loadDiskRom(prom13.data(), prom13.size(), true));
+  CHECK(m->hasDiskRom(true));
+  CHECK(m->hasDiskRom(false));
+  m->selectDiskRom(true);
+  CHECK_EQ(m->peek(0xC6FF), 0x13);
+  m->selectDiskRom(false);
+  CHECK_EQ(m->peek(0xC6FF), 0xEA);
 }
 
 // --- keyboard and library ----------------------------------------------------
@@ -761,6 +876,7 @@ static void testLibrary() {
   CHECK(isDiskFilename("game.do"));
   CHECK(isDiskFilename("prodos.PO"));
   CHECK(isDiskFilename("raw.nib"));
+  CHECK(isDiskFilename("DOS32.D13"));
   CHECK(!isDiskFilename("readme.txt"));
   CHECK(!isDiskFilename("._OREGON.DSK"));
   CHECK(!isDiskFilename("dsk"));
@@ -776,6 +892,25 @@ static void testLibrary() {
   CHECK(formatFor("a.nib", DiskII::kNibBytes) == DiskFormat::Nib);
   CHECK(formatFor("a.nib", DiskII::kImageBytes) == DiskFormat::None);
   CHECK(formatFor("a.dsk", 800 * 1024) == DiskFormat::None);
+  CHECK(formatFor("a.d13", DiskII::kImage13Bytes) == DiskFormat::Thirteen);
+  CHECK(formatFor("a.dsk", DiskII::kImage13Bytes) == DiskFormat::Thirteen);
+  CHECK(formatFor("a.po", DiskII::kImage13Bytes) == DiskFormat::None);
+  CHECK(formatFor("a.d13", DiskII::kImageBytes) == DiskFormat::None);
+
+  // The two boot PROMs, told apart by the mark their address search wants.
+  std::vector<uint8_t> p16(256, 0xEA);
+  std::vector<uint8_t> p13(256, 0xEA);
+  p16[0x40] = 0xC9;
+  p16[0x41] = 0x96;
+  p13[0x40] = 0xC9;
+  p13[0x41] = 0xB5;
+  CHECK(!isThirteenSectorProm(p16.data(), p16.size(), "disk2.rom"));
+  CHECK(isThirteenSectorProm(p13.data(), p13.size(), "disk2.rom"));
+  CHECK(!isThirteenSectorProm(p16.data(), p16.size(), "disk2-13.rom"));  // the code wins
+  const std::vector<uint8_t> blank(256, 0xEA);
+  CHECK(isThirteenSectorProm(blank.data(), blank.size(), "DISK2_13.ROM"));
+  CHECK(!isThirteenSectorProm(blank.data(), blank.size(), "DISK2.ROM"));
+  CHECK(!isThirteenSectorProm(p13.data(), 255, "x13.rom"));
 
   char path[kMaxPath];
   CHECK(statePathFor("/Games/Apple2/OREGON.dsk", path, sizeof(path)));
@@ -807,6 +942,7 @@ int main() {
   testFunctionalSuite();
   testWriteTable();
   testEncodeRoundTrip();
+  testThirteenSector();
   testDiskImage();
   testDiskWrite();
   testMachineText();

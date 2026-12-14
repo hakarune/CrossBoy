@@ -6,7 +6,10 @@
 //
 // The ROMs are found by SIZE, not by name, because every dump tool names them
 // differently: any .rom file of 12KB or 16KB is the Applesoft/Monitor ROM, and
-// any .rom file of 256 bytes is the Disk II boot PROM.
+// any .rom file of 256 bytes is a Disk II boot PROM. There were two of those:
+// the 16-sector one (DOS 3.3 and ProDOS) and the older 13-sector one (DOS 3.2
+// and before). Both may sit on the card; isThirteenSectorProm() tells them
+// apart by their code, and the activity boots each disk with the one it needs.
 
 #include <cstddef>
 #include <cstdint>
@@ -33,14 +36,19 @@ struct Library {
 
 enum class RomKind : uint8_t { None, Main, Disk };
 
-// .dsk .do .po .nib, any case.
+// .dsk .do .po .nib .d13, any case.
 bool isDiskFilename(const char* name);
 bool isRomFilename(const char* name);
 RomKind romKindForSize(size_t size);
+// True for the 13-sector boot PROM: its address search compares the third
+// mark byte with $B5 (CMP #$B5) where the 16-sector one compares with $96.
+// A PROM with neither falls back to its name: a "13" in it means 13-sector.
+bool isThirteenSectorProm(const uint8_t* rom, size_t size, const char* name);
 
 // The ordering a file's sectors are in, from its name and size. A .dsk is DOS
 // order, which is what nearly every .dsk is; .po is ProDOS order; a .nib must
-// be exactly the nibble size. DiskFormat::None for a size that cannot be one.
+// be exactly the nibble size. A .d13, or a .dsk/.do of the 13-sector size
+// (116,480 bytes), is a DOS 3.2 disk. DiskFormat::None for a size that cannot be one.
 DiskFormat formatFor(const char* name, size_t size);
 
 // "/Games/Apple2/OREGON.dsk" -> "/Games/Apple2/OREGON.a2s". False if it does

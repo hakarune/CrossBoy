@@ -45,9 +45,13 @@ class Machine {
   // A 12KB dump of $D000-$FFFF, or 16KB of $C000-$FFFF (its first 4KB, the
   // I/O page and slot space, is ignored). False for any other size.
   bool loadRom(const uint8_t* data, size_t size);
-  bool loadDiskRom(const uint8_t* data, size_t size);
+  // The Disk II boot PROM: the 16-sector one, or with `thirteen` the
+  // 13-sector one of DOS 3.2. Both can be loaded; selectDiskRom() picks the
+  // one at $C600, which is how a 13-sector disk boots.
+  bool loadDiskRom(const uint8_t* data, size_t size, bool thirteen = false);
+  void selectDiskRom(bool thirteen) { diskRomSel = thirteen ? 1 : 0; }
   bool hasRom() const { return romLoaded; }
-  bool hasDiskRom() const { return diskRomLoaded; }
+  bool hasDiskRom(bool thirteen = false) const { return diskRomLoaded[thirteen ? 1 : 0]; }
 
   // Cold start: RAM cleared, switches to their power-on state, CPU reset.
   void powerOn();
@@ -73,6 +77,8 @@ class Machine {
   bool page2() const { return pageTwo; }
   bool hiresMode() const { return hires; }
   const uint8_t* ram() const { return mem; }
+  // One read as the CPU would make it, soft-switch side effects and all.
+  uint8_t peek(uint16_t addr) { return busRead(this, addr); }
   // Video memory writes since the last call: the activity's cue that the
   // screen may have changed. Cheap, and errs toward "changed".
   bool takeVideoDirty();
@@ -106,9 +112,10 @@ class Machine {
   uint8_t mem[kRamBytes];
   uint8_t card[kCardBytes];
   uint8_t rom[kRomBytes];
-  uint8_t diskRom[kDiskRomBytes];
+  uint8_t diskRom[2][kDiskRomBytes];
   bool romLoaded = false;
-  bool diskRomLoaded = false;
+  bool diskRomLoaded[2] = {false, false};
+  uint8_t diskRomSel = 0;
 
   // Language card: read RAM or ROM at $D000, write-enable, which 4KB bank.
   bool cardRead = false;
