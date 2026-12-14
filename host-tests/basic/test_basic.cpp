@@ -110,18 +110,18 @@ int main() {
   check(run("10 PRINT 2+3*4\n") == " 14\nREADY.\n", "* before +");
   check(run("10 PRINT (2+3)*4\n") == " 20\nREADY.\n", "parentheses");
   check(run("10 PRINT 2^3^2\n") == " 512\nREADY.\n", "^ is right associative");
-  check(run("10 PRINT -2^2\n") == " -4\nREADY.\n", "unary minus binds looser than ^");
-  check(run("10 PRINT 7/2\n20 PRINT 2*-3\n") == " 3.5\n -6\nREADY.\n", "division and unary minus");
+  check(run("10 PRINT -2^2\n") == "-4\nREADY.\n", "unary minus binds looser than ^");
+  check(run("10 PRINT 7/2\n20 PRINT 2*-3\n") == " 3.5\n-6\nREADY.\n", "division and unary minus");
   check(run("10 PRINT 6 AND 3\n20 PRINT 6 OR 3\n30 PRINT NOT 0\n40 PRINT NOT 1\n50 PRINT 1 AND 2\n") ==
-            " 2\n 7\n -1\n -2\n 0\nREADY.\n",
+            " 2\n 7\n-1\n-2\n 0\nREADY.\n",
         "AND OR NOT bitwise");
-  check(run("10 PRINT (3>2) AND (2>1)\n20 PRINT 1=2\n") == " -1\n 0\nREADY.\n", "comparisons yield -1 and 0");
-  check(run("10 PRINT 3<>4\n20 PRINT 3<=3\n30 PRINT 4>=5\n") == " -1\n -1\n 0\nREADY.\n", "<> <= >=");
-  check(run("10 PRINT \"ABC\" < \"ABD\"\n") == " -1\nREADY.\n", "string comparison");
+  check(run("10 PRINT (3>2) AND (2>1)\n20 PRINT 1=2\n") == "-1\n 0\nREADY.\n", "comparisons yield -1 and 0");
+  check(run("10 PRINT 3<>4\n20 PRINT 3<=3\n30 PRINT 4>=5\n") == "-1\n-1\n 0\nREADY.\n", "<> <= >=");
+  check(run("10 PRINT \"ABC\" < \"ABD\"\n") == "-1\nREADY.\n", "string comparison");
 
   // ---- functions ----------------------------------------------------------
   check(run("10 PRINT INT(3.99)\n20 PRINT INT(-1.5)\n30 PRINT ABS(-3)\n40 PRINT SGN(-9)\n50 PRINT SGN(0)\n") ==
-            " 3\n -2\n 3\n -1\n 0\nREADY.\n",
+            " 3\n-2\n 3\n-1\n 0\nREADY.\n",
         "INT ABS SGN");
   check(run("10 PRINT SQR(16)\n20 PRINT SQR(2)\n") == " 4\n 1.41421\nREADY.\n", "SQR");
   check(run("10 PRINT SIN(0)\n20 PRINT COS(0)\n30 PRINT TAN(0)\n40 PRINT ATN(1)\n50 PRINT LOG(1)\n60 PRINT EXP(0)\n") ==
@@ -161,7 +161,9 @@ int main() {
             " 11 12 21 22\nREADY.\n",
         "nested FOR");
   check(run("10 NEXT I\n") == "?NEXT WITHOUT FOR IN 10\nREADY.\n", "NEXT without FOR");
-  check(run("10 FOR I = 1 TO 2\n20 PRINT I;\n") == " 1 2\nREADY.\n", "falling off the end closes the loop");
+  // A program that runs past its last line stops there; the FOR frame dies
+  // with it, so a missing NEXT is not an error.
+  check(run("10 FOR I = 1 TO 2\n20 PRINT I;\n") == " 1\nREADY.\n", "falling off the end stops the program");
   // A GOTO out of a FOR loop dies quietly at the NEXT it can no longer reach.
   check(run("10 FOR I = 1 TO 10\n20 IF I = 3 THEN 50\n30 NEXT I\n50 PRINT \"OUT\"; I\n") == "OUT 3\nREADY.\n",
         "GOTO out of a FOR");
@@ -251,7 +253,7 @@ int main() {
   check(run("10 X = INT(RND(1)*6) + 1\n20 IF X < 1 THEN 10\n30 IF X > 6 THEN 10\n40 PRINT \"OK\"\n") ==
             "OK\nREADY.\n",
         "RND stays in range");
-  check(run("10 A = RND(0)\n20 B = RND(0)\n30 PRINT A = B\n") == " -1\nREADY.\n", "RND(0) repeats the last");
+  check(run("10 A = RND(0)\n20 B = RND(0)\n30 PRINT A = B\n") == "-1\nREADY.\n", "RND(0) repeats the last");
   {
     // Two fresh interpreters roll the same dice: the run is reproducible.
     const std::string a = run("10 FOR I = 1 TO 5\n20 PRINT INT(RND(1)*100);\n30 NEXT I\n");

@@ -140,9 +140,8 @@ class Interpreter {
   struct Token {
     uint8_t type = 0;  // Tok
     uint8_t kw = 0;    // Kw, or the Punct character
-    uint16_t off = 0;  // pool offset, Ident and Str
-    uint16_t len = 0;
-    double num = 0;
+    uint32_t off = 0;  // pool offset, Ident and Str
+    uint16_t len = 0;    double num = 0;
   };
   struct Line {
     int no;

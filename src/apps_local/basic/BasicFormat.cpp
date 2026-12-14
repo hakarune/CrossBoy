@@ -62,7 +62,11 @@ void renderSci(const int exp10, const char* const mant, const int mlen, char* co
   // exponent of at least two digits ("1.23457E+08", "1E-03"); no point when
   // there is no fraction ("1E+08", not "1.E+08").
   char tmp[48];
-  std::snprintf(tmp, sizeof(tmp), "%c%sE%+03d", mant[0], (mlen > 1) ? "." : "", exp10);
+  if (mlen > 1) {
+    std::snprintf(tmp, sizeof(tmp), "%c.%sE%+03d", mant[0], mant + 1, exp10);
+  } else {
+    std::snprintf(tmp, sizeof(tmp), "%cE%+03d", mant[0], exp10);
+  }
   std::snprintf(out, cap, "%s", tmp);
 }
 

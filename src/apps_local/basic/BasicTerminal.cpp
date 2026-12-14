@@ -57,8 +57,7 @@ void Terminal::newline() { commit(); }
 void Terminal::tab(const int col) {
   // TAB(n) is 1-based and never moves backwards.
   if (col < 1) return;
-  const int target = col - 1;
-  while (curLen_ < target && curLen_ < kCols) {
+  while (curLen_ < col && curLen_ < kCols) {
     cur_[curLen_++] = ' ';
   }
   cur_[curLen_] = '\0';
