@@ -220,9 +220,40 @@ inline int16_t headerTitleWidth(Screen& screen, const freeink::ui::Rect& band, c
 // a style assembled field by field here would paint every title in the fork
 // black on black. Public so a screen that sets its own title can measure the
 // width the band will really give it (bandTitleWidth) instead of a copy.
+// The back chevron's look and action, set on a header that asks for it
+// (addHeaderBack) and, since 2026-12-15, on every band that does not put
+// something else in its leading slot. The bitmap is icon_wiki_back_32 from
+// ToyboxIcons.h, held here as one C++17 inline variable: ToyboxIcons.h defines
+// its icons as static arrays, so taking it from there would put a copy into
+// every screen that draws a band.
+inline constexpr uint8_t kHeaderBackBits[] = {
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE7, 0xFF, 0xFF, 0xFF, 0xC7, 0xFF, 0xFF, 0xFF,
+    0x8F, 0xFF, 0xFF, 0xFF, 0x1F, 0xFF, 0xFF, 0xFE, 0x3F, 0xFF, 0xFF, 0xFC, 0x7F, 0xFF, 0xFF, 0xF8, 0xFF, 0xFF, 0xFF,
+    0xF1, 0xFF, 0xFF, 0xFF, 0xE3, 0xFF, 0xFF, 0xFF, 0xE3, 0xFF, 0xFF, 0xFF, 0xF1, 0xFF, 0xFF, 0xFF, 0xF8, 0xFF, 0xFF,
+    0xFF, 0xFC, 0x7F, 0xFF, 0xFF, 0xFE, 0x3F, 0xFF, 0xFF, 0xFF, 0x1F, 0xFF, 0xFF, 0xFF, 0x8F, 0xFF, 0xFF, 0xFF, 0xC7,
+    0xFF, 0xFF, 0xFF, 0xE7, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+inline const freeink::Icon& headerBackIcon() {
+  static const freeink::Icon icon = {32, 32, 16, kHeaderBackBits};
+  return icon;
+}
+inline void setHeaderBack(freeink::ui::HeaderProps& header);
+
 inline freeink::ui::HeaderProps bandFitted(Screen& screen, const freeink::ui::HeaderProps& props) {
   namespace fui = freeink::ui;
   fui::HeaderProps fitted = props;
+  // FORK CHANGE (CrossRetro): every header band gets a tappable back chevron
+  // unless it fills the leading slot itself or is centred. 32 screens, nearly
+  // all of them games, had none, and the left-edge swipe was the only way out:
+  // invisible to a first-time player and impossible in the browser emulator.
+  // The tap arrives as Button::Back (HeaderBackTapTarget), the same door as the
+  // swipe, so no app needed a line of its own. Done here, in the fitting, so
+  // the title's width accounts for the chevron everywhere it is measured.
+  if (!fitted.leadingIcon && !fitted.leadingIconAsset && fitted.leadingAction == fui::NO_ACTION && !fitted.centered) {
+    setHeaderBack(fitted);
+  }
   if (fui::textStyleUnset(fitted.titleText)) {
     fitted.titleText = screen.theme().titleText;
     fitted.titleText.align = screen.theme().headerTitleAlign;
@@ -278,6 +309,23 @@ inline freeink::ui::HeaderProps bandFitted(Screen& screen, const freeink::ui::He
 // own routing (src/components/HeaderBackTapTarget.h). Set it with
 // toybox::addHeaderBack() in ToyboxBackChrome.h.
 constexpr freeink::ui::ActionId kHeaderBack = 0xFB00;
+
+inline void setHeaderBack(freeink::ui::HeaderProps& header) {
+  namespace fui = freeink::ui;
+  fui::StyleSet back;
+  back.explicitlySet = true;
+  back.normal.background = fui::Paint::solid(fui::Color::Black);
+  back.normal.foreground = fui::Paint::solid(fui::Color::White);
+  back.normal.border = fui::Paint::solid(fui::Color::White);
+  back.normal.borderWidth = kHairline;
+  back.selected = back.normal;
+  back.focused = back.normal;
+  back.active = back.normal;
+  header.leadingIcon = fui::bitmapFromIcon(headerBackIcon());
+  header.leadingAction = kHeaderBack;
+  header.leadingStyles = back;
+  header.leadingRadius = kPillRadius / 2;
+}
 
 inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
   namespace fui = freeink::ui;
@@ -396,7 +444,7 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
   if (fitted.layoutOut == nullptr) fitted.layoutOut = &layout;
   screen.header(fitted, titleRect);
   const fui::Rect back = fitted.layoutOut->leading;
-  if (props.leadingAction == kHeaderBack && back.width > 0) {
+  if (fitted.leadingAction == kHeaderBack && back.width > 0) {
     HeaderBackTapTarget::set(back.x, back.y, back.width, back.height);
   } else {
     HeaderBackTapTarget::clear();

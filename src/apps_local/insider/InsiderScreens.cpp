@@ -837,8 +837,8 @@ int tutorialPages() { return 5; }
 
 void buildTutorial(toybox::Screen& screen, const TutorialModel& model) {
   const int pages = tutorialPages();
-  char progress[toybox::kOfCounterChars];
-  std::snprintf(progress, sizeof(progress), "%d OF %d", model.page + 1, pages);
+  char progress[toybox::kSlashCounterChars];
+  std::snprintf(progress, sizeof(progress), "%d/%d", model.page + 1, pages);
   chrome(screen, "HOW TO PLAY", progress);
   screen.insetContent(fui::Insets{toybox::kGutter * 3, toybox::kMargin, toybox::kMargin, toybox::kMargin});
   const fui::Rect body = screen.body();

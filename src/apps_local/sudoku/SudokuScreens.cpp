@@ -619,8 +619,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
 void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
   const int page = model.page < 0 ? 0 : (model.page >= kLessonCount ? kLessonCount - 1 : model.page);
   const Lesson& lesson = kLessons[page];
-  char progress[toybox::kOfCounterChars];
-  std::snprintf(progress, sizeof(progress), "%d OF %d", page + 1, kLessonCount);
+  char progress[toybox::kSlashCounterChars];
+  std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, kLessonCount);
   toyboxChrome(screen, "HOW TO PLAY", progress);
 
   // Taken before the page's own drawing, so no branch can skip the way forward.

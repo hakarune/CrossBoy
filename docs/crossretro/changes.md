@@ -121,6 +121,22 @@ Leaving restarts the device, as the font downloader does. `host-tests/artpack`
 covers the list parser and CRC; `tools_local/art/make_release.py` builds the
 release from a prepared card.
 
+### A back arrow on every header (2026-12-15)
+
+32 screens, nearly all of them games, drew a header with no back control, so
+the left-edge swipe was the only way out: invisible to a first-time player and
+awkward in the browser emulator. `toybox::bandFitted()` in
+`src/apps_local/ui/ToyboxScreen.h` now gives every header band the same back
+chevron the Game Boy, 2048 and Wikipedia already wore, unless the band puts
+something else in its leading slot or centres its title. A tap on it arrives
+as Button::Back through `HeaderBackTapTarget`, the same door as the swipe, so
+no app needed a line of its own. The how-to page counters beside "HOW TO
+PLAY" in eleven games changed from "1 OF 4" to "1/4" (Forehead's spelling), so
+the title keeps its size with the chevron beside it (`host-tests/fittedtitle`
+pins Train Tracks'). The art download screen draws its own chevron, as BASIC
+and the Calculator do. Wavelength, which has no header, still exits by swipe
+or Back only; Text Adventure keeps its tappable `<`.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

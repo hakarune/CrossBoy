@@ -259,8 +259,8 @@ void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
   // The page counter lives in the black band, jaipur's way, so it costs no
   // body space; the fragment centres in the room that frees, with headroom
   // for page 0's lip disc above the frame.
-  char progress[toybox::kOfCounterChars];
-  std::snprintf(progress, sizeof(progress), "%d OF %d", page + 1, howToPages());
+  char progress[toybox::kSlashCounterChars];
+  std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, howToPages());
   toyboxChrome(screen, "HOW TO PLAY", progress);
 
   fui::ButtonProps next;

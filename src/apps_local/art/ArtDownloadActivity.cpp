@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../../activities/network/WifiSelectionActivity.h"
+#include "../../components/HeaderBackTapTarget.h"
 #include "DevMode.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
@@ -350,7 +351,26 @@ void ArtDownloadActivity::render(RenderLock&&) {
   const int height = renderer.getScreenHeight();
   renderer.clearScreen();
   renderer.fillRect(0, 0, width, kBarHeight, true);
-  renderer.drawText(UI_12_FONT_ID, 16, 18, title, false, EpdFontFamily::BOLD);
+  // The back chevron BASIC and the Calculator draw, recorded in
+  // HeaderBackTapTarget so a tap on it arrives as Button::Back. Not while
+  // Wi-Fi is being chosen or the list is loading: nothing reads Back then.
+  if (state != State::Wifi && state != State::Loading) {
+    int safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
+    renderer.getOrientedViewableTRBL(&safeTop, &safeRight, &safeBottom, &safeLeft);
+    const int box = kBarHeight - safeTop - 8;
+    const int boxX = 4;
+    const int boxY = safeTop + 4;
+    renderer.drawRoundedRect(boxX, boxY, box, box, 1, 8, false);
+    const int midY = boxY + box / 2;
+    const int armX = boxX + box / 2 + box / 8;
+    renderer.drawLine(armX, midY - box / 5, armX - box / 5, midY, 3, false);
+    renderer.drawLine(armX - box / 5, midY, armX, midY + box / 5, 3, false);
+    HeaderBackTapTarget::set(boxX, boxY, box, box);
+    renderer.drawText(UI_12_FONT_ID, boxX + box + 12, 18, title, false, EpdFontFamily::BOLD);
+  } else {
+    HeaderBackTapTarget::clear();
+    renderer.drawText(UI_12_FONT_ID, 16, 18, title, false, EpdFontFamily::BOLD);
+  }
   const int mid = height / 2;
   char line[96];
   char size[24];

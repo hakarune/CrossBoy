@@ -264,8 +264,8 @@ void doBuildHowTo(toybox::Screen& screen, const HowToModel& model) {
   const int pages = howToPages();
   const int page = model.page < 0 ? 0 : (model.page >= pages ? pages - 1 : model.page);
 
-  char progress[toybox::kOfCounterChars];
-  std::snprintf(progress, sizeof(progress), "%d OF %d", page + 1, pages);
+  char progress[toybox::kSlashCounterChars];
+  std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, pages);
   toyboxChrome(screen, "HOW TO PLAY", progress);
   const fui::Rect body = screen.body();
   screen.frame().hit(body, ActionHowToNext, 0);

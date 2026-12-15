@@ -360,8 +360,8 @@ void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
 
   // The page counter lives in the black band, jaipur's way, so it costs no
   // body space.
-  char progress[toybox::kOfCounterChars];
-  std::snprintf(progress, sizeof(progress), "%d OF %d", page + 1, pages);
+  char progress[toybox::kSlashCounterChars];
+  std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, pages);
   toyboxChrome(screen, "HOW TO PLAY", progress);
 
   // Taken before the page's own drawing, so no branch can skip the way

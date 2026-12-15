@@ -41,9 +41,10 @@ constexpr int literalChars(const char* text) {
 // than re-derived in eleven files, because eleven copies of an arithmetic fact
 // is eleven chances for one of them to drift.
 
-// "%d OF %d" -- the how-to page counter in the black band.
+// "%d OF %d" -- a counter spelled out in words, where there is room for it.
 constexpr int kOfCounterChars = 2 * kIntChars + literalChars(" OF ") + 1;
-// "%d/%d" -- the same counter, the shelf's and the dungeon's spelling.
+// "%d/%d" -- the short spelling: the shelf's, the dungeon's, and every how-to
+// page counter in the black band, which shares the band with the back chevron.
 constexpr int kSlashCounterChars = 2 * kIntChars + literalChars("/") + 1;
 // "%d" -- a bare number: a page pip, a tray count, a clue's index.
 constexpr int kIntTextChars = kIntChars + 1;
