@@ -137,6 +137,34 @@ pins Train Tracks'). The art download screen draws its own chevron, as BASIC
 and the Calculator do. Wavelength, which has no header, still exits by swipe
 or Back only; Text Adventure keeps its tappable `<`.
 
+### The X4 edition, phase 1 (2026-12-15)
+
+The original X4 (ESP32-C3, no PSRAM, no touch) has its own edition.
+`CROSSRETRO_EDITION_X4` (default 0) in `src/apps_local/Shelf.cpp` leaves the
+Game Boy and Apple II off the shelf and out of the image. Four dev envs
+(`x4_plain`, `x4_quest`, `x4_pet`, `x4_both`) and four release envs
+(`gh_release_x4_plain`, `gh_release_x4_quest`, `gh_release_x4_pet`,
+`gh_release_x4_both`) extend CrossPlay's X4 envs, use `[crossretro] version`,
+and build in CI. `src/network/FirmwareBoardTag.h` gives them their own update
+files (`firmware-x4.bin`, `firmware-x4-pet.bin`, `firmware-x4-plain.bin`,
+`firmware-x4-both.bin`) so an X4 and an X4 Pro can never take each other's
+update.
+
+Text Adventure, BASIC and Reading Quest's card loading still need PSRAM; each
+stays on the shelf and shows "Not enough memory on this device yet" instead of
+crashing. X4 builds log internal free heap and the largest free internal block
+at boot and when a shelf app opens. Measured `firmware.bin` sizes against the
+8,323,072-byte slot:
+
+| Env | Image size | Slot |
+| --- | ---: | ---: |
+| x4_plain | 7,620,864 | 91.56% |
+| x4_quest | 7,832,752 | 94.11% |
+| x4_pet | 7,937,008 | 95.36% |
+| x4_both | 8,138,384 | 97.78% |
+
+All four envs build; none has been run on hardware.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

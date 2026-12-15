@@ -1,6 +1,6 @@
 # A CrossRetro edition for the original X4: a plan
 
-Status: plan only, nothing built yet (2026-12-14; builds matrix and card games added the same day).
+Status: phase 1 built (2026-12-15). The four X4 images build; none has been run on hardware. Sizes are measured below; RAM figures are to measure on device.
 
 ## What the X4 edition is for
 
@@ -45,6 +45,39 @@ Eight images need: a variant tag in the version string so OTA offers each
 device the same variant it runs, eight release envs, and a release job that
 builds them all (about ten minutes each).
 
+### Phase 1 built and measured (2026-12-15)
+
+Four X4 build envs exist: `x4_plain`, `x4_quest`, `x4_pet`, `x4_both` (dev)
+and their `gh_release_x4_*` counterparts. They extend CrossPlay's X4 envs
+(`default` and `gh_release`), set `CROSSRETRO_EDITION_X4=1`, and use the
+`[crossretro]` version. `CROSSRETRO_EDITION_X4` (default 0) removes the Game
+Boy and Apple II from `Shelf.cpp`, so neither is compiled into the image.
+`FirmwareBoardTag.h` gives the X4 its own update files (`firmware-x4.bin`,
+`firmware-x4-pet.bin`, `firmware-x4-plain.bin`, `firmware-x4-both.bin`).
+
+Measured `firmware.bin` size against the 8,323,072-byte slot (dev envs, built
+2026-12-15; the ELF-reported flash is about 14 KB smaller than the padded bin):
+
+| Env | Image size | Slot |
+| --- | ---: | ---: |
+| x4_plain | 7,620,864 | 91.56% |
+| x4_quest | 7,832,752 | 94.11% |
+| x4_pet | 7,937,008 | 95.36% |
+| x4_both | 8,138,384 | 97.78% |
+
+The X4 images are larger than the X4 Pro's even without the two emulators:
+RISC-V plus the rebuilt tuned C3 core costs about 200 KB more than the S3
+prebuilt profile in the X4 Pro tree. `x4_pet` is therefore at 95.4% of the
+slot, and `x4_both` is the tightest image at 97.8%, with 184,688 bytes spare.
+Flash is still not the blocker for phase 1, but it leaves little room for
+growth.
+
+The three apps that still need PSRAM (Text Adventure, BASIC and Reading
+Quest's card loading) stay on the shelf and show "Not enough memory on this
+device yet" instead of crashing. X4 builds also log internal free heap and the
+largest free internal block at boot and whenever a shelf app opens. Those
+numbers are to measure on device; no device run has happened yet.
+
 **One codebase, not X4 copies of apps.** Each app gets its button path once,
 switched on by the input that arrives, not by the build. The X4 Pro has only two
 side keys (Up/Down; no Back, Confirm, Left or Right keys: `docs/buttons.md`),
@@ -61,7 +94,7 @@ too. Builds differ only in which apps are on the shelf and in memory limits.
 | App slot (partitions.csv) | 7.94MB, two of them for OTA | the same table, the same 7.94MB |
 | Input | touch, two side keys | no touch: Back, Confirm, Left, Right and the side Up/Down |
 | Bluetooth | BLE | BLE (the SDK's `BleKeyboardHost` builds for both) |
-| Build env today | `x4pro`, `x4pro_pet`, `x4pro_plain` | `default`, `gh_release` (CrossPlay's, `-DFREEINK_DEVICE_X4`) |
+| Build env today | `x4pro`, `x4pro_pet`, `x4pro_plain`, `x4pro_both` with `gh_release_x4pro*` | `x4_plain`, `x4_quest`, `x4_pet`, `x4_both` with `gh_release_x4*` (phase 1) |
 
 ## Flash: not the problem
 
@@ -166,8 +199,12 @@ place of the five copies of `bigAlloc`.
 
 ## Open questions
 
-- How much heap does an app really get on the X4 with Wi-Fi off? (Phase 1.)
+- How much heap does an app really get on the X4 with Wi-Fi off? Phase 1 adds
+  the boot and app-start `MEM` log line; still to measure on device, along with
+  Wi-Fi on and Bluetooth on.
 - Does CrossPlay's on-screen keyboard already work with buttons on the X4?
 - Does the chess engine's search fit the C3's stack and speed?
 - Is one X4 image with both companions what we want, or the same three-way
-  split as the X4 Pro for consistency?
+  split as the X4 Pro for consistency? Phase 1 built the four-way split to
+  mirror the X4 Pro; `x4_pet` uses 95.4% of the slot and `x4_both` 97.8%
+  (184,688 bytes spare). Phase 2 code additions need to fit that headroom.
