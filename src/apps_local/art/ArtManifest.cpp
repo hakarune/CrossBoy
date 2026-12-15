@@ -161,6 +161,11 @@ uint64_t totalBytes(const Manifest& manifest, const char* pack) {
   return total;
 }
 
+bool isArchive(const File& file) {
+  const size_t n = std::strlen(file.name);
+  return n > 4 && std::strcmp(file.name + n - 4, ".zip") == 0;
+}
+
 bool assetName(const File& file, char* out, const size_t outSize) {
   const int written = std::snprintf(out, outSize, "%s-%s", file.pack, file.name);
   return written > 0 && size_t(written) < outSize;

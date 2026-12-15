@@ -108,12 +108,15 @@ and the activity puts the one the disk needs at $C600.
 
 Both companions' "art missing" screens gained a DOWNLOAD button above Back.
 It opens `src/apps_local/art/ArtDownloadActivity`, which joins Wi-Fi, reads
-`art.txt` from this repository's `art-1` release, shows the pack's size and
-waits for a tap, then fetches each `<pack>-<name>` asset into the app's folder
-and checks its size and CRC-32. Files that already check out are skipped, so a
-stopped download resumes. Where each pack lands is fixed in `ArtManifest.cpp`
-(`/apps/reading-adventure-v2/`, `/apps/pet-v2/`) and names are limited to
-letters, digits, `.`, `_` and `-`, so the list cannot write anywhere else.
+`art.txt` from this repository's `art-2` release, shows the pack's size and
+waits for a tap, then fetches the pack's `<pack>-art.zip` to `/.crosspoint/`,
+checks its size and CRC-32, unpacks it into the app's folder (each file
+checked against the CRC the zip records) and deletes it. A zip that already
+checks out is not downloaded again. Where each pack lands is fixed in
+`ArtManifest.cpp` (`/apps/reading-adventure-v2/`, `/apps/pet-v2/`), and list
+names and zip entries are limited to letters, digits, `.`, `_` and `-`, with no
+folders, so neither can write anywhere else. (`art-1`, the first release,
+carried the 57 files separately; the device still reads a list like that.)
 Leaving restarts the device, as the font downloader does. `host-tests/artpack`
 covers the list parser and CRC; `tools_local/art/make_release.py` builds the
 release from a prepared card.
@@ -167,7 +170,7 @@ each is listed with what breaks if it does.
 
 | File | Change | If a merge reverts it |
 | --- | --- | --- |
-| `platformio.ini` | `[crossretro] version = 1.17.1-alpha.1` (a release tag overrides it); every x4pro env uses it | the build claims to be CrossPlay |
+| `platformio.ini` | `[crossretro] version`, the next release's version (a release tag overrides it); every x4pro env uses it | the build claims to be CrossPlay |
 | `src/network/ReleaseSources.h` | one URL: `hakarune/CrossRetro` releases | "check for updates" offers a stock CrossPlay build that would **overwrite this firmware** |
 | `src/network/OtaUpdater.cpp` | version comparison for the fork's tag shape | updates compare wrongly |
 | `.gitmodules` | SDK points at `hakarune/freeink-sdk`, branch `gb/main` | `clone --recursive` gets upstream's SDK, and Turbo vanishes |

@@ -89,7 +89,7 @@ again.
 ## The art release
 
 Reading Quest's and PET's art is not in the firmware. It lives in its own
-release, `art-1`, which the apps' DOWNLOAD button reads
+release, `art-2`, which the apps' DOWNLOAD button reads
 (`src/apps_local/art/ArtDownloadActivity.h` holds the URL). Make it from a card
 that holds both folders:
 
@@ -99,10 +99,11 @@ python tools_local/pet/fetch_art.py --zip CrossNext-Resources.zip --out <card>
 python tools_local/art/make_release.py --card <card> --out <empty folder>
 ```
 
-and publish it with the `gh release create` line the last script prints. Then
-mark it as a pre-release (`gh release edit art-1 -R hakarune/CrossRetro
---prerelease`), so it is never the "latest" release a device's update check
-looks at. A new art release means a new tag (`art-2`) and the new URL in
+It writes `art.txt` and one zip per app (`quest-art.zip`, `pet-art.zip`); the
+device unpacks its app's zip onto the card. Publish them with the
+`gh release create` line the script prints, which marks the release as a
+pre-release so it is never the "latest" release a device's update check looks
+at. A new art release means a new tag (`art-3`) and the new URL in
 `ArtDownloadActivity.h`.
 
 ## GitHub settings this needs, once

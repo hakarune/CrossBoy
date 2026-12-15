@@ -26,7 +26,7 @@ int main() {
 
   // A good list, with a comment, a blank line and CRLF endings.
   const std::string good =
-      "# CrossRetro art, release art-1\r\n"
+      "# CrossRetro art, release art-2\r\n"
       "quest graphics.bin 1234567 0A1B2C3D\r\n"
       "\r\n"
       "quest text-en.bin 117000 deadbeef\n"
@@ -44,6 +44,31 @@ int main() {
   char asset[80];
   CHECK(artpack::assetName(m.files[2], asset, sizeof(asset)) && std::strcmp(asset, "pet-graphics.bin") == 0);
   CHECK(!artpack::assetName(m.files[2], asset, 8));
+
+  // Archives: a name ending in ".zip" is unpacked, anything else is kept.
+  {
+    artpack::File zip{}, plain{}, bare{}, upper{};
+    std::strcpy(zip.name, "quest.zip");
+    std::strcpy(plain.name, "graphics.bin");
+    std::strcpy(bare.name, ".zip");
+    std::strcpy(upper.name, "quest.ZIP");
+    CHECK(artpack::isArchive(zip));
+    CHECK(!artpack::isArchive(plain));
+    CHECK(!artpack::isArchive(bare));
+    CHECK(!artpack::isArchive(upper));
+    // Zip entries must be plain names: the unpacker refuses anything with a folder.
+    CHECK(!artpack::safeName("sub/file.bin"));
+    CHECK(!artpack::safeName("../file.bin"));
+    CHECK(!artpack::safeName("..\\file.bin"));
+    CHECK(artpack::safeName("lang_en.txt"));
+  }
+  {
+    static artpack::Manifest z;
+    CHECK(parseText("quest quest.zip 34000000 0a1b2c3d\npet pet.zip 10000000 00000001\n", z));
+    CHECK(z.count == 2 && artpack::fileCount(z, "quest") == 1 && artpack::isArchive(z.files[0]));
+    char asset[64];
+    CHECK(artpack::assetName(z.files[1], asset, sizeof(asset)) && std::strcmp(asset, "pet-pet.zip") == 0);
+  }
 
   // Folders are fixed in the firmware, never read from the list.
   CHECK(std::strcmp(artpack::folderFor("quest"), "/apps/reading-adventure-v2/") == 0);

@@ -9,7 +9,10 @@
 //
 // for example "pet graphics.bin 1234567 0a1b2c3d". Lines starting with '#' and
 // blank lines are skipped. Each file is a release asset named
-// "<pack>-<name>". Where a pack lands on the card is fixed here, not read from
+// "<pack>-<name>". A name ending in ".zip" is an archive: the device unpacks
+// it into the pack's folder and deletes it (since art-2, one zip per pack).
+// Its entries must be plain safe names too: no folders, so nothing in a zip
+// can land anywhere but that folder. Where a pack lands on the card is fixed here, not read from
 // the list, so a bad or tampered list can never write outside the two folders.
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +51,9 @@ bool parse(const char* text, size_t length, Manifest& out, char* error, size_t e
 // Totals for one pack.
 int fileCount(const Manifest& manifest, const char* pack);
 uint64_t totalBytes(const Manifest& manifest, const char* pack);
+
+// True when the file is a zip the device unpacks rather than keeps.
+bool isArchive(const File& file);
 
 // "<pack>-<name>", the asset's name in the release. False when it does not fit.
 bool assetName(const File& file, char* out, size_t outSize);

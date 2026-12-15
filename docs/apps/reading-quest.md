@@ -63,8 +63,9 @@ leaves. The text pack for the device language is used when it exists, and
 ### Downloading it
 
 The notice has a DOWNLOAD button: it joins Wi-Fi and fetches the folder from
-this repository's `art-1` release, checking each file against the release's
-`art.txt` (`src/apps_local/art/`). Maintainers make that release from a built
+this repository's `art-2` release as one zip (about 8 MB), checks it against
+the release's `art.txt`, unpacks it into the folder with every file checked
+against the zip's own CRC, and deletes it (`src/apps_local/art/`). Maintainers make that release from a built
 card with `tools_local/art/make_release.py`.
 
 ### Building it

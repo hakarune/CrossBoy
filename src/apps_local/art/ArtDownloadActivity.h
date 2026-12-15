@@ -6,9 +6,12 @@
 //
 // Flow: Wi-Fi picker, then the release's art.txt (ArtManifest.h), then a
 // screen with the pack's size that waits for a tap, then each file, checked
-// against the list's size and CRC-32. Files already on the card that match are
-// kept, so an interrupted download picks up where it stopped. Leaving restarts
-// the device, as the font downloader does, to give the Wi-Fi memory back.
+// against the list's size and CRC-32. A zip (one per pack since art-2) is
+// downloaded to /.crosspoint/, unpacked into the pack's folder with every
+// entry checked against the zip's own CRC-32, and deleted. A file or zip
+// already on the card that matches is kept, so a second try after a failed
+// unpack does not download again. Leaving restarts the device, as the font
+// downloader does, to give the Wi-Fi memory back.
 #include <memory>
 
 #include "../../activities/Activity.h"
@@ -17,7 +20,7 @@
 #ifndef CROSSRETRO_ART_URL
 // The release that carries art.txt and the packs. tools_local/art/make_release.py
 // builds its assets; bump the tag when the packs change.
-#define CROSSRETRO_ART_URL "https://github.com/hakarune/CrossRetro/releases/download/art-1/"
+#define CROSSRETRO_ART_URL "https://github.com/hakarune/CrossRetro/releases/download/art-2/"
 #endif
 
 class ArtDownloadActivity final : public Activity {
@@ -39,6 +42,7 @@ class ArtDownloadActivity final : public Activity {
   bool loadList();
   void downloadAll();
   bool fileMatches(const char* path, const artpack::File& file);
+  bool unpack(const char* zipPath, const char* folder);
   void failWith(const char* message);
 
   const char* pack;
@@ -49,6 +53,8 @@ class ArtDownloadActivity final : public Activity {
   int fileTotal = 0;
   uint64_t packBytes = 0;
   size_t fileDone = 0, fileSize = 0;
+  bool unpacking = false;
+  int unpackIndex = 0, unpackTotal = 0;
   bool cancel = false;
   unsigned long lastPaintMs = 0;
   char message[96]{};

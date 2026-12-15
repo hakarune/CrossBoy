@@ -5,10 +5,13 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <WiFi.h>
+#include <ZipFile.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string_view>
+#include <vector>
 
 #include "../../activities/network/WifiSelectionActivity.h"
 #include "DevMode.h"
@@ -20,6 +23,36 @@
 namespace {
 constexpr const char* kListTmp = "/.crosspoint/art-list.tmp";
 constexpr int kBarHeight = 56;
+constexpr size_t kMaxZipEntries = 512;
+
+// Writes an unpacked entry to the card and keeps its CRC-32 as it goes, so the
+// result can be checked against the CRC the zip itself records.
+class CrcSink final : public Print {
+ public:
+  explicit CrcSink(HalFile& file) : file_(file) {}
+  size_t write(uint8_t c) override { return write(&c, 1); }
+  size_t write(const uint8_t* p, size_t n) override {
+    const size_t written = file_.write(p, n);
+    crc_ = artpack::crc32(crc_, p, written);
+    total_ += written;
+    if (total_ - yielded_ >= 32768) {
+      delay(1);
+      yielded_ = total_;
+    }
+    return written;
+  }
+  uint32_t crc() const { return crc_; }
+
+ private:
+  HalFile& file_;
+  uint32_t crc_ = 0;
+  size_t total_ = 0, yielded_ = 0;
+};
+
+struct ZipEntry {
+  char name[artpack::kMaxName]{};
+  uint32_t crc = 0;
+};
 }  // namespace
 
 ArtDownloadActivity::ArtDownloadActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const char* pack,
@@ -154,12 +187,21 @@ void ArtDownloadActivity::downloadAll() {
 
     char path[96];
     char asset[artpack::kMaxPack + artpack::kMaxName + 2];
-    std::snprintf(path, sizeof(path), "%s%s", folder, file.name);
+    const bool archive = artpack::isArchive(file);
+    // A zip waits outside the pack's folder until it is unpacked.
+    if (archive) {
+      std::snprintf(path, sizeof(path), "/.crosspoint/art-%s.zip", pack);
+    } else {
+      std::snprintf(path, sizeof(path), "%s%s", folder, file.name);
+    }
     if (!artpack::assetName(file, asset, sizeof(asset))) {
       failWith("A file name in the art list is too long.");
       return;
     }
-    if (fileMatches(path, file)) continue;  // already here from an earlier try
+    if (fileMatches(path, file)) {  // already here from an earlier try
+      if (archive && !unpack(path, folder)) return;
+      continue;
+    }
 
     const std::string url = std::string(CROSSRETRO_ART_URL) + asset;
     const auto result = HttpDownloader::downloadToFile(
@@ -187,7 +229,7 @@ void ArtDownloadActivity::downloadAll() {
     }
     if (result != HttpDownloader::OK) {
       LOG_ERR("ART", "Download failed: %s (%d)", asset, int(result));
-      failWith("A download failed. Try again: finished files are kept.");
+      failWith("A download failed. Try again.");
       return;
     }
     if (!fileMatches(path, file)) {
@@ -196,9 +238,83 @@ void ArtDownloadActivity::downloadAll() {
       failWith("A file did not match the art list. Try again.");
       return;
     }
+    if (archive && !unpack(path, folder)) return;
   }
   RenderLock lock(*this);
   state = State::Done;
+}
+
+bool ArtDownloadActivity::unpack(const char* zipPath, const char* folder) {
+  const std::string archive(zipPath);  // ZipFile keeps a reference to it
+  ZipFile zip{archive};
+  std::vector<ZipEntry> entries;
+  bool bad = false;
+  const bool listed = zip.enumerateFileEntries([&](std::string_view name, uint32_t crc, uint32_t) {
+    if (bad || (!name.empty() && name.back() == '/')) return;  // a folder entry: nothing to write
+    ZipEntry entry;
+    if (name.size() >= sizeof(entry.name) || entries.size() >= kMaxZipEntries) {
+      bad = true;
+      return;
+    }
+    std::memcpy(entry.name, name.data(), name.size());
+    entry.crc = crc;
+    // Plain names only: an entry with a folder in it, or a name that climbs
+    // out with "..", is refused, so a zip can only fill the pack's folder.
+    if (!artpack::safeName(entry.name)) {
+      bad = true;
+      return;
+    }
+    entries.push_back(entry);
+  });
+  if (!listed || bad || entries.empty()) {
+    LOG_ERR("ART", "Bad zip: %s", zipPath);
+    Storage.remove(zipPath);
+    failWith("The art zip could not be read. Try again.");
+    return false;
+  }
+  {
+    RenderLock lock(*this);
+    unpacking = true;
+    unpackIndex = 0;
+    unpackTotal = int(entries.size());
+  }
+  requestUpdate(true);
+  lastPaintMs = millis();
+  char path[96];
+  for (const ZipEntry& entry : entries) {
+    unpackIndex++;
+    mappedInput.update(true);
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
+      // The zip stays, so the next try unpacks without downloading again.
+      failWith("Cancelled.");
+      finish();
+      return false;
+    }
+    if (millis() - lastPaintMs >= 5000) {
+      lastPaintMs = millis();
+      requestUpdate(true);
+    }
+    std::snprintf(path, sizeof(path), "%s%s", folder, entry.name);
+    HalFile out;
+    if (!Storage.openFileForWrite("ART", path, out)) {
+      failWith("Could not write to the card.");
+      return false;
+    }
+    CrcSink sink(out);
+    const bool ok = zip.readFileToStream(entry.name, sink, 4096);
+    out.flush();
+    out.close();
+    if (!ok || sink.crc() != entry.crc) {
+      LOG_ERR("ART", "Unpack failed: %s", entry.name);
+      Storage.remove(path);
+      failWith("A file in the zip did not unpack. Try again.");
+      return false;
+    }
+  }
+  Storage.remove(zipPath);  // unpacked and checked: give the card its space back
+  RenderLock lock(*this);
+  unpacking = false;
+  return true;
 }
 
 void ArtDownloadActivity::loop() {
@@ -221,6 +337,7 @@ void ArtDownloadActivity::loop() {
       state = State::Downloading;
       cancel = false;
       fileIndex = 0;
+      unpacking = false;
     }
     requestUpdateAndWait();
   } else {
@@ -245,23 +362,38 @@ void ArtDownloadActivity::render(RenderLock&&) {
     case State::Ready:
       artpack::formatBytes(packBytes, size, sizeof(size));
       renderer.drawCenteredText(UI_12_FONT_ID, mid - 80, "DOWNLOAD THE ART", true, EpdFontFamily::BOLD);
-      std::snprintf(line, sizeof(line), "%d files, %s, from CrossRetro on GitHub", fileTotal, size);
+      if (fileTotal == 1) {
+        std::snprintf(line, sizeof(line), "%s, from CrossRetro on GitHub", size);
+      } else {
+        std::snprintf(line, sizeof(line), "%d files, %s, from CrossRetro on GitHub", fileTotal, size);
+      }
       renderer.drawCenteredText(UI_10_FONT_ID, mid - 36, line, true);
       renderer.drawCenteredText(UI_10_FONT_ID, mid - 10, "Artwork by CrossNext (MIT).", true);
       renderer.drawCenteredText(UI_12_FONT_ID, mid + 50, "TAP TO START", true, EpdFontFamily::BOLD);
       renderer.drawCenteredText(UI_10_FONT_ID, mid + 84, "Back cancels", true);
       break;
     case State::Downloading: {
-      std::snprintf(line, sizeof(line), "FILE %d OF %d", fileIndex, fileTotal);
+      if (unpacking) {
+        std::snprintf(line, sizeof(line), "UNPACKING %d OF %d", unpackIndex, unpackTotal);
+      } else if (fileTotal == 1) {
+        std::snprintf(line, sizeof(line), "DOWNLOADING");
+      } else {
+        std::snprintf(line, sizeof(line), "FILE %d OF %d", fileIndex, fileTotal);
+      }
       renderer.drawCenteredText(UI_12_FONT_ID, mid - 60, line, true, EpdFontFamily::BOLD);
       const int barX = 40, barW = width - 80, barY = mid - 12, barH = 24;
       renderer.drawRect(barX, barY, barW, barH, true);
-      if (fileSize > 0) {
-        const int filled = int(uint64_t(barW - 4) * std::min(fileDone, fileSize) / fileSize);
+      size_t done = fileDone, total = fileSize;
+      if (unpacking) {
+        done = size_t(unpackIndex);
+        total = size_t(unpackTotal);
+      }
+      if (total > 0) {
+        const int filled = int(uint64_t(barW - 4) * std::min(done, total) / total);
         renderer.fillRect(barX + 2, barY + 2, filled, barH - 4, true);
       }
       artpack::formatBytes(packBytes, size, sizeof(size));
-      std::snprintf(line, sizeof(line), "%s in all. Back cancels; finished files are kept.", size);
+      std::snprintf(line, sizeof(line), "%s in all. Back cancels.", size);
       renderer.drawCenteredText(UI_10_FONT_ID, mid + 40, line, true);
       break;
     }

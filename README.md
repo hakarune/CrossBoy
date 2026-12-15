@@ -324,11 +324,12 @@ so they cost no flash, and neither opens until its files are there. The first
 time you open one it shows what is missing, with two buttons:
 
 - **DOWNLOAD** joins Wi-Fi and fetches the files from this repository's
-  [art release](https://github.com/hakarune/CrossRetro/releases/tag/art-1):
-  about 34 MB for Reading Quest and 10 MB for PET. It shows the size and waits for a
-  tap before it starts, checks every file, and keeps finished files if you stop
-  it or the connection drops, so the next try carries on. The device restarts
-  when you leave, then open the app again.
+  [art release](https://github.com/hakarune/CrossRetro/releases/tag/art-2):
+  one zip per app, about 8 MB for Reading Quest and 2 MB for PET, which the
+  device unpacks onto the card (34 MB and 10 MB once unpacked) and then
+  deletes. It shows the size and waits for a tap before it starts, and checks
+  the zip and every file in it. The device restarts when you leave, then open
+  the app again.
 - **Or copy them from a computer.** Reading Quest's go in
   `/apps/reading-adventure-v2/` and PET's in `/apps/pet-v2/`. Download the same
   files from the art release (strip the `quest-` or `pet-` from each name), or
