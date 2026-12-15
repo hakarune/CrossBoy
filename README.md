@@ -407,7 +407,8 @@ alphas for now. Each comes in four images, which differ only in the shelf:
 
 Open [**crosspointreader.com/install**](https://crosspointreader.com/install) in
 Chrome or Edge on a computer, choose **X4 Pro**, then **Advanced options** and
-**Custom .bin**, and pick the image's app file. Or write the release's
+**Custom .bin**, and pick the image's app file, the `firmware*.bin`. The installer
+refuses a `-full.bin` with "declared size ... does not match file size". Or write the release's
 `crossretro-<version>-x4pro-<image>-full.bin` at `0x0` with esptool
 ([docs/install.md](docs/install.md)). A first install over USB is worth doing
 once rather than by OTA, because the partition table only changes on a full
