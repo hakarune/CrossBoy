@@ -49,7 +49,9 @@ row in the workflow's matrix.
 
 Every release also carries, per image, `crossretro-<version>-x4pro-<image>-full.bin`
 (bootloader, partition table and app, written at `0x0` for a first install):
-eight files in all, and the notes open with the one most people want. The
+eight files in all. The notes show, per image, the `firmware*.bin` the browser
+installer takes and the `-full.bin` esptool takes; the installer refuses a
+`-full.bin` ("declared size ... does not match file size"). The
 `.elf` files for reading crash dumps stay in the run's artifacts.
 
 ## Versions

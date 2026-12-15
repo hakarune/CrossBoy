@@ -1,8 +1,9 @@
 # FORK CHANGE: CrossRetro's own build and release workflow, not upstream's. It runs in this fork.
 #
 # Every push to crossretro/main (and every pull request into it) runs the host
-# tests and builds the four X4 Pro images; the images are kept as the run's
-# artifacts for 14 days, so any commit can be tried without a local build.
+# tests and builds the four X4 Pro images and the four X4 edition images; the
+# images are kept as the run's artifacts for 14 days, so any commit can be tried
+# without a local build.
 #
 # Pushing a tag that starts with v (for example v1.17.1-alpha.1) does the same
 # and then publishes a GitHub release with the images attached. The tag is the
@@ -13,9 +14,11 @@
 #
 # What a release carries, and why each name matters:
 #   firmware.bin, firmware-pet.bin, firmware-plain.bin, firmware-both.bin
+#   firmware-x4.bin, firmware-x4-pet.bin, firmware-x4-plain.bin, firmware-x4-both.bin
 #       the app images the over-the-air updater fetches; each image asks for
 #       its own name (src/network/FirmwareBoardTag.h)
 #   crossretro-<version>-x4pro-<image>-full.bin
+#   crossretro-<version>-x4-<image>-full.bin
 #       bootloader + partition table + app, for a first install over USB at 0x0
 #
 # This replaces nothing upstream: scripts_local/ship.sh is CrossPlay's
@@ -81,15 +84,27 @@ jobs:
           - image: quest
             env: gh_release_x4pro
             asset: firmware.bin
+            chip: esp32s3
+            label: x4pro-quest
           - image: pet
             env: gh_release_x4pro_pet
             asset: firmware-pet.bin
+            chip: esp32s3
+            label: x4pro-pet
           - image: plain
             env: gh_release_x4pro_plain
             asset: firmware-plain.bin
+            chip: esp32s3
+            label: x4pro-plain
           - image: both
             env: gh_release_x4pro_both
             asset: firmware-both.bin
+            chip: esp32s3
+            label: x4pro-both
+          - { image: x4-quest, env: gh_release_x4_quest, asset: firmware-x4.bin, chip: esp32c3, label: x4-quest }
+          - { image: x4-pet, env: gh_release_x4_pet, asset: firmware-x4-pet.bin, chip: esp32c3, label: x4-pet }
+          - { image: x4-plain, env: gh_release_x4_plain, asset: firmware-x4-plain.bin, chip: esp32c3, label: x4-plain }
+          - { image: x4-both, env: gh_release_x4_both, asset: firmware-x4-both.bin, chip: esp32c3, label: x4-both }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -167,18 +182,18 @@ jobs:
           B=".pio/build/${{ matrix.env }}"
           mkdir -p dist
           cp "$B/firmware.bin" "dist/${{ matrix.asset }}"
-          python3 -m esptool --chip esp32s3 merge-bin --format raw \
-            -o "dist/crossretro-$VERSION-x4pro-${{ matrix.image }}-full.bin" \
+          python3 -m esptool --chip ${{ matrix.chip }} merge-bin --format raw \
+            -o "dist/crossretro-$VERSION-${{ matrix.label }}-full.bin" \
             -fm keep -fs keep -ff keep \
             0x0     "$B/bootloader.bin" \
             0x8000  "$B/partitions.bin" \
             0x10000 "$B/firmware.bin"
-          cp "$B/firmware.elf" "dist/crossretro-$VERSION-x4pro-${{ matrix.image }}.elf"
+          cp "$B/firmware.elf" "dist/crossretro-$VERSION-${{ matrix.label }}.elf"
           ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: crossretro-x4pro-${{ matrix.image }}
+          name: crossretro-${{ matrix.label }}
           path: dist/*
           retention-days: 14
 
@@ -214,24 +229,29 @@ jobs:
             if gh release view "$t" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then PREV="$t"; break; fi
           done
           {
-            echo "CrossRetro $VERSION for the Xteink X4 Pro (alpha: not yet run on a device by its authors)."
+            echo "CrossRetro $VERSION for the Xteink X4 Pro and X4 (alpha: not yet run on a device by its authors)."
             echo
             echo "## Download one file"
             echo
-            echo "**Most people want \`crossretro-$VERSION-x4pro-quest-full.bin\`.** Pick another only for a different shelf:"
+            echo "Pick the shelf you want, then the file for how you install:"
             echo
-            echo "| You want | Download |"
-            echo "| --- | --- |"
-            echo "| Reading Quest and the Game Boy | \`crossretro-$VERSION-x4pro-quest-full.bin\` |"
-            echo "| PET instead of Reading Quest | \`crossretro-$VERSION-x4pro-pet-full.bin\` |"
-            echo "| Neither reading companion | \`crossretro-$VERSION-x4pro-plain-full.bin\` |"
-            echo "| Reading Quest and PET, no Game Boy | \`crossretro-$VERSION-x4pro-both-full.bin\` |"
+            echo "| You want | Browser installer (most people) | esptool over USB |"
+            echo "| --- | --- | --- |"
+            echo "| Reading Quest and the Game Boy | \`firmware.bin\` | \`crossretro-$VERSION-x4pro-quest-full.bin\` |"
+            echo "| PET instead of Reading Quest | \`firmware-pet.bin\` | \`crossretro-$VERSION-x4pro-pet-full.bin\` |"
+            echo "| Neither reading companion | \`firmware-plain.bin\` | \`crossretro-$VERSION-x4pro-plain-full.bin\` |"
+            echo "| Reading Quest and PET, no Game Boy | \`firmware-both.bin\` | \`crossretro-$VERSION-x4pro-both-full.bin\` |"
             echo
-            echo "Write it at 0x0 over USB (README, Install it). After that, updates arrive in Settings by themselves."
+            echo "**Browser installer:** open crosspointreader.com/install in Chrome or Edge, choose X4 Pro,"
+            echo "Advanced options, Custom .bin, and pick the \`firmware*.bin\`. It refuses a \`-full.bin\`"
+            echo "(\"declared size ... does not match file size\")."
             echo
-            echo "The four \`firmware*.bin\` files are what those updates download. You do not need them,"
-            echo "unless you install with the browser installer's Custom .bin, which takes the same image's"
-            echo "\`firmware*.bin\`. Reading Quest's and PET's art is downloaded on the device; nothing to grab for it."
+            echo "**esptool:** write the \`-full.bin\` at 0x0 (README, Install it). It holds the bootloader and"
+            echo "partition table too, so only esptool takes it."
+            echo
+            echo "After either, updates arrive in Settings by themselves. Reading Quest's and PET's art"
+            echo "downloads on the device; nothing to grab for it."
+            echo "The X4 images have never been run on hardware."
             echo
             if [ -n "$PREV" ]; then
               echo "## Changes since $PREV"
