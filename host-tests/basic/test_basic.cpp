@@ -68,8 +68,7 @@ static std::string runWithInput(const char* program, const char* line1, const ch
   return transcript(term);
 }
 
-static void checkStatus(const char* program, const basic::Status want, const int wantLine,
-                        const char* wantMessage) {
+static void checkStatus(const char* program, const basic::Status want, const int wantLine, const char* wantMessage) {
   basic::Interpreter in;
   basic::Terminal term;
   in.setIo(&term);
@@ -142,8 +141,7 @@ int main() {
 
   // ---- LET, variables, arrays --------------------------------------------
   check(run("10 LET X = 5\n20 X = X + 1\n30 PRINT X\n") == " 6\nREADY.\n", "LET and implied LET");
-  check(run("10 DIM A(5)\n20 A(0) = 1\n30 A(5) = 6\n40 PRINT A(0) + A(5)\n") == " 7\nREADY.\n",
-        "DIM A(5) holds 0..5");
+  check(run("10 DIM A(5)\n20 A(0) = 1\n30 A(5) = 6\n40 PRINT A(0) + A(5)\n") == " 7\nREADY.\n", "DIM A(5) holds 0..5");
   check(run("10 PRINT B(3)\n") == " 0\nREADY.\n", "undimensioned array reads 0");
   check(run("10 DIM M(2,3)\n20 M(1,2) = 9\n30 PRINT M(1,2)\n") == " 9\nREADY.\n", "two dimensions");
   check(run("10 DIM A(5)\n20 A(6) = 1\n") == "?SUBSCRIPT OUT OF RANGE IN 20\nREADY.\n", "subscript out of range");
@@ -157,9 +155,9 @@ int main() {
   check(run("10 FOR I = 10 TO 1 STEP -3\n20 PRINT I;\n30 NEXT I\n") == " 10 7 4 1\nREADY.\n", "negative STEP");
   check(run("10 FOR I = 1 TO 10 STEP 3\n20 PRINT I;\n30 NEXT I\n") == " 1 4 7 10\nREADY.\n", "STEP 3");
   check(run("10 FOR I = 1 TO 3\n20 NEXT I\n30 PRINT I\n") == " 4\nREADY.\n", "the loop variable after NEXT");
-  check(run("10 FOR I = 1 TO 2\n20 FOR J = 1 TO 2\n30 PRINT I*10+J;\n40 NEXT J\n50 NEXT I\n") ==
-            " 11 12 21 22\nREADY.\n",
-        "nested FOR");
+  check(
+      run("10 FOR I = 1 TO 2\n20 FOR J = 1 TO 2\n30 PRINT I*10+J;\n40 NEXT J\n50 NEXT I\n") == " 11 12 21 22\nREADY.\n",
+      "nested FOR");
   check(run("10 NEXT I\n") == "?NEXT WITHOUT FOR IN 10\nREADY.\n", "NEXT without FOR");
   // A program that runs past its last line stops there; the FOR frame dies
   // with it, so a missing NEXT is not an error.
@@ -190,8 +188,7 @@ int main() {
   check(run("10 N = 5\n20 ON N GOTO 100, 200\n30 PRINT \"FALL\"\n40 END\n100 PRINT \"ONE\" : END\n"
             "200 PRINT \"TWO\" : END\n") == "FALL\nREADY.\n",
         "ON GOTO out of range falls through");
-  check(run("10 ON 1 GOSUB 100\n20 PRINT \"BACK\"\n30 END\n100 PRINT \"SUB\"\n110 RETURN\n") ==
-            "SUB\nBACK\nREADY.\n",
+  check(run("10 ON 1 GOSUB 100\n20 PRINT \"BACK\"\n30 END\n100 PRINT \"SUB\"\n110 RETURN\n") == "SUB\nBACK\nREADY.\n",
         "ON GOSUB returns");
 
   // ---- DATA / READ / RESTORE ---------------------------------------------
@@ -250,8 +247,7 @@ int main() {
   }
 
   // ---- RND ---------------------------------------------------------------
-  check(run("10 X = INT(RND(1)*6) + 1\n20 IF X < 1 THEN 10\n30 IF X > 6 THEN 10\n40 PRINT \"OK\"\n") ==
-            "OK\nREADY.\n",
+  check(run("10 X = INT(RND(1)*6) + 1\n20 IF X < 1 THEN 10\n30 IF X > 6 THEN 10\n40 PRINT \"OK\"\n") == "OK\nREADY.\n",
         "RND stays in range");
   check(run("10 A = RND(0)\n20 B = RND(0)\n30 PRINT A = B\n") == "-1\nREADY.\n", "RND(0) repeats the last");
   {
@@ -294,8 +290,7 @@ int main() {
   }
 
   // ---- OCR compatibility: the Ahl type-in transcriptions ------------------
-  check(run("10 PRINT\n20 PRINT \"X\"\n") == "\nX\nREADY.\n",
-        "an empty line as the first line commits clean");
+  check(run("10 PRINT\n20 PRINT \"X\"\n") == "\nX\nREADY.\n", "an empty line as the first line commits clean");
   check(run("10 PRI \"HI\"\n") == "HI\nREADY.\n", "PRI is PRINT");
   check(run("10 GOT 30\n20 PRI \"NO\"\n30 PRI \"YES\"\n") == "YES\nREADY.\n", "GOT is GOTO");
   check(run("10 PRI \"A\" \\ PRI \"B\"\n") == "A\nB\nREADY.\n", "backslash separates statements");
@@ -305,22 +300,21 @@ int main() {
   check(run("10 REM USE A \\ HERE\n20 PRI \"DONE\"\n") == "DONE\nREADY.\n", "the rewrite survives REM lines");
 
   // ---- IF ... THEN ... ELSE ------------------------------------------------
-  check(run("10 IF 1 THEN 30 ELSE 40\n20 PRINT \"NO\"\n30 PRINT \"YES\"\n40 PRINT \"END\"\n")
-        == "YES\nEND\nREADY.\n", "true IF takes the THEN line number");
-  check(run("10 IF 0 THEN 30 ELSE 40\n20 PRINT \"NO\"\n30 PRINT \"NO\"\n40 PRINT \"YES\"\n")
-        == "YES\nREADY.\n", "false IF takes the ELSE line number");
-  check(run("10 IF 1 THEN PRINT \"A\" ELSE PRINT \"B\"\n20 PRINT \"C\"\n")
-        == "A\nC\nREADY.\n", "true IF skips the ELSE clause");
-  check(run("10 IF 0 THEN PRINT \"A\" ELSE PRINT \"B\"\n20 PRINT \"C\"\n")
-        == "B\nC\nREADY.\n", "false IF runs the ELSE clause");
+  check(run("10 IF 1 THEN 30 ELSE 40\n20 PRINT \"NO\"\n30 PRINT \"YES\"\n40 PRINT \"END\"\n") == "YES\nEND\nREADY.\n",
+        "true IF takes the THEN line number");
+  check(run("10 IF 0 THEN 30 ELSE 40\n20 PRINT \"NO\"\n30 PRINT \"NO\"\n40 PRINT \"YES\"\n") == "YES\nREADY.\n",
+        "false IF takes the ELSE line number");
+  check(run("10 IF 1 THEN PRINT \"A\" ELSE PRINT \"B\"\n20 PRINT \"C\"\n") == "A\nC\nREADY.\n",
+        "true IF skips the ELSE clause");
+  check(run("10 IF 0 THEN PRINT \"A\" ELSE PRINT \"B\"\n20 PRINT \"C\"\n") == "B\nC\nREADY.\n",
+        "false IF runs the ELSE clause");
 
   // ---- FOR slot reuse: a loop abandoned by GOTO dies when re-entered ------
-  check(run("10 FOR I=1 TO 20\n20 IF I>3 THEN 50\n30 NEXT I\n50 PRINT I\n")
-        == " 4\nREADY.\n", "GOTO out of a FOR does not leak its slot");
+  check(run("10 FOR I=1 TO 20\n20 IF I>3 THEN 50\n30 NEXT I\n50 PRINT I\n") == " 4\nREADY.\n",
+        "GOTO out of a FOR does not leak its slot");
 
   // ---- implicit arrays take their shape from the first reference ----------
-  check(run("10 A(3,4)=7\n20 PRINT A(3,4)\n") == " 7\nREADY.\n",
-        "an implicit two-dimensional array works");
+  check(run("10 A(3,4)=7\n20 PRINT A(3,4)\n") == " 7\nREADY.\n", "an implicit two-dimensional array works");
   check(run("10 A(11,1)=7\n20 PRINT A(11,1)\n") == "?SUBSCRIPT OUT OF RANGE IN 10\nREADY.\n",
         "an implicit array still holds 0..10 per dimension");
 
@@ -367,8 +361,7 @@ int main() {
     in.load("10 PRINT \"LAST WINS\"\n10 PRINT \"FIRST WINS\"\n");
     in.run();
     (void)in.pump(100);
-    check(transcript(term) == "FIRST WINS\nREADY.\n", "the LAST duplicate in the source wins",
-          transcript(term));
+    check(transcript(term) == "FIRST WINS\nREADY.\n", "the LAST duplicate in the source wins", transcript(term));
   }
 
   // ---- the terminal itself ------------------------------------------------
@@ -447,10 +440,10 @@ int main() {
         check(st == Status::Finished, "PRIMES finishes");
         const std::string out = transcript(term);
         check(out.find("DONE") != std::string::npos, "PRIMES prints DONE", out);
-        check(out.find(" 2 ") != std::string::npos && out.find(" 97") != std::string::npos,
-              "PRIMES finds the primes", out);
-        check(out.find(" 4 ") == std::string::npos && out.find(" 9 ") == std::string::npos,
-              "PRIMES skips composites", out);
+        check(out.find(" 2 ") != std::string::npos && out.find(" 97") != std::string::npos, "PRIMES finds the primes",
+              out);
+        check(out.find(" 4 ") == std::string::npos && out.find(" 9 ") == std::string::npos, "PRIMES skips composites",
+              out);
       }
     }
   }

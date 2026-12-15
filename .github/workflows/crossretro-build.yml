@@ -1,0 +1,231 @@
+# FORK CHANGE (CrossRetro): CrossRetro's own build and release workflow.
+#
+# Every push to crossretro/main (and every pull request into it) runs the host
+# tests and builds the four X4 Pro images; the images are kept as the run's
+# artifacts for 14 days, so any commit can be tried without a local build.
+#
+# Pushing a tag that starts with v (for example v1.17.1-alpha.1) does the same
+# and then publishes a GitHub release with the images attached. The tag is the
+# version: it is written into [crossretro] version before building, so the
+# compiled CROSSPOINT_VERSION always equals the tag and a device that installs
+# the release stops being offered it. The tag must start with three numbers
+# (OtaUpdater reads major.minor.patch); bump the patch for every release.
+#
+# What a release carries, and why each name matters:
+#   firmware.bin, firmware-pet.bin, firmware-plain.bin, firmware-both.bin
+#       the app images the over-the-air updater fetches; each image asks for
+#       its own name (src/network/FirmwareBoardTag.h)
+#   crossretro-<version>-x4pro-<image>-full.bin
+#       bootloader + partition table + app, for a first install over USB at 0x0
+#
+# This replaces nothing upstream: scripts_local/ship.sh is CrossPlay's
+# maintainer script and publishes to ma-r-s/crossplay. Do not run it here.
+name: CrossRetro build
+
+on:
+  push:
+    branches: [crossretro/main]
+    tags: ["v*"]
+  pull_request:
+    branches: [crossretro/main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crossretro-build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Host tests (CrossRetro's suites and the repo-wide guards)
+        run: |
+          set -e
+          failed=""
+          for suite in artpack apple2 basic zmachine pet quest docsclaims nodash forkguard backgesture chromeguard brand checksh homeshelf release; do
+            echo "::group::$suite"
+            if bash "host-tests/$suite/run.sh"; then :; else failed="$failed $suite"; fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
+
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: quest
+            env: gh_release_x4pro
+            asset: firmware.bin
+          - image: pet
+            env: gh_release_x4pro_pet
+            asset: firmware-pet.bin
+          - image: plain
+            env: gh_release_x4pro_plain
+            asset: firmware-plain.bin
+          - image: both
+            env: gh_release_x4pro_both
+            asset: firmware-both.bin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core and esptool
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          # The same pins release.yml carries: platform-espressif32's builder
+          # imports these and its own penv bootstrap does not reliably add them.
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0" "esptool>=5.0"
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Pin pioarduino core inside the platform penv
+        env:
+          PIO_ENV: ${{ matrix.env }}
+        run: |
+          set -euo pipefail
+          pio pkg install -e "$PIO_ENV"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+
+      - name: Set the version
+        id: version
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME must be v<major>.<minor>.<patch>, optionally with a suffix (v1.17.1-alpha.1)"
+              exit 1
+            fi
+          else
+            BASE="$(sed -n '/^\[crossretro\]/,/^\[/{s/^version = //p}' platformio.ini)"
+            VERSION="${BASE}-dev.${GITHUB_SHA::7}"
+          fi
+          python3 - "$VERSION" <<'EOF'
+          import re, sys
+          path = "platformio.ini"
+          text = open(path, encoding="utf-8").read()
+          new, n = re.subn(r"(?m)^(\[crossretro\]\s*\nversion = ).*$", lambda m: m.group(1) + sys.argv[1], text)
+          if n != 1:
+              sys.exit("could not find [crossretro] version in platformio.ini")
+          open(path, "w", encoding="utf-8").write(new)
+          EOF
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building CrossRetro $VERSION"
+
+      - name: Build ${{ matrix.env }}
+        run: pio run -e ${{ matrix.env }} -j2
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          B=".pio/build/${{ matrix.env }}"
+          mkdir -p dist
+          cp "$B/firmware.bin" "dist/${{ matrix.asset }}"
+          python3 -m esptool --chip esp32s3 merge-bin --format raw \
+            -o "dist/crossretro-$VERSION-x4pro-${{ matrix.image }}-full.bin" \
+            -fm keep -fs keep -ff keep \
+            0x0     "$B/bootloader.bin" \
+            0x8000  "$B/partitions.bin" \
+            0x10000 "$B/firmware.bin"
+          cp "$B/firmware.elf" "dist/crossretro-$VERSION-x4pro-${{ matrix.image }}.elf"
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crossretro-x4pro-${{ matrix.image }}
+          path: dist/*
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [host-tests, firmware]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          PREV="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          {
+            echo "CrossRetro $VERSION for the Xteink X4 Pro."
+            echo
+            echo "## Which file"
+            echo
+            echo "| Image | First install over USB | Over-the-air update |"
+            echo "| --- | --- | --- |"
+            echo "| Reading Quest and the Game Boy | \`crossretro-$VERSION-x4pro-quest-full.bin\` | \`firmware.bin\` |"
+            echo "| PET and the Game Boy | \`crossretro-$VERSION-x4pro-pet-full.bin\` | \`firmware-pet.bin\` |"
+            echo "| Neither companion, with the Game Boy | \`crossretro-$VERSION-x4pro-plain-full.bin\` | \`firmware-plain.bin\` |"
+            echo "| Reading Quest and PET, no Game Boy | \`crossretro-$VERSION-x4pro-both-full.bin\` | \`firmware-both.bin\` |"
+            echo
+            echo "Flash a \`-full.bin\` at 0x0 for a first install (README, Install it). A device already on CrossRetro"
+            echo "finds the update in Settings and stays on the image it runs. Reading Quest's and PET's art is"
+            echo "downloaded on the device from the \`art-1\` release."
+            echo
+            if [ -n "$PREV" ]; then
+              echo "## Changes since $PREV"
+              echo
+              git log --no-merges --format='- %s' "$PREV..$GITHUB_REF_NAME"
+            else
+              echo "## Changes"
+              echo
+              echo "The first CrossRetro release."
+            fi
+          } > notes.md
+          cat notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "CrossRetro ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md \
+            --verify-tag

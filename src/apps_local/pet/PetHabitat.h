@@ -2,9 +2,9 @@
 
 #include <algorithm>
 
-#include "PetDashboard.h"
 #include "../ui/ToyboxIcons.h"
 #include "PetCompanionData.h"
+#include "PetDashboard.h"
 #include "PetDecorationInk.h"
 #include "PetFarewell.h"
 #include "PetHabitatData.h"
@@ -419,7 +419,8 @@ inline void habitatFigures(toybox::Screen& screen, const Model& m, fui::Rect are
       const unsigned age = unsigned(pet::stage(p.readingSeconds)), species = unsigned(p.species);
       const unsigned fallback = age ? 3 + species * 16 + (age - 1) * 4 : species;
       if (!(m.art.draw && m.art.draw(m.art.context, target, picture, fallback, false))) {
-        static constexpr const freeink::Icon* icons[] = {&icon_cat_nature_32, &pet_extra_moon_64, &pet_extra_reading_flame_64};
+        static constexpr const freeink::Icon* icons[] = {&icon_cat_nature_32, &pet_extra_moon_64,
+                                                         &pet_extra_reading_flame_64};
         petdash::icon(screen, picture, *icons[species]);
       }
     }

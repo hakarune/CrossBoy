@@ -1,10 +1,10 @@
-#include "PetStrings.h"
 #include <ctime>
 
 #include "PetReading.h"
-#include "kit/PageIndicator.h"
 #include "PetReferenceIcons.h"
 #include "PetSimpleScreens.h"
+#include "PetStrings.h"
+#include "kit/PageIndicator.h"
 
 namespace petui {
 using namespace widget;
@@ -16,8 +16,8 @@ void endedDate(char* out, size_t bytes, int64_t timestamp, petdate::Order order,
     std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_MEMORY_DATE_UNKNOWN));
     return;
   }
-  petdate::format(out, bytes, unsigned(date.tm_mday), unsigned(date.tm_mon + 1), unsigned(date.tm_year + 1900),
-                     order, compact);
+  petdate::format(out, bytes, unsigned(date.tm_mday), unsigned(date.tm_mon + 1), unsigned(date.tm_year + 1900), order,
+                  compact);
 }
 }  // namespace
 
@@ -26,7 +26,8 @@ void lifeAge(char* out, size_t bytes, const pet::LifeRecord& life) {
   if (!life.ageKnown) {
     std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_LIFE_AGE_UNKNOWN));
   } else {
-    std::snprintf(out, bytes, life.ageDays == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS), unsigned(life.ageDays));
+    std::snprintf(out, bytes, life.ageDays == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS),
+                  unsigned(life.ageDays));
   }
 }
 void lifeButton(toybox::Screen& s, Work& w, fui::Rect r, const char* label, fui::ActionId action, bool primary = false,
@@ -99,21 +100,24 @@ void lifeDetailCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   actionsurface::panel(s, status);
   const int lineH = 24;
   const int y = status.y + std::max(6, (int(status.height) - lineH * 2 - 4) / 2);
-  simple::copy(s, rect(status.x + 12, y, status.width - 24, lineH),
-               life.reason == pet::LifeStatus::Lost ? PET_TR(PSTR_PET_LIFE_REASON_LOST) : PET_TR(PSTR_PET_LIFE_REASON_RETIRED),
-               true, fui::TextAlign::Center, false, 1, 4);
+  simple::copy(
+      s, rect(status.x + 12, y, status.width - 24, lineH),
+      life.reason == pet::LifeStatus::Lost ? PET_TR(PSTR_PET_LIFE_REASON_LOST) : PET_TR(PSTR_PET_LIFE_REASON_RETIRED),
+      true, fui::TextAlign::Center, false, 1, 4);
   endedDate(w.secondary, sizeof(w.secondary), life.endedAt, m.dateOrder, false);
   std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_LIFE_ENDED_ON), w.secondary);
   simple::copy(s, rect(status.x + 12, y + lineH + 4, status.width - 24, lineH), w.label, false, fui::TextAlign::Center,
                false, 1, 3);
   lifeButton(s, w, rect(r.x, r.bottom() - CONTROL_HEIGHT, r.width, CONTROL_HEIGHT),
-             m.lifeReturn == pet::View::Album ? PET_TR(PSTR_PET_BACK_ALBUM) : PET_TR(PSTR_PET_BACK_HISTORY), Back, true);
+             m.lifeReturn == pet::View::Album ? PET_TR(PSTR_PET_BACK_ALBUM) : PET_TR(PSTR_PET_BACK_HISTORY), Back,
+             true);
 }
 }  // namespace
 void lifeDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;
   const bool wide = r.width > r.height;
-  simple::copy(s, rect(r.x, r.y, r.width, 40), PET_TR(PSTR_PET_PREVIOUS_LIVES), true, fui::TextAlign::Left, false, 1, 0);
+  simple::copy(s, rect(r.x, r.y, r.width, 40), PET_TR(PSTR_PET_PREVIOUS_LIVES), true, fui::TextAlign::Left, false, 1,
+               0);
   if (m.view == pet::View::Retire) {
     actionsurface::panel(s, rect(r.x, r.y + 60, r.width, wide ? 126 : 220));
     prose(s, rect(r.x + 16, r.y + 76, r.width - 32, wide ? 94 : 188), PET_TR(PSTR_PET_RETIRE_HELP), 7);

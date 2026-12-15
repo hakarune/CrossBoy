@@ -131,6 +131,7 @@ uint8_t topOf(const Board& board, const int place) {
 }
 
 int runLength(const Board& board, const int cascade) {
+  if (cascade < 0 || cascade >= kCascades) return 0;  // FORK CHANGE (CrossRetro): bound for cppcheck
   const int h = board.heights[cascade];
   if (h == 0) return 0;
   int n = 1;

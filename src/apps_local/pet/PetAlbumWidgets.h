@@ -1,12 +1,12 @@
 #pragma once
 
-#include "PetStrings.h"
-#include "PetReading.h"
 #include "PetActionSurface.h"
 #include "PetAlbum.h"
+#include "PetReading.h"
 #include "PetReadingStatus.h"
 #include "PetReferenceIcons.h"
 #include "PetRoomBackground.h"
+#include "PetStrings.h"
 
 namespace petui {
 namespace albumwidget {
@@ -115,7 +115,8 @@ inline void memoryReading(char* out, size_t bytes, const pet::Profile& p, unsign
     std::snprintf(out, bytes, "%s", PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN));
     return;
   }
-  std::snprintf(out, bytes, PET_TR(PSTR_PET_MEMORY_ACCUMULATED), static_cast<unsigned long long>(p.momentReading[id] / 60));
+  std::snprintf(out, bytes, PET_TR(PSTR_PET_MEMORY_ACCUMULATED),
+                static_cast<unsigned long long>(p.momentReading[id] / 60));
 }
 inline unsigned memoryAt(const pet::Profile& p, unsigned ordinal) {
   uint8_t ids[MEMORY_COUNT];
@@ -177,8 +178,9 @@ inline void memoryCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, 
   if (owned)
     memoryHeading(w.label, sizeof(w.label), *m.profile, id, m.dateOrder);
   else
-    std::snprintf(w.label, sizeof(w.label), "%s",
-                  memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_UNRECORDED) : PET_TR(PSTR_PET_MEMORY_UPCOMING));
+    std::snprintf(
+        w.label, sizeof(w.label), "%s",
+        memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_UNRECORDED) : PET_TR(PSTR_PET_MEMORY_UPCOMING));
   const int headingH = s.target().measureText(3, w.label, {}).width > r.width - 14 ? 2 * s.target().lineHeight(3) : 22;
   text(s, rect(r.x + 7, r.y + 4, r.width - 14, headingH), w.label, 3, inverse, fui::TextAlign::Center);
   const int imageHeight = std::max(28, std::min((int(r.width) - 12) / 2 + 10, int(r.height) - 124) - (headingH - 22));
@@ -193,9 +195,9 @@ inline void memoryCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, 
   if (owned)
     memoryReading(w.label, sizeof(w.label), *m.profile, id);
   else
-    std::snprintf(
-        w.label, sizeof(w.label), "%s",
-        memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT));
+    std::snprintf(w.label, sizeof(w.label), "%s",
+                  memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN)
+                                                   : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT));
   const int minutesY = compact ? r.bottom() - 27 : image.bottom() + 8;
   text(s, rect(r.x + 8, minutesY, r.width - 16, 21), w.label, 3, inverse, fui::TextAlign::Center);
   const int titleY = compact ? image.bottom() + 4 : minutesY + 31;

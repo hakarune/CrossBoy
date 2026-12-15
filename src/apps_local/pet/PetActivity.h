@@ -2,14 +2,14 @@
 #include <atomic>
 
 #include "../../activities/Activity.h"
-#include "PetReading.h"
-#include "kit/SdBitmapPack.h"
-#include "kit/SectionNavigation.h"
 #include "PetPendingTap.h"
+#include "PetReading.h"
 #include "PetReadingTimeline.h"
 #include "PetScreens.h"
 #include "PetSleepAnimation.h"
 #include "PetStore.h"
+#include "kit/SdBitmapPack.h"
+#include "kit/SectionNavigation.h"
 
 class PetActivity final : public Activity {
  public:
@@ -20,7 +20,6 @@ class PetActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool skipLoopDelay() override { return loading; }
-
 
  private:
   // Reused source sprites in PSRAM, not a display buffer; released with each pack on exit.

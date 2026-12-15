@@ -19,8 +19,7 @@ class MappedInputManager;
 
 class BasicActivity final : public Activity {
  public:
-  BasicActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("BASIC", renderer, mappedInput) {}
+  BasicActivity(GfxRenderer& renderer, MappedInputManager& mappedInput) : Activity("BASIC", renderer, mappedInput) {}
   ~BasicActivity() override;
 
   static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);

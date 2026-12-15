@@ -1,7 +1,7 @@
 #pragma once
 
-#include "PetStrings.h"
 #include "PetScreens.h"
+#include "PetStrings.h"
 
 namespace petui {
 // Needs retain their existing advice and actions ahead of companion flavour.

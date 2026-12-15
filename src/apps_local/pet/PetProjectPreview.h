@@ -1,8 +1,8 @@
 #pragma once
 
-#include "PetStrings.h"
 #include "PetCatalogView.h"
 #include "PetReferenceIcons.h"
+#include "PetStrings.h"
 #include "PetWidgets.h"
 
 namespace petui {
@@ -64,8 +64,9 @@ inline void projectPreview(toybox::Screen& s, const Model& m, Work& w, fui::Rect
   const int divider = image.right() + 12;
   s.target().line({int16_t(divider), int16_t(detail.y + 10)}, {int16_t(divider), int16_t(detail.bottom() - 10)}, 1,
                   ink);
-  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
-                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId slots[] = {
+      petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+      petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   const int left = divider + 12, width = detail.right() - left - 10, top = detail.y + 8;
   text(s, rect(left, top, width, 22), petstr::get(slots[slot]), 3);
   if (placed) {
@@ -96,7 +97,8 @@ inline void projectPreview(toybox::Screen& s, const Model& m, Work& w, fui::Rect
           : !pet::projectRemaining(w.previewProfile) ? PET_TR(PSTR_PET_PROJECT_CAN_GET)
                                                      : w.label,
           1);
-    if (!current) prose(s, rect(note.x, note.y + 23, note.width, note.height - 23), PET_TR(PSTR_PET_PREVIEW_NO_CHANGE), 4);
+    if (!current)
+      prose(s, rect(note.x, note.y + 23, note.width, note.height - 23), PET_TR(PSTR_PET_PREVIEW_NO_CHANGE), 4);
   }
   const auto apply =
       wide ? rect(detail.x, room.bottom() - 46, detail.width, 46) : rect(r.x, r.bottom() - 116, r.width, 54);

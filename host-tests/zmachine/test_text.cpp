@@ -14,13 +14,13 @@ namespace {
 int checks = 0;
 int failures = 0;
 
-#define CHECK(condition)                                             \
-  do {                                                               \
-    ++checks;                                                        \
-    if (!(condition)) {                                              \
-      ++failures;                                                    \
+#define CHECK(condition)                                               \
+  do {                                                                 \
+    ++checks;                                                          \
+    if (!(condition)) {                                                \
+      ++failures;                                                      \
       std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition); \
-    }                                                                \
+    }                                                                  \
   } while (0)
 
 struct Host final : zmachine::SaveHost {
@@ -64,7 +64,7 @@ void testPrintAndAlphabets() {
   runner.story.data[0x402] = 0;
   runner.story.data[0x403] = 42;  // global 1: score
   runner.story.data[0x404] = 0;
-  runner.story.data[0x405] = 7;  // global 2: moves
+  runner.story.data[0x405] = 7;    // global 2: moves
   runner.story.data[0x01] = 0x02;  // flags 1 bit 1: a time game
   zmtest::Code code(runner.story.data, zmtest::kCode, 3);
   code.op0(0x02);
@@ -112,7 +112,7 @@ void testDictionaryAndTokens() {
   runner.story.data[0x720] = 8;   // parse buffer maximum words
   zmtest::Code code(runner.story.data, zmtest::kCode, 3);
   code.var(0x04, {0, 0}, {0x700, 0x720});  // sread
-  code.op0(0x0A);                           // quit
+  code.op0(0x0A);                          // quit
   code.finish();
   zmtest::finishStory(runner.story, zmtest::kCode);
   CHECK(runner.load());
@@ -189,7 +189,7 @@ void testTokeniseFlagAppendsAndLeavesUnknownAlone() {
 
 void testV3TextBufferFitsItsLengthByte() {
   Runner runner(3);
-  runner.story.data[0x700] = 6;  // room for five letters and the terminator
+  runner.story.data[0x700] = 6;     // room for five letters and the terminator
   runner.story.data[0x707] = 0xA5;  // the byte just past the buffer must survive
   runner.story.data[0x720] = 8;
   zmtest::Code code(runner.story.data, zmtest::kCode, 3);
@@ -220,9 +220,9 @@ void testSeparatorsAreTokens() {
   CHECK(runner.machine.submitLine("look, north.") == zmachine::RunStatus::Quit);
   CHECK(runner.machine.peek(0x721) == 4);
   CHECK(runner.machine.peekWord(0x722) == 0x514);  // look: third entry
-  CHECK(runner.machine.peek(0x726) == 0x0000);  // the comma is a separator, not a dictionary word
+  CHECK(runner.machine.peek(0x726) == 0x0000);     // the comma is a separator, not a dictionary word
   CHECK(runner.machine.peekWord(0x72A) == 0x522);  // north: fifth entry
-  CHECK(runner.machine.peek(0x72E) == 0x0000);  // the full stop
+  CHECK(runner.machine.peek(0x72E) == 0x0000);     // the full stop
   CHECK(runner.machine.peek(0x724) == 4);
   CHECK(runner.machine.peek(0x725) == 1);
   CHECK(runner.machine.peek(0x728) == 1);
@@ -255,7 +255,7 @@ void testV5ObjectNamesAndLowercaseInput() {
   code.oneSmall(0x0A, 2);  // print_obj 2
   code.op0(0x0B);
   code.var(0x04, {0, 0}, {0x700, 0x720});  // aread
-  code.store(0x10);                         // store into local 0
+  code.store(0x10);                        // store into local 0
   code.op0(0x0A);
   code.finish();
   zmtest::finishStory(runner.story, zmtest::kCode);

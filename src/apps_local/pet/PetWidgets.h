@@ -1,21 +1,21 @@
 #pragma once
 
-#include "kit/PetSdkCompat.h"
-#include "PetStrings.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
-#include "PetDashboard.h"
-#include "kit/FitText.h"
 #include "../ui/ToyboxIcons.h"
 #include "PetCareAdvice.h"
+#include "PetDashboard.h"
 #include "PetFarewell.h"
 #include "PetHabitat.h"
 #include "PetPalette.h"
 #include "PetPersonality.h"
 #include "PetReferenceIcons.h"
 #include "PetScreens.h"
+#include "PetStrings.h"
+#include "kit/FitText.h"
+#include "kit/PetSdkCompat.h"
 
 namespace petui {
 namespace widget {
@@ -217,10 +217,10 @@ inline void pager(toybox::Screen& s, Work& w, fui::Rect r, const char* label, fu
        true);
 }
 inline const freeink::Icon& objectIcon(unsigned value) {
-  static constexpr const freeink::Icon* icons[] = {&icon_cat_house_32,  &pet_extra_moon_64,       &icon_cat_house_32,
-                                                   &icon_cat_nature_32, &pet_extra_light_on_64,   &icon_cat_nature_32,
-                                                   &icon_cat_sports_32, &icon_cat_house_32,   &pet_extra_circle_dot_64,
-                                                   &icon_cat_nature_32, &icon_cat_science_32, &pet_extra_chart_64};
+  static constexpr const freeink::Icon* icons[] = {
+      &icon_cat_house_32,       &pet_extra_moon_64,  &icon_cat_house_32,   &icon_cat_nature_32,
+      &pet_extra_light_on_64,   &icon_cat_nature_32, &icon_cat_sports_32,  &icon_cat_house_32,
+      &pet_extra_circle_dot_64, &icon_cat_nature_32, &icon_cat_science_32, &pet_extra_chart_64};
   return *icons[value < 12 ? value : std::min(pet::objectSlot(value), 3u) * 3];
 }
 inline void durationMinutes(char* out, size_t size, uint64_t minutes) {
@@ -315,10 +315,11 @@ inline void creature(toybox::Screen& s, const Model& m, fui::Rect r, bool portra
 inline void object(toybox::Screen& s, const Model& m, fui::Rect r, unsigned id, bool inverse = false) {
   if (!pet::objectAvailable(id)) return;
   DecorationInk ink(s.target());
-  auto& target = inverse ? s.target() : static_cast<fui::DrawTarget&>(ink);
-  if (id < pet::OBJECT_COUNT && m.habitat.draw && m.habitat.draw(m.habitat.context, target, r, 3 + id * 2, inverse))
+  // FORK CHANGE (CrossRetro): chosen by pointer; cppcheck read the reference form as a dangling temporary.
+  fui::DrawTarget* target = inverse ? &s.target() : static_cast<fui::DrawTarget*>(&ink);
+  if (id < pet::OBJECT_COUNT && m.habitat.draw && m.habitat.draw(m.habitat.context, *target, r, 3 + id * 2, inverse))
     return;
-  if (id < 12 && m.art.draw && m.art.draw(m.art.context, target, r, 51 + id, inverse)) return;
+  if (id < 12 && m.art.draw && m.art.draw(m.art.context, *target, r, 51 + id, inverse)) return;
   icon(s, r, objectIcon(id), inverse);
 }
 inline const char* mood(const pet::Profile& p) {
@@ -437,7 +438,8 @@ inline void room(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, Palett
   if (scope.inverted()) petlight::surface(s.target(), r, paper);
   frame(s, r);
   icon(s, rect(r.x + 12, r.y + 9, 27, 27), icon_cat_places_32);
-  std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_GENERATION), static_cast<unsigned long>(p.generation));
+  std::snprintf(w.secondary, sizeof(w.secondary), PET_TR(PSTR_PET_GENERATION),
+                static_cast<unsigned long>(p.generation));
   petpixel::copyCaps(w.label, sizeof(w.label), w.secondary);
   const int genWidth = s.target().measureText(3, w.label, {}).width;
   petpixel::copyCaps(w.label, sizeof(w.label), displayName(p.name, p.species));
@@ -447,7 +449,8 @@ inline void room(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, Palett
   else
     identity(s, m, w, rect(r.x + 48, r.y + 5, r.width - 60, 22), 0);
   text(s, rect(r.x + 48, r.y + (stacked ? 51 : 28), r.width - 60, 18),
-       p.lifeStatus == pet::LifeStatus::Lost ? PET_TR(PSTR_PET_DIED_STATUS) : stageName(pet::stage(p.readingSeconds)), 3);
+       p.lifeStatus == pet::LifeStatus::Lost ? PET_TR(PSTR_PET_DIED_STATUS) : stageName(pet::stage(p.readingSeconds)),
+       3);
   habitat(s, m, r, stacked ? 72 : 47, scope.inverted());
   if (petchrome::lightHeader) {
     petlight::trimCorners(s.target(), r, scope.inverted() ? ink : paper);
@@ -528,11 +531,12 @@ inline void incubation(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) 
                 static_cast<unsigned long long>((remaining + 59) / 60));
   text(s, rect(progress.x, progress.y, progress.width, 24), w.label, 0, false, fui::TextAlign::Center);
   petdash::bar(s, rect(progress.x, progress.bottom() - 12, progress.width, 12), m.profile->readingSeconds,
-                 pet::nextStageSeconds(pet::Stage::Egg));
+               pet::nextStageSeconds(pet::Stage::Egg));
   if (!wide) {
     const auto features = rect(box.x + 18, progress.bottom() + 16, box.width - 36, 86);
-    static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_FEED, petstr::PetStrId::PSTR_PET_REST, petstr::PetStrId::PSTR_PET_MINIGAMES,
-                                      petstr::PetStrId::PSTR_PET_HEALTH_SHORT};
+    static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_FEED, petstr::PetStrId::PSTR_PET_REST,
+                                                 petstr::PetStrId::PSTR_PET_MINIGAMES,
+                                                 petstr::PetStrId::PSTR_PET_HEALTH_SHORT};
     for (int i = 0; i < 4; ++i) {
       const auto item = cell(rect(features.x, features.y + (i / 2) * 43, features.width, 37), i % 2, 2, 12);
       icon(s, rect(item.x, item.y + 7, 20, 20), pet_extra_lock_32);
@@ -610,11 +614,11 @@ inline void project(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, boo
                     static_cast<unsigned long long>((pet::projectRemaining(p) + 59) / 60));
     text(s, rect(copyX, r.y + 77, copyW, 46), w.label, completed && !hatching ? 0 : 2);
     if (hatching || !completed)
-      text(s, rect(copyX, r.y + 126, copyW, 20), hatching ? PET_TR(PSTR_PET_READING_TO_HATCH) : PET_TR(PSTR_PET_READING_FOR_GOAL),
-           3);
+      text(s, rect(copyX, r.y + 126, copyW, 20),
+           hatching ? PET_TR(PSTR_PET_READING_TO_HATCH) : PET_TR(PSTR_PET_READING_FOR_GOAL), 3);
     if (hatching) {
       petdash::bar(s, rect(r.x + 16, r.bottom() - 28, r.width - 32, 15), p.readingSeconds,
-                     pet::nextStageSeconds(pet::Stage::Egg));
+                   pet::nextStageSeconds(pet::Stage::Egg));
       return;
     }
     petdash::bar(s, rect(r.x + 16, r.bottom() - 28, r.width - 32, 15), progress.value, progress.target);

@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-#include "../../src/apps_local/sendlink/BleLinkReceiver.h"
 #include "../../src/apps_local/rss/RssCore.h"
 #include "../../src/apps_local/rss/RssDesk.h"
 #include "../../src/apps_local/rss/RssFeed.h"
+#include "../../src/apps_local/sendlink/BleLinkReceiver.h"
 
 namespace {
 

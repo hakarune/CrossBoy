@@ -1,15 +1,16 @@
-#include "PetStrings.h"
 #include <cstdlib>
 
 #include "PetPolishIcons.h"
 #include "PetSimpleScreens.h"
+#include "PetStrings.h"
 #include "PetWidgets.h"
 
 namespace petui {
 using namespace widget;
 namespace {
 const char* gameName(pet::Game game) {
-  static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_PAIRS, petstr::PetStrId::PSTR_PET_SEQUENCE, petstr::PetStrId::PSTR_PET_PUZZLE};
+  static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_PAIRS, petstr::PetStrId::PSTR_PET_SEQUENCE,
+                                               petstr::PetStrId::PSTR_PET_PUZZLE};
   return petstr::get(names[unsigned(game)]);
 }
 void dashedFrame(toybox::Screen& s, fui::Rect r, fui::Paint color, int thickness = 2) {
@@ -157,8 +158,8 @@ void stats(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool compact
     label = PET_TR(PSTR_PET_GAME_MOVES);
   }
   std::snprintf(w.label, sizeof(w.label), "%u", value);
-  statistic(s, second, label, w.label, g.kind == pet::Game::Sequence ? pet_extra_power_64 : pet_extra_cards_64, compact, pairs,
-            g.kind == pet::Game::Sequence);
+  statistic(s, second, label, w.label, g.kind == pet::Game::Sequence ? pet_extra_power_64 : pet_extra_cards_64, compact,
+            pairs, g.kind == pet::Game::Sequence);
 }
 void hint(toybox::Screen& s, fui::Rect r, const char* copy) {
   actionsurface::panel(s, r);
@@ -331,10 +332,12 @@ void games(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
                     {int16_t(r.right() - 2), int16_t(headerY + headerH / 2)}, 2, ink);
   const auto footer = rect(r.x, r.bottom() - 54, r.width, 54);
   const auto cards = rect(r.x, headerY + headerH + 4, r.width, footer.y - GAP - headerY - headerH - 4);
-  static constexpr petstr::PetStrId descriptions[] = {petstr::PetStrId::PSTR_PET_PAIRS_DESC, petstr::PetStrId::PSTR_PET_SEQUENCE_DESC,
-                                           petstr::PetStrId::PSTR_PET_PUZZLE_DESC};
-  static constexpr petstr::PetStrId difficulties[] = {petstr::PetStrId::PSTR_PET_GAME_EASY, petstr::PetStrId::PSTR_PET_GAME_MEDIUM,
-                                           petstr::PetStrId::PSTR_PET_GAME_HARD};
+  static constexpr petstr::PetStrId descriptions[] = {petstr::PetStrId::PSTR_PET_PAIRS_DESC,
+                                                      petstr::PetStrId::PSTR_PET_SEQUENCE_DESC,
+                                                      petstr::PetStrId::PSTR_PET_PUZZLE_DESC};
+  static constexpr petstr::PetStrId difficulties[] = {petstr::PetStrId::PSTR_PET_GAME_EASY,
+                                                      petstr::PetStrId::PSTR_PET_GAME_MEDIUM,
+                                                      petstr::PetStrId::PSTR_PET_GAME_HARD};
   for (int i = 0; i < 3; ++i) {
     const auto box = cell(cards, i, 3, 7);
     const bool inverse = button(s, w, box, "", SelectGame, i, int(m.selectedGame) == i);
@@ -480,8 +483,8 @@ void gameBenefits(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool 
       std::snprintf(w.label, sizeof(w.label), "%+d", n ? -20 : gain);
       simple::copy(s, rect(box.x + side + 12, box.y + 3, box.width - side - 18, compact ? 28 : 30), w.label, true,
                    fui::TextAlign::Center, false, 1, compact ? 3 : 0);
-      simple::copy(s, rect(box.x + 4, box.bottom() - 26, box.width - 8, 22), n ? PET_TR(PSTR_PET_ENERGY) : PET_TR(PSTR_PET_JOY),
-                   false, fui::TextAlign::Center, false, 1, 3);
+      simple::copy(s, rect(box.x + 4, box.bottom() - 26, box.width - 8, 22),
+                   n ? PET_TR(PSTR_PET_ENERGY) : PET_TR(PSTR_PET_JOY), false, fui::TextAlign::Center, false, 1, 3);
     }
   } else {
     actionsurface::panel(s, rect(r.x, r.y, r.width, height));
@@ -506,8 +509,9 @@ void gamesPanel(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int detailLeft = sidebar + 16;
   const auto footer =
       rect(wide ? r.x + detailLeft : r.x, r.bottom() - footerH, wide ? r.width - detailLeft : r.width, footerH);
-  static constexpr petstr::PetStrId difficulties[] = {petstr::PetStrId::PSTR_PET_GAME_EASY, petstr::PetStrId::PSTR_PET_GAME_MEDIUM,
-                                           petstr::PetStrId::PSTR_PET_GAME_HARD};
+  static constexpr petstr::PetStrId difficulties[] = {petstr::PetStrId::PSTR_PET_GAME_EASY,
+                                                      petstr::PetStrId::PSTR_PET_GAME_MEDIUM,
+                                                      petstr::PetStrId::PSTR_PET_GAME_HARD};
   const auto tabs = wide ? rect(r.x, r.y, sidebar, r.height) : rect(r.x, r.y, r.width, 80);
   const int tabHeight = (int(tabs.height) - 12) / 3;
   for (int i = 0; i < 3; ++i) {
@@ -530,8 +534,8 @@ void gamesPanel(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   gameBenefits(s, m, w, rect(detail.x, detail.y + descriptionH + 4, detail.width, detail.height - descriptionH - 4),
                wide);
   inlinecatalog::control(s, w, footer,
-                         offer == GameOffer::Blocked ? PET_TR(PSTR_PET_GAME_CARE_FIRST) : PET_TR(PSTR_PET_START_GAME), BeginGame,
-                         0, true, offer != GameOffer::Blocked);
+                         offer == GameOffer::Blocked ? PET_TR(PSTR_PET_GAME_CARE_FIRST) : PET_TR(PSTR_PET_START_GAME),
+                         BeginGame, 0, true, offer != GameOffer::Blocked);
 }
 void play(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& g = *m.game;
@@ -578,13 +582,13 @@ void play(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   }
   inlinecatalog::control(s, w, rect(footer.x, footer.y, 92, footer.height), PET_TR(PSTR_PET_GAME_MENU), Back);
   if (collect)
-    prose(s, rect(r.x, footer.y - (wide ? 52 : 30), wide ? left : r.width, wide ? 48 : 24), PET_TR(PSTR_PET_GAME_CLAIM_HINT),
-          wide ? 2 : 1);
+    prose(s, rect(r.x, footer.y - (wide ? 52 : 30), wide ? left : r.width, wide ? 48 : 24),
+          PET_TR(PSTR_PET_GAME_CLAIM_HINT), wide ? 2 : 1);
   const auto primary = rect(footer.x + 92 + UI_GAP, footer.y, footer.width - 92 - UI_GAP, footer.height);
   switch (g.phase) {
     case pet::GamePhase::Finished:
-      inlinecatalog::control(s, w, primary, collect ? PET_TR(PSTR_PET_GAME_COLLECT) : PET_TR(PSTR_PET_GAME_VIEW_RESULT), GameDone,
-                             0, true);
+      inlinecatalog::control(s, w, primary, collect ? PET_TR(PSTR_PET_GAME_COLLECT) : PET_TR(PSTR_PET_GAME_VIEW_RESULT),
+                             GameDone, 0, true);
       break;
     case pet::GamePhase::RoundComplete:
       inlinecatalog::control(s, w, primary, PET_TR(PSTR_PET_GAME_NEXT_ROUND), GameNext, 0, true);
@@ -599,9 +603,9 @@ void play(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
       if (g.kind == pet::Game::Puzzle)
         inlinecatalog::control(s, w, primary, PET_TR(PSTR_PET_GAME_RESTART), GameReset, 0, true);
       else
-        inlinecatalog::control(s, w, primary,
-                               g.kind == pet::Game::Sequence ? PET_TR(PSTR_PET_SEQUENCE_FILL) : PET_TR(PSTR_PET_CONTINUE),
-                               GameNext, 0, true, g.kind == pet::Game::Pairs && g.second != 255);
+        inlinecatalog::control(
+            s, w, primary, g.kind == pet::Game::Sequence ? PET_TR(PSTR_PET_SEQUENCE_FILL) : PET_TR(PSTR_PET_CONTINUE),
+            GameNext, 0, true, g.kind == pet::Game::Pairs && g.second != 255);
       break;
   }
 }

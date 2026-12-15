@@ -1,7 +1,7 @@
 #pragma once
 
-#include "PetStrings.h"
 #include "PetReadingStatus.h"
+#include "PetStrings.h"
 
 namespace petui {
 namespace widget {
@@ -22,7 +22,9 @@ inline void growth(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool
     text(s, rect(left, r.y + 3, r.right() - left - right, expanded ? 28 : 24), PET_TR(PSTR_PET_GROWTH_ADULT),
          expanded ? 0 : 3, false, fui::TextAlign::Left, expanded);
     prose(s, rect(left, r.y + 27, r.right() - left - right, r.height - 30),
-          pet::collectionComplete(*m.profile) ? PET_TR(PSTR_PET_GROWTH_SUPPLIES_SHORT) : PET_TR(PSTR_PET_GROWTH_ADULT_HELP), 2);
+          pet::collectionComplete(*m.profile) ? PET_TR(PSTR_PET_GROWTH_SUPPLIES_SHORT)
+                                              : PET_TR(PSTR_PET_GROWTH_ADULT_HELP),
+          2);
     if (right > 8) icon(s, rect(r.right() - 50, r.y + 12, 34, 34), pet_extra_trophy_64);
     return;
   }
@@ -38,7 +40,7 @@ inline void growth(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool
   else
     text(s, rect(left, r.y + 23, r.right() - left - 10, 22), w.label, 3);
   petdash::bar(s, rect(left, r.bottom() - (expanded ? 15 : 9), r.right() - left - 10, 7),
-                 m.profile->readingSeconds - pet::stageStart(age), pet::nextStageSeconds(age) - pet::stageStart(age));
+               m.profile->readingSeconds - pet::stageStart(age), pet::nextStageSeconds(age) - pet::stageStart(age));
 }
 inline void readingBar(toybox::Screen& s, fui::Rect r, uint64_t value, uint64_t target, bool inverse) {
   const auto bar = rect(r.x + 10, r.bottom() - 16, r.width - 20, 8);
@@ -57,7 +59,8 @@ inline void collection(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) 
   };
   if (r.height < 150 || r.width < 300) {
     petlight::outline(s.target(), r, inverse ? paper : ink, petpixel::kBorder);
-    text(s, rect(r.x + 8, r.y + 3, r.width - 16, 24), PET_TR(PSTR_PET_COLLECTION_TITLE), 3, inverse, fui::TextAlign::Center);
+    text(s, rect(r.x + 8, r.y + 3, r.width - 16, 24), PET_TR(PSTR_PET_COLLECTION_TITLE), 3, inverse,
+         fui::TextAlign::Center);
     drawTrophy(rect(r.x + 8, r.y + 34, 88, std::min(70, int(r.height) - 63)));
     std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_COLLECTION_COUNT), pet::ownedCount(*m.profile),
                   pet::CATALOG_COUNT);
@@ -97,8 +100,8 @@ inline void objective(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto content = rect(r.x + 12, r.y + 9, r.width - 24, r.height - 34);
   const auto image = rect(content.x, content.y + (content.height - side) / 2, side, side);
   const int copyX = image.right() + 12, copyW = r.right() - copyX - 12;
-  cardCopy(s, rect(copyX, content.y, copyW, content.height - 30), egg ? PET_TR(PSTR_PET_HATCH_GOAL) : objectName(p.project),
-           inverse, 3, fui::TextAlign::Left);
+  cardCopy(s, rect(copyX, content.y, copyW, content.height - 30),
+           egg ? PET_TR(PSTR_PET_HATCH_GOAL) : objectName(p.project), inverse, 3, fui::TextAlign::Left);
   if (egg)
     art(s, m, image, unsigned(p.species), speciesIcon(p.species), false, inverse);
   else
@@ -108,8 +111,8 @@ inline void objective(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   if (ready)
     std::snprintf(w.label, sizeof(w.label), "%s", PET_TR(PSTR_PET_READY_SHORT));
   else
-    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_PROJECT_FRACTION), static_cast<unsigned long long>(value / 60),
-                  static_cast<unsigned long long>(target / 60));
+    std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_PROJECT_FRACTION),
+                  static_cast<unsigned long long>(value / 60), static_cast<unsigned long long>(target / 60));
   text(s, rect(copyX, content.bottom() - 27, copyW, 27), w.label, 0, inverse, fui::TextAlign::Left);
   readingBar(s, r, value, target, inverse);
 }

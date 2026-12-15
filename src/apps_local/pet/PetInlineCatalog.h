@@ -1,10 +1,10 @@
 #pragma once
 
-#include "PetStrings.h"
-#include "kit/FitText.h"
 #include "PetActionSurface.h"
 #include "PetCatalogView.h"
+#include "PetStrings.h"
 #include "PetWidgets.h"
+#include "kit/FitText.h"
 
 namespace petui::inlinecatalog {
 using namespace widget;
@@ -86,8 +86,9 @@ inline void projectCard(toybox::Screen& s, const Model& m, Work& w, fui::Rect r)
 inline void home(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;
   const bool unlocked = pet::homeUnlocked(p);
-  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
-                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId slots[] = {
+      petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+      petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   if (!unlocked) {
     copy(s, rect(r.x, r.y + 4, r.width, 94), PET_TR(PSTR_PET_HOME_LOCKED), false, 4);
     control(s, w, rect(r.x, r.bottom() - 44, r.width, 44), PET_TR(PSTR_PET_CONTINUE_READING), Read, 0, true);
@@ -122,8 +123,9 @@ inline void home(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   }
   const bool trophy = pet::collectionComplete(p);
   control(s, w, wide ? rect(categories.x, footer.y, categories.width, footer.height) : footer,
-          trophy ? PET_TR(PSTR_PET_COLLECTION_OPEN) : PET_TR(PSTR_PET_DECORATE_HOME), trophy ? OpenCollection : OpenProjects,
-          pet::collectionComplete(p) ? int(pet::objectSlot(p.project)) : 4, true);
+          trophy ? PET_TR(PSTR_PET_COLLECTION_OPEN) : PET_TR(PSTR_PET_DECORATE_HOME),
+          trophy ? OpenCollection : OpenProjects, pet::collectionComplete(p) ? int(pet::objectSlot(p.project)) : 4,
+          true);
 }
 inline void preview(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, unsigned item) {
   const auto& p = *m.profile;
@@ -176,11 +178,12 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int rowGap = wide ? GAP : UI_GAP, gridGap = UI_GAP;
   const int footerH = wide ? COMPACT_HEIGHT : CONTROL_HEIGHT;
   const unsigned slot = unsigned(std::clamp(m.projectSlot, 0, 3));
-  static constexpr petstr::PetStrId slots[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
-                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId slots[] = {
+      petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+      petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   for (unsigned n = 0; n < pet::SLOT_COUNT; ++n)
-    control(s, w, cell(rect(r.x, r.y, r.width, controlH), int(n), 4, GAP), petstr::get(slots[n]), SelectCategory, int(n),
-            n == slot);
+    control(s, w, cell(rect(r.x, r.y, r.width, controlH), int(n), 4, GAP), petstr::get(slots[n]), SelectCategory,
+            int(n), n == slot);
   for (unsigned n = 0; n < 2; ++n) {
     std::snprintf(w.label, sizeof(w.label), n ? PET_TR(PSTR_PET_CATALOG_UNOWNED) : PET_TR(PSTR_PET_CATALOG_OWNED),
                   catalogCount(p, slot, CatalogFilter(n)));
@@ -199,7 +202,8 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     preview(s, m, w, grid, m.previewItem);
   } else if (!total) {
     copy(s, grid.inset({12, 8, 12, 8}),
-         m.catalogFilter == CatalogFilter::Owned ? PET_TR(PSTR_PET_CATALOG_EMPTY_OWNED) : PET_TR(PSTR_PET_CATALOG_EMPTY_UNOWNED),
+         m.catalogFilter == CatalogFilter::Owned ? PET_TR(PSTR_PET_CATALOG_EMPTY_OWNED)
+                                                 : PET_TR(PSTR_PET_CATALOG_EMPTY_UNOWNED),
          false, 4);
   } else {
     const int columns = int(perPage);

@@ -1,8 +1,6 @@
-#include "PetStrings.h"
 #include <algorithm>
 #include <cstdio>
 
-#include "PetRequiredResources.h"
 #include "PetCareAdvice.h"
 #include "PetCareIcons.h"
 #include "PetCelebration.h"
@@ -10,7 +8,9 @@
 #include "PetOverview.h"
 #include "PetPalette.h"
 #include "PetPolishIcons.h"
+#include "PetRequiredResources.h"
 #include "PetSimpleScreens.h"
+#include "PetStrings.h"
 
 namespace petui {
 const char* playBlockText(pet::PlayBlock reason) {
@@ -32,18 +32,20 @@ const char* playBlockText(pet::PlayBlock reason) {
 }
 using namespace widget;
 const char* eggName(pet::Species value) {
-  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_EGG_A, petstr::PetStrId::PSTR_PET_EGG_B, petstr::PetStrId::PSTR_PET_EGG_C};
+  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_EGG_A, petstr::PetStrId::PSTR_PET_EGG_B,
+                                              petstr::PetStrId::PSTR_PET_EGG_C};
   return petstr::get(keys[unsigned(value)]);
 }
 const char* displayName(const char* name, pet::Species species) { return name[0] ? name : eggName(species); }
 const char* stageName(pet::Stage value) {
-  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_EGG, petstr::PetStrId::PSTR_PET_NEWBORN, petstr::PetStrId::PSTR_PET_BABY,
-                                   petstr::PetStrId::PSTR_PET_JUVENILE, petstr::PetStrId::PSTR_PET_ADULT};
+  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_EGG, petstr::PetStrId::PSTR_PET_NEWBORN,
+                                              petstr::PetStrId::PSTR_PET_BABY, petstr::PetStrId::PSTR_PET_JUVENILE,
+                                              petstr::PetStrId::PSTR_PET_ADULT};
   return petstr::get(keys[unsigned(value)]);
 }
 const char* modeName(pet::Mode value) {
-  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_RELAXED, petstr::PetStrId::PSTR_PET_NORMAL, petstr::PetStrId::PSTR_PET_HARD,
-                                   petstr::PetStrId::PSTR_PET_EXTREME};
+  static constexpr petstr::PetStrId keys[] = {petstr::PetStrId::PSTR_PET_RELAXED, petstr::PetStrId::PSTR_PET_NORMAL,
+                                              petstr::PetStrId::PSTR_PET_HARD, petstr::PetStrId::PSTR_PET_EXTREME};
   return petstr::get(keys[unsigned(value)]);
 }
 const char* objectName(unsigned value) {
@@ -51,8 +53,10 @@ const char* objectName(unsigned value) {
 }
 namespace {
 void tabs(toybox::Screen& s, Work& w, const Model& m) {
-  static constexpr petstr::PetStrId main[] = {petstr::PetStrId::PSTR_PET_APP, petstr::PetStrId::PSTR_PET_CARE, petstr::PetStrId::PSTR_PET_HOME, petstr::PetStrId::PSTR_PET_ALBUM};
-  static constexpr petstr::PetStrId first[] = {petstr::PetStrId::PSTR_PET_NEW, petstr::PetStrId::PSTR_PET_INFO, petstr::PetStrId::PSTR_PET_RULES};
+  static constexpr petstr::PetStrId main[] = {petstr::PetStrId::PSTR_PET_APP, petstr::PetStrId::PSTR_PET_CARE,
+                                              petstr::PetStrId::PSTR_PET_HOME, petstr::PetStrId::PSTR_PET_ALBUM};
+  static constexpr petstr::PetStrId first[] = {petstr::PetStrId::PSTR_PET_NEW, petstr::PetStrId::PSTR_PET_INFO,
+                                               petstr::PetStrId::PSTR_PET_RULES};
   const bool onboarding = m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules;
   const int count = onboarding ? 3 : 4;
   const int selected = onboarding ? (m.view == pet::View::New ? 0 : m.view == pet::View::Info ? 1 : 2) : int(m.tab);
@@ -177,7 +181,8 @@ void care(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     s.target().line({int16_t(r.x + 18), int16_t(lineY)}, {int16_t(center - 14), int16_t(lineY)}, 2, ink);
     s.target().line({int16_t(center + 14), int16_t(lineY)}, {int16_t(r.right() - 18), int16_t(lineY)}, 2, ink);
     sparkle(s, center, lineY, 16);
-    button(s, w, cell(actions, 0, 2), PET_TR(PSTR_PET_GENERATIONS_SHORT), OpenLives, 0, false, &pet_extra_reading_book_32);
+    button(s, w, cell(actions, 0, 2), PET_TR(PSTR_PET_GENERATIONS_SHORT), OpenLives, 0, false,
+           &pet_extra_reading_book_32);
     button(s, w, cell(actions, 1, 2), PET_TR(PSTR_PET_BACK_PET), ChangeTab, 0, true);
     return;
   }
@@ -201,8 +206,9 @@ void homeControls(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool 
   const auto& p = *m.profile;
   const bool unlocked = pet::homeUnlocked(p);
   const auto slots = rect(r.x, r.y, r.width, wide ? 78 : HOME_SLOTS_H);
-  static constexpr petstr::PetStrId names[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
-                                    petstr::PetStrId::PSTR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId names[] = {
+      petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+      petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   static constexpr const freeink::Icon* empty[] = {&referenceicons::EMPTY_REST, &referenceicons::EMPTY_DECOR,
                                                    &referenceicons::EMPTY_GAME, &referenceicons::EMPTY_SCENE};
   bool decorated = false;
@@ -280,13 +286,14 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
     simple::navigation(s, m, w, nullptr, true, uppercaseHeader);
     return;
   }
-  const char* title = !m.resourcesReady                                                       ? PET_TR(PSTR_PET_APP)
-                      : m.view == pet::View::Album                                            ? PET_TR(PSTR_PET_ALBUM)
-                      : m.view == pet::View::Settings || m.view == pet::View::SettingsConfirm ? PET_TR(PSTR_PET_SETTINGS)
-                      : m.view == pet::View::ProjectPreview                                   ? PET_TR(PSTR_PET_PREVIEW)
-                      : m.view == pet::View::Reward                                           ? PET_TR(PSTR_PET_REWARD)
-                      : m.view == pet::View::Evolution                                        ? PET_TR(PSTR_PET_EVOLUTION)
-                                                                                              : PET_TR(PSTR_PET_APP);
+  const char* title = !m.resourcesReady            ? PET_TR(PSTR_PET_APP)
+                      : m.view == pet::View::Album ? PET_TR(PSTR_PET_ALBUM)
+                      : m.view == pet::View::Settings || m.view == pet::View::SettingsConfirm
+                          ? PET_TR(PSTR_PET_SETTINGS)
+                      : m.view == pet::View::ProjectPreview ? PET_TR(PSTR_PET_PREVIEW)
+                      : m.view == pet::View::Reward         ? PET_TR(PSTR_PET_REWARD)
+                      : m.view == pet::View::Evolution      ? PET_TR(PSTR_PET_EVOLUTION)
+                                                            : PET_TR(PSTR_PET_APP);
   const bool actions =
       m.resourcesReady && (m.view == pet::View::Dashboard || m.view == pet::View::Care || m.view == pet::View::Home ||
                            m.view == pet::View::Album || m.view == pet::View::Affection || m.view == pet::View::Games ||

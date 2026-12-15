@@ -16,11 +16,11 @@
 namespace zmachine {
 
 enum class RunStatus : uint8_t {
-  Ok,          // a turn finished and the next can run
-  NeedLine,    // sread/aread is waiting for a command
-  NeedChar,    // read_char is waiting for one key
-  Quit,        // the story called quit
-  Error,       // the story stopped; lastError() says why
+  Ok,        // a turn finished and the next can run
+  NeedLine,  // sread/aread is waiting for a command
+  NeedChar,  // read_char is waiting for one key
+  Quit,      // the story called quit
+  Error,     // the story stopped; lastError() says why
 };
 
 // The file door for SAVE and RESTORE. The Activity binds it to the SD card;

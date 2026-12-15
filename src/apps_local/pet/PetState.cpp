@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
-#include "kit/UnicodeName.h"
 #include "PetNeeds.h"
+#include "kit/UnicodeName.h"
 
 namespace pet {
 namespace {

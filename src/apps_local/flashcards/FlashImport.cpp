@@ -102,7 +102,10 @@ bool Importer::read(const uint64_t offset, void* out, const size_t n) {
 bool Importer::unpack(const char* archive) {
   scratchPath(".collection");
   {
-    ZipFile zip{std::string(archive)};
+    // FORK CHANGE (CrossRetro): ZipFile keeps a reference to its path, so the
+    // path must outlive it; a temporary here dangled (cppcheck caught it).
+    const std::string archivePath(archive);
+    ZipFile zip{archivePath};
     // Newest first: a modern export also carries a legacy collection.anki2
     // whose only note says to update Anki.
     static constexpr const char* kEntries[] = {"collection.anki21b", "collection.anki21", "collection.anki2"};

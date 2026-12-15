@@ -13,11 +13,13 @@ void deathWindow(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   petlight::surface(s.target(), banner, ink);
   text(s, banner, PET_TR(PSTR_PET_FAREWELL), 1, true, fui::TextAlign::Center);
   const auto content = rect(box.x + 18, banner.bottom() + 10, box.width - 36, box.bottom() - banner.bottom() - 90);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_DIED_TITLE), displayName(m.profile->name, m.profile->species));
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_DIED_TITLE),
+                displayName(m.profile->name, m.profile->species));
   const int titleY = content.y;
   const int titleFont = s.target().measureText(1, w.label, {}).width <= content.width ? 1 : 0;
   text(s, rect(content.x, titleY, content.width, 44), w.label, titleFont, false, fui::TextAlign::Center);
-  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GENERATION), static_cast<unsigned long>(m.profile->generation));
+  std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_GENERATION),
+                static_cast<unsigned long>(m.profile->generation));
   text(s, rect(content.x, titleY + 44, wide ? 160 : content.width, 22), w.label, 3, false, fui::TextAlign::Center);
   if (wide) {
     const int imageW = 160;

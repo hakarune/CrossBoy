@@ -1,6 +1,6 @@
-#include "kit/PetSdkCompat.h"
 #include "PetStrings.h"
 #include "PetWidgets.h"
+#include "kit/PetSdkCompat.h"
 
 namespace petui {
 using namespace widget;

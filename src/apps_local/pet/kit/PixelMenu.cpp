@@ -4,11 +4,11 @@
 #include <cstdio>
 #include <cstring>
 
-#include "PetChrome.h"
-#include "FitText.h"
-#include "LightUi.h"
 #include "../../ui/ToyboxScreen.h"
 #include "../../ui/ToyboxTokens.h"
+#include "FitText.h"
+#include "LightUi.h"
+#include "PetChrome.h"
 
 namespace petpixel {
 namespace {

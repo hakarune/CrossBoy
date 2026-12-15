@@ -1,9 +1,9 @@
 #pragma once
 
-#include "PetStrings.h"
 #include <algorithm>
 
 #include "PetScreens.h"
+#include "PetStrings.h"
 
 namespace petui {
 enum class GameOffer : uint8_t { Blocked, Reward, Practice };

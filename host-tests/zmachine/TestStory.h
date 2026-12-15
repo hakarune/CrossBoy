@@ -89,9 +89,7 @@ inline std::vector<uint8_t> ztextBytesFromZchars(const std::vector<uint8_t>& sou
   return out;
 }
 
-inline std::vector<uint8_t> ztextBytes(const std::string& text) {
-  return ztextBytesFromZchars(zcharsForText(text));
-}
+inline std::vector<uint8_t> ztextBytes(const std::string& text) { return ztextBytesFromZchars(zcharsForText(text)); }
 
 inline std::vector<uint8_t> dictionaryWord(const std::string& word, const int version) {
   std::vector<uint8_t> zchars = zcharsForText(word);
@@ -171,7 +169,7 @@ class Code {
   }
 
   void twoVariableSmallBranch(const uint8_t opcode, const uint8_t variable, const uint8_t value, const bool onTrue,
-                             const std::string& target) {
+                              const std::string& target) {
     byte(static_cast<uint8_t>(0x40 | opcode));
     byte(variable);
     byte(value);
@@ -179,7 +177,7 @@ class Code {
   }
 
   void twoVariableVariableBranch(const uint8_t opcode, const uint8_t a, const uint8_t b, const bool onTrue,
-                                const std::string& target) {
+                                 const std::string& target) {
     byte(static_cast<uint8_t>(0x60 | opcode));
     byte(a);
     byte(b);
@@ -436,9 +434,8 @@ inline Story buildStory(const int version) {
   // Three objects: a room, a lamp and a key. The lamp and key are the room's
   // children, so sibling and child opcodes have something to walk.
   const uint32_t roomProps = kPropertyTables;
-  uint32_t nextProperty = writePropertyTable(
-      story.data, version, roomProps, "Test Room",
-      {{3, {7}}, {2, {static_cast<uint8_t>(0x04), static_cast<uint8_t>(0xD2)}}});
+  uint32_t nextProperty = writePropertyTable(story.data, version, roomProps, "Test Room",
+                                             {{3, {7}}, {2, {static_cast<uint8_t>(0x04), static_cast<uint8_t>(0xD2)}}});
   const uint32_t lampProps = nextProperty;
   nextProperty = writePropertyTable(story.data, version, lampProps, "Lamp", {{2, {0x16, 0x2E}}});
   const uint32_t keyProps = nextProperty;

@@ -1,10 +1,4 @@
-#include "kit/PetSdkCompat.h"
-#include "PetStrings.h"
 #include "PetActivity.h"
-
-#include "../ui/Toybox.h"
-#include "../ui/ToyboxFonts.h"
-#include "../ui/ToyboxTheme.h"
 
 #include <Logging.h>
 #include <Memory.h>
@@ -16,12 +10,17 @@
 
 #include "../Shelf.h"
 #include "../art/ArtDownloadActivity.h"
+#include "../ui/Toybox.h"
+#include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxTheme.h"
 #include "PetAlbum.h"
 #include "PetCatalogView.h"
 #include "PetDisplayPolicy.h"
 #include "PetFloating.h"
 #include "PetGrayTarget.h"
+#include "PetStrings.h"
 #include "fontIds.h"
+#include "kit/PetSdkCompat.h"
 
 namespace fui = freeink::ui;
 void PetActivity::enterName() {
@@ -674,8 +673,7 @@ void PetActivity::action(fui::ActionId action, int value) {
         if (pet::finishName(nameDraft)) createCompanion();
         return;
       }
-      if (value == petkeys::kErase ? pet::eraseName(nameDraft) : pet::typeName(nameDraft, char(value)))
-        requestUpdate();
+      if (value == petkeys::kErase ? pet::eraseName(nameDraft) : pet::typeName(nameDraft, char(value))) requestUpdate();
       return;
     case petui::ConfirmName:
       if (view == pet::View::Name && pet::finishName(nameDraft)) createCompanion();

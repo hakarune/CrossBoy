@@ -59,8 +59,8 @@ bool check(const std::string& dir, const char* sdPath, uint32_t expectedCount) {
   for (uint32_t i = 0; i < count; ++i) {
     const uint8_t* r = &d[HEADER_BYTES + i * recordBytes];
     const uint32_t offset = le32(r), w = le16(r + 4), h = le16(r + 6), bytes = le32(r + 8);
-    if (!w || w > PACK_MAX_WIDTH || !h || h > PACK_MAX_HEIGHT || bytes != (w * 2 + 7) / 8 * h ||
-        offset != next || bytes > fileBytes - offset)
+    if (!w || w > PACK_MAX_WIDTH || !h || h > PACK_MAX_HEIGHT || bytes != (w * 2 + 7) / 8 * h || offset != next ||
+        bytes > fileBytes - offset)
       return fail(name, "bad image record");
     if (crc32(0, &d[offset], bytes) != le32(r + 12)) return fail(name, "image checksum");
     next += bytes;

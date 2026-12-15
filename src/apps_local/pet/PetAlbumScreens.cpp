@@ -1,7 +1,7 @@
-#include "PetStrings.h"
-#include "kit/PageIndicator.h"
 #include "PetActionSurface.h"
 #include "PetAlbumWidgets.h"
+#include "PetStrings.h"
+#include "kit/PageIndicator.h"
 
 namespace petui {
 using namespace widget;
@@ -102,30 +102,32 @@ void memoryDetails(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     const int day = memoryDay(*m.profile, id);
     if (day > 0 && m.profile->bornDay > 0 && day >= m.profile->bornDay) {
       const auto days = unsigned(int64_t(day) - m.profile->bornDay);
-      std::snprintf(w.secondary, sizeof(w.secondary), days == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS), days);
+      std::snprintf(w.secondary, sizeof(w.secondary), days == 1 ? PET_TR(PSTR_PET_AGE_DAY) : PET_TR(PSTR_PET_AGE_DAYS),
+                    days);
     } else
       std::snprintf(w.secondary, sizeof(w.secondary), "%s", PET_TR(PSTR_PET_AGE_UNKNOWN));
     caption(s, rect(copy.x, copy.y + (wide ? 32 : 40), copy.width, wide ? 24 : 30), w.secondary, 1, false, 4);
     if (!owned) {
       caption(s, rect(copy.x, copy.y + 78, copy.width, 28),
-              memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT), 1,
-              false, 3);
+              memoryUnrecorded(*m.profile, id) ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN)
+                                               : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT),
+              1, false, 3);
       prose(s, rect(copy.x, copy.y + 116, copy.width, std::max(0, int(copy.height) - 116)),
             memoryRequirement(*m.profile, id, w), 5, fui::TextAlign::Center);
     } else {
       const auto reading = rect(copy.x, copy.y + (wide ? 64 : 80), copy.width, wide ? 80 : 88);
       actionsurface::panel(s, reading);
       icon(s, rect(reading.x + 12, reading.y + 25, 36, 36), referenceicons::BOOK);
-      caption(s, rect(reading.x + 58, reading.y + 6, reading.width - 70, 26), PET_TR(PSTR_PET_READING_ACCUMULATED), 1, false,
-              3);
+      caption(s, rect(reading.x + 58, reading.y + 6, reading.width - 70, 26), PET_TR(PSTR_PET_READING_ACCUMULATED), 1,
+              false, 3);
       if (id < pet::MOMENT_COUNT && m.profile->momentDays[id] > 0 && day > 0)
         std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_MINUTES),
                       static_cast<unsigned long long>(m.profile->momentReading[id] / 60));
       else
         std::snprintf(w.label, sizeof(w.label), "%s",
                       owned ? PET_TR(PSTR_PET_MEMORY_TIME_UNKNOWN) : PET_TR(PSTR_PET_MEMORY_PENDING_SHORT));
-      caption(s, rect(reading.x + 58, reading.y + 34, reading.width - 70, 44), w.label, 1, false,
-              petui::kClockFontSlot, true);
+      caption(s, rect(reading.x + 58, reading.y + 34, reading.width - 70, 44), w.label, 1, false, petui::kClockFontSlot,
+              true);
       const int storyY = wide ? 160 : 184;
       prose(s, rect(copy.x, copy.y + storyY, copy.width, std::max(0, int(copy.height) - storyY)),
             owned ? memoryText(id) : memoryRequirement(*m.profile, id, w), 3, fui::TextAlign::Center);

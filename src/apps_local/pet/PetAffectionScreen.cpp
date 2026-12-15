@@ -1,6 +1,6 @@
-#include "PetStrings.h"
 #include "PetCelebration.h"
 #include "PetDecorationInk.h"
+#include "PetStrings.h"
 
 namespace petui {
 using namespace widget;

@@ -10,13 +10,13 @@ namespace {
 int checks = 0;
 int failures = 0;
 
-#define CHECK(condition)                                             \
-  do {                                                               \
-    ++checks;                                                        \
-    if (!(condition)) {                                              \
-      ++failures;                                                    \
+#define CHECK(condition)                                               \
+  do {                                                                 \
+    ++checks;                                                          \
+    if (!(condition)) {                                                \
+      ++failures;                                                      \
       std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition); \
-    }                                                                \
+    }                                                                  \
   } while (0)
 
 void testNames() {

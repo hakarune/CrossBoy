@@ -1,8 +1,8 @@
 #pragma once
 
-#include "kit/FitText.h"
 #include "PetActionSurface.h"
 #include "PetSymbols.h"
+#include "kit/FitText.h"
 
 namespace petui::resultcards {
 using namespace widget;

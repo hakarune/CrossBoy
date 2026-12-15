@@ -3,6 +3,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <strings.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -10,15 +11,14 @@
 #include <cstring>
 #include <new>
 #include <string>
-#include <strings.h>
 #include <utility>
 
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
 #include <esp_heap_caps.h>
 #endif
 
-#include "../../activities/util/KeyboardEntryActivity.h"
 #include "../../CrossPointSettings.h"
+#include "../../activities/util/KeyboardEntryActivity.h"
 #include "../Shelf.h"
 #include "../ui/ToyboxMetrics.h"
 #include "fontIds.h"
@@ -612,8 +612,7 @@ void ZMachineActivity::drawLibrary() {
 
   if (library.count == 0) {
     renderer.drawCenteredText(UI_12_FONT_ID, height / 2 - 40, "NO STORY FILES", true, EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, height / 2 + 8,
-                              "PUT .Z3, .Z5, .Z8 OR .DAT FILES IN", true);
+    renderer.drawCenteredText(UI_10_FONT_ID, height / 2 + 8, "PUT .Z3, .Z5, .Z8 OR .DAT FILES IN", true);
     renderer.drawCenteredText(UI_10_FONT_ID, height / 2 + 30, "/GAMES/ZMACHINE/ ON THE CARD", true);
     return;
   }
@@ -662,8 +661,7 @@ void ZMachineActivity::drawGame() {
     renderer.drawText(UI_10_FONT_ID, kMargin, y, room, true, EpdFontFamily::BOLD);
     char score[64] = {};
     if (machine->isTimeGame()) {
-      std::snprintf(score, sizeof(score), "TIME %d:%02d", machine->statusScore() & 0xFF,
-                    machine->statusMoves() & 0xFF);
+      std::snprintf(score, sizeof(score), "TIME %d:%02d", machine->statusScore() & 0xFF, machine->statusMoves() & 0xFF);
     } else {
       std::snprintf(score, sizeof(score), "SCORE %d  MOVES %d", machine->statusScore(), machine->statusMoves());
     }

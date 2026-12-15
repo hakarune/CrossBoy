@@ -49,8 +49,8 @@ inline void readingLife(toybox::Screen& s, const Model& m, Work& w, fui::Rect r,
   const int side = compact ? 22 : 26;
   icon(s, rect(r.x + 10, r.y + (r.height - side) / 2, side, side), pet_extra_reading_book_32, inverse);
   const int x = r.x + side + 20, width = r.right() - x - 26;
-  text(s, rect(x, r.y + 4, width, compact ? 20 : 26), relaxed ? PET_TR(PSTR_PET_LIFE_GROW) : PET_TR(PSTR_PET_LIFE_TITLE), 3,
-       inverse);
+  text(s, rect(x, r.y + 4, width, compact ? 20 : 26),
+       relaxed ? PET_TR(PSTR_PET_LIFE_GROW) : PET_TR(PSTR_PET_LIFE_TITLE), 3, inverse);
   readingTime(m, w.label, sizeof(w.label));
   text(s, rect(x, r.y + (compact ? 26 : 34), width, compact ? 20 : 25), w.label, 3, inverse);
   icon(s, rect(r.right() - 22, r.y + (r.height - 18) / 2, 12, 18), icon_opens_32, inverse);

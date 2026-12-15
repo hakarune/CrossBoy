@@ -1,5 +1,5 @@
-#include "PetStrings.h"
 #include "PetReadingStatus.h"
+#include "PetStrings.h"
 
 namespace petui {
 using namespace widget;
@@ -16,7 +16,8 @@ void readingInfo(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   text(s, rect(life.x + 12, life.y + 54, life.width - 24, 28), w.label, 0);
   if (p.mode != pet::Mode::Relaxed) {
     const unsigned hours = unsigned(pet::absenceGrace(p.mode) / 3600);
-    std::snprintf(w.secondary, sizeof(w.secondary), hours >= 48 ? PET_TR(PSTR_PET_GRACE_DAYS) : PET_TR(PSTR_PET_GRACE_HOURS),
+    std::snprintf(w.secondary, sizeof(w.secondary),
+                  hours >= 48 ? PET_TR(PSTR_PET_GRACE_DAYS) : PET_TR(PSTR_PET_GRACE_HOURS),
                   hours >= 48 ? hours / 24 : hours);
     std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_LIFE_RENEW), modeName(p.mode), w.secondary);
   }

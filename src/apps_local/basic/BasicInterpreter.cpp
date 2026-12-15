@@ -42,25 +42,41 @@ struct KwName {
 // Statements and operators. Checked before the function table, which shares
 // the same shape; the two never overlap.
 constexpr KwName kKeywords[] = {
-    {"PRINT", Kw::Print},    {"INPUT", Kw::Input},     {"LET", Kw::Let},
-    {"IF", Kw::If},          {"THEN", Kw::Then},       {"ELSE", Kw::Else},
-    {"GOTO", Kw::Goto},      {"GOSUB", Kw::Gosub},     {"RETURN", Kw::Return},   {"FOR", Kw::For},
-    {"TO", Kw::To},          {"STEP", Kw::Step},       {"NEXT", Kw::Next},
-    {"ON", Kw::On},          {"DIM", Kw::Dim},         {"DATA", Kw::Data},
-    {"READ", Kw::Read},      {"RESTORE", Kw::Restore}, {"DEF", Kw::Def},
-    {"END", Kw::End},        {"STOP", Kw::Stop},       {"REM", Kw::Rem},
-    {"RANDOMIZE", Kw::Randomize}, {"AND", Kw::And},    {"OR", Kw::Or},
+    {"PRINT", Kw::Print},
+    {"INPUT", Kw::Input},
+    {"LET", Kw::Let},
+    {"IF", Kw::If},
+    {"THEN", Kw::Then},
+    {"ELSE", Kw::Else},
+    {"GOTO", Kw::Goto},
+    {"GOSUB", Kw::Gosub},
+    {"RETURN", Kw::Return},
+    {"FOR", Kw::For},
+    {"TO", Kw::To},
+    {"STEP", Kw::Step},
+    {"NEXT", Kw::Next},
+    {"ON", Kw::On},
+    {"DIM", Kw::Dim},
+    {"DATA", Kw::Data},
+    {"READ", Kw::Read},
+    {"RESTORE", Kw::Restore},
+    {"DEF", Kw::Def},
+    {"END", Kw::End},
+    {"STOP", Kw::Stop},
+    {"REM", Kw::Rem},
+    {"RANDOMIZE", Kw::Randomize},
+    {"AND", Kw::And},
+    {"OR", Kw::Or},
     {"NOT", Kw::Not},
 };
 
 // Reserved function names. In MS BASIC these cannot be variables, so a token
 // that matches here is a function wherever it appears, '(' or not.
 constexpr KwName kFunctions[] = {
-    {"LEFT$", Kw::Left}, {"MID$", Kw::Mid},  {"RIGHT$", Kw::Right}, {"LEN", Kw::Len},
-    {"STR$", Kw::Str},   {"VAL", Kw::Val},   {"CHR$", Kw::Chr},     {"ASC", Kw::Asc},
-    {"INT", Kw::Int},    {"ABS", Kw::Abs},   {"SGN", Kw::Sgn},      {"SQR", Kw::Sqr},
-    {"RND", Kw::Rnd},    {"SIN", Kw::Sin},   {"COS", Kw::Cos},      {"TAN", Kw::Tan},
-    {"ATN", Kw::Atn},    {"LOG", Kw::Log},   {"EXP", Kw::Exp},
+    {"LEFT$", Kw::Left}, {"MID$", Kw::Mid}, {"RIGHT$", Kw::Right}, {"LEN", Kw::Len}, {"STR$", Kw::Str},
+    {"VAL", Kw::Val},    {"CHR$", Kw::Chr}, {"ASC", Kw::Asc},      {"INT", Kw::Int}, {"ABS", Kw::Abs},
+    {"SGN", Kw::Sgn},    {"SQR", Kw::Sqr},  {"RND", Kw::Rnd},      {"SIN", Kw::Sin}, {"COS", Kw::Cos},
+    {"TAN", Kw::Tan},    {"ATN", Kw::Atn},  {"LOG", Kw::Log},      {"EXP", Kw::Exp},
 };
 
 Kw keywordFor(const char* name) {
@@ -120,40 +136,65 @@ bool compatRewrite(const char* const src, char* const out, const size_t cap) {
         continue;
       }
       if (p[0] == 'L' && p[1] == 'I' && p[2] == 'N' && p[3] == 'P' && p[4] == 'U' && p[5] == 'T') {
-        out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'P'; out[o++] = 'U'; out[o++] = 'T';
+        out[o++] = 'I';
+        out[o++] = 'N';
+        out[o++] = 'P';
+        out[o++] = 'U';
+        out[o++] = 'T';
         p += 6;
         continue;
       }
       if (p[0] == 'P' && p[1] == 'R' && p[2] == 'I' && !isNameChar(p[3])) {
-        out[o++] = 'P'; out[o++] = 'R'; out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'T';
+        out[o++] = 'P';
+        out[o++] = 'R';
+        out[o++] = 'I';
+        out[o++] = 'N';
+        out[o++] = 'T';
         p += 3;
         continue;
       }
       if (p[0] == 'N' && p[1] == 'E' && p[2] == 'X' && p[3] != 'T') {
         if (isNameChar(p[3])) {  // NEXTR: NEXT with its variable run together
-          out[o++] = 'N'; out[o++] = 'E'; out[o++] = 'X'; out[o++] = 'T'; out[o++] = ' ';
+          out[o++] = 'N';
+          out[o++] = 'E';
+          out[o++] = 'X';
+          out[o++] = 'T';
+          out[o++] = ' ';
           p += 3;
           continue;
         }
         if (p[3] == '\0' || p[3] == ' ' || p[3] == '\t' || p[3] == ':' || p[3] == '\\') {
-          out[o++] = 'N'; out[o++] = 'E'; out[o++] = 'X'; out[o++] = 'T';
+          out[o++] = 'N';
+          out[o++] = 'E';
+          out[o++] = 'X';
+          out[o++] = 'T';
           p += 3;
           continue;
         }
       }
       if (p[0] == '&') {  // OCR for a PRINT statement in some transcriptions
-        out[o++] = 'P'; out[o++] = 'R'; out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'T';
+        out[o++] = 'P';
+        out[o++] = 'R';
+        out[o++] = 'I';
+        out[o++] = 'N';
+        out[o++] = 'T';
         ++p;
         continue;
       }
       if (p[0] == 'G' && p[1] == 'O' && p[2] == ' ' && p[3] == 'T' && p[4] == 'O' &&
           !isNameChar(p[5])) {  // MS also writes the keyword as GO TO
-        out[o++] = 'G'; out[o++] = 'O'; out[o++] = 'T'; out[o++] = 'O';
+        out[o++] = 'G';
+        out[o++] = 'O';
+        out[o++] = 'T';
+        out[o++] = 'O';
         p += 5;
         continue;
       }
       if (p[0] == 'G' && p[1] == 'O' && p[2] == 'T' && !isNameChar(p[3])) {
-        out[o++] = 'G'; out[o++] = 'O'; out[o++] = 'T'; out[o++] = 'O';
+        out[o++] = 'G';
+        out[o++] = 'O';
+        out[o++] = 'T';
+        out[o++] = 'O';
         p += 3;
         continue;
       }
@@ -161,12 +202,21 @@ bool compatRewrite(const char* const src, char* const out, const size_t cap) {
         const bool fullInput = (p[3] == 'U' && p[4] == 'T');
         const char* after = fullInput ? p + 5 : p + 3;
         if (isNameChar(*after)) {  // INPUT with its variable run together
-          out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'P'; out[o++] = 'U'; out[o++] = 'T'; out[o++] = ' ';
+          out[o++] = 'I';
+          out[o++] = 'N';
+          out[o++] = 'P';
+          out[o++] = 'U';
+          out[o++] = 'T';
+          out[o++] = ' ';
           p = after;
           continue;
         }
         if (!fullInput && (p[3] == '\0' || p[3] == ' ' || p[3] == '\t' || p[3] == ':' || p[3] == '\\')) {
-          out[o++] = 'I'; out[o++] = 'N'; out[o++] = 'P'; out[o++] = 'U'; out[o++] = 'T';
+          out[o++] = 'I';
+          out[o++] = 'N';
+          out[o++] = 'P';
+          out[o++] = 'U';
+          out[o++] = 'T';
           p += 3;
           continue;
         }
@@ -418,11 +468,9 @@ bool Interpreter::tokenizeSource(const char* text) {
             const bool digit = r0 >= '0' && r0 <= '9';
             // keywords that take a variable operand are glued in OCR texts
             // (IFX=9, LETH$=, READR(R), ONX GOTO): MS splits them greedily
-            const bool varName =
-                (hk == Kw::For || hk == Kw::Dim || hk == Kw::Next ||
-                 hk == Kw::If || hk == Kw::On || hk == Kw::Read ||
-                 hk == Kw::Let || hk == Kw::Input || hk == Kw::Print) &&
-                isNameChar(r0);
+            const bool varName = (hk == Kw::For || hk == Kw::Dim || hk == Kw::Next || hk == Kw::If || hk == Kw::On ||
+                                  hk == Kw::Read || hk == Kw::Let || hk == Kw::Input || hk == Kw::Print) &&
+                                 isNameChar(r0);
             if (!digit && !varName) continue;
             Token t;
             t.type = static_cast<uint8_t>(Tok::Kw);
@@ -485,20 +533,32 @@ bool Interpreter::tokenizeSource(const char* text) {
 
       Token t;
       if (c == '<') {
-        if (p[1] == '=') { t.kw = kPLe; p += 2; }
-        else if (p[1] == '>') { t.kw = kPNe; p += 2; }
-        else { t.kw = '<'; ++p; }
+        if (p[1] == '=') {
+          t.kw = kPLe;
+          p += 2;
+        } else if (p[1] == '>') {
+          t.kw = kPNe;
+          p += 2;
+        } else {
+          t.kw = '<';
+          ++p;
+        }
       } else if (c == '>') {
-        if (p[1] == '=') { t.kw = kPGe; p += 2; }
-        else { t.kw = '>'; ++p; }
+        if (p[1] == '=') {
+          t.kw = kPGe;
+          p += 2;
+        } else {
+          t.kw = '>';
+          ++p;
+        }
       } else if (c == '?') {
         t.type = static_cast<uint8_t>(Tok::Kw);
         t.kw = static_cast<uint8_t>(Kw::Print);
         toks_.push(t);
         ++p;
         continue;
-      } else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^' || c == '(' || c == ')' ||
-                 c == ',' || c == ';' || c == ':' || c == '=') {
+      } else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^' || c == '(' || c == ')' || c == ',' ||
+                 c == ';' || c == ':' || c == '=') {
         t.kw = static_cast<uint8_t>(c);
         ++p;
       } else {
@@ -897,7 +957,6 @@ int Interpreter::findMatchingNext(int line, int tok, const char* var, int* outLi
   return -1;
 }
 
-
 // ---------------------------------------------------------------------------
 // variables
 // ---------------------------------------------------------------------------
@@ -1156,12 +1215,12 @@ bool Interpreter::evalRel(int& pos, Value& out) {
   }
   if (out.isStr) {
     const int cmp = std::strcmp(out.str != nullptr ? out.str : "", rhs.str != nullptr ? rhs.str : "");
-    res = (op == '<' && cmp < 0) || (op == '>' && cmp > 0) || (op == '=' && cmp == 0) ||
-          (op == kPLe && cmp <= 0) || (op == kPGe && cmp >= 0) || (op == kPNe && cmp != 0);
+    res = (op == '<' && cmp < 0) || (op == '>' && cmp > 0) || (op == '=' && cmp == 0) || (op == kPLe && cmp <= 0) ||
+          (op == kPGe && cmp >= 0) || (op == kPNe && cmp != 0);
   } else {
-    res = (op == '<' && out.num < rhs.num) || (op == '>' && out.num > rhs.num) ||
-          (op == '=' && out.num == rhs.num) || (op == kPLe && out.num <= rhs.num) ||
-          (op == kPGe && out.num >= rhs.num) || (op == kPNe && out.num != rhs.num);
+    res = (op == '<' && out.num < rhs.num) || (op == '>' && out.num > rhs.num) || (op == '=' && out.num == rhs.num) ||
+          (op == kPLe && out.num <= rhs.num) || (op == kPGe && out.num >= rhs.num) ||
+          (op == kPNe && out.num != rhs.num);
   }
   clearValue(out);
   clearValue(rhs);
@@ -1173,9 +1232,12 @@ bool Interpreter::evalAdd(int& pos, Value& out) {
   if (!evalMul(pos, out)) return false;
   for (;;) {
     char op = 0;
-    if (isPunct(pos, '+')) op = '+';
-    else if (isPunct(pos, '-')) op = '-';
-    else return true;
+    if (isPunct(pos, '+'))
+      op = '+';
+    else if (isPunct(pos, '-'))
+      op = '-';
+    else
+      return true;
     ++pos;
     Value rhs;
     if (!evalMul(pos, rhs)) {
@@ -1223,9 +1285,12 @@ bool Interpreter::evalMul(int& pos, Value& out) {
   if (!evalNeg(pos, out)) return false;
   for (;;) {
     char op = 0;
-    if (isPunct(pos, '*')) op = '*';
-    else if (isPunct(pos, '/')) op = '/';
-    else return true;
+    if (isPunct(pos, '*'))
+      op = '*';
+    else if (isPunct(pos, '/'))
+      op = '/';
+    else
+      return true;
     ++pos;
     Value rhs;
     if (!evalNeg(pos, rhs)) {
@@ -1500,9 +1565,15 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
   switch (kw) {
     case Kw::Left:
     case Kw::Right: {
-      if (!wantString(a)) { ok = false; break; }
+      if (!wantString(a)) {
+        ok = false;
+        break;
+      }
       double n = 0;
-      if (!haveB || !wantNumber(b, n)) { ok = false; break; }
+      if (!haveB || !wantNumber(b, n)) {
+        ok = false;
+        break;
+      }
       const int32_t ni = static_cast<int32_t>(n + (n >= 0 ? 0.5 : -0.5));
       if (ni < 0) {
         errorAt(curLine_, "ILLEGAL QUANTITY");
@@ -1522,14 +1593,23 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
       break;
     }
     case Kw::Mid: {
-      if (!wantString(a)) { ok = false; break; }
+      if (!wantString(a)) {
+        ok = false;
+        break;
+      }
       double start = 0;
-      if (!haveB || !wantNumber(b, start)) { ok = false; break; }
+      if (!haveB || !wantNumber(b, start)) {
+        ok = false;
+        break;
+      }
       const int32_t s = static_cast<int32_t>(start + 0.5);
       int len = -1;  // to the end
       if (haveC) {
         double nl = 0;
-        if (!wantNumber(c, nl)) { ok = false; break; }
+        if (!wantNumber(c, nl)) {
+          ok = false;
+          break;
+        }
         len = static_cast<int32_t>(nl + 0.5);
       }
       if (s < 1 || len < -1) {
@@ -1550,12 +1630,18 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
       break;
     }
     case Kw::Len:
-      if (!wantString(a)) { ok = false; break; }
+      if (!wantString(a)) {
+        ok = false;
+        break;
+      }
       out.num = static_cast<double>(std::strlen(a.str != nullptr ? a.str : ""));
       break;
     case Kw::Str: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       char buf[48];
       formatNumber(d, buf, sizeof(buf));
       out.isStr = true;
@@ -1567,7 +1653,10 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
       break;
     }
     case Kw::Val: {
-      if (!wantString(a)) { ok = false; break; }
+      if (!wantString(a)) {
+        ok = false;
+        break;
+      }
       const char* s = a.str != nullptr ? a.str : "";
       while (*s == ' ' || *s == '\t') ++s;
       char* stop = nullptr;
@@ -1577,9 +1666,15 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
     }
     case Kw::Chr: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       int32_t n = 0;
-      if (!toInt32(d, n)) { ok = false; break; }
+      if (!toInt32(d, n)) {
+        ok = false;
+        break;
+      }
       if (n < 0 || n > 255) {
         errorAt(curLine_, "ILLEGAL QUANTITY");
         ok = false;
@@ -1595,7 +1690,10 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
       break;
     }
     case Kw::Asc: {
-      if (!wantString(a)) { ok = false; break; }
+      if (!wantString(a)) {
+        ok = false;
+        break;
+      }
       const char* s = a.str != nullptr ? a.str : "";
       if (s[0] == '\0') {
         errorAt(curLine_, "ILLEGAL QUANTITY");
@@ -1607,25 +1705,37 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
     }
     case Kw::Int: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       out.num = std::floor(d);
       break;
     }
     case Kw::Abs: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       out.num = std::fabs(d);
       break;
     }
     case Kw::Sgn: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       out.num = d > 0 ? 1.0 : (d < 0 ? -1.0 : 0.0);
       break;
     }
     case Kw::Sqr: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       if (d < 0) {
         errorAt(curLine_, "ILLEGAL QUANTITY");
         ok = false;
@@ -1639,15 +1749,20 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
     case Kw::Tan:
     case Kw::Atn: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       // MS BASIC's trigonometry is in radians.
-      out.num = kw == Kw::Sin ? std::sin(d) : kw == Kw::Cos ? std::cos(d)
-                              : kw == Kw::Tan ? std::tan(d) : std::atan(d);
+      out.num = kw == Kw::Sin ? std::sin(d) : kw == Kw::Cos ? std::cos(d) : kw == Kw::Tan ? std::tan(d) : std::atan(d);
       break;
     }
     case Kw::Log: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       if (d <= 0) {
         errorAt(curLine_, "ILLEGAL QUANTITY");
         ok = false;
@@ -1658,7 +1773,10 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
     }
     case Kw::Exp: {
       double d = 0;
-      if (!wantNumber(a, d)) { ok = false; break; }
+      if (!wantNumber(a, d)) {
+        ok = false;
+        break;
+      }
       out.num = std::exp(d);
       if (!std::isfinite(out.num)) {
         errorAt(curLine_, "OVERFLOW");
@@ -2001,8 +2119,7 @@ void Interpreter::doIf(const int lineNo) {
           if (nested == 0) {
             // ELSE takes a line number like THEN does
             if (toks_.p[p2 + 1].type == static_cast<uint8_t>(Tok::Num)) {
-              const int target =
-                  findLine(static_cast<int>(toks_.p[p2 + 1].num));
+              const int target = findLine(static_cast<int>(toks_.p[p2 + 1].num));
               if (target < 0) {
                 errorAt(lineNo, "UNDEFINED LINE NUMBER");
                 return;

@@ -1,12 +1,14 @@
 #include "PetStrings.h"
-#include "kit/PageIndicator.h"
 #include "PetWidgets.h"
+#include "kit/PageIndicator.h"
 
 namespace petui {
 using namespace widget;
 namespace {
 const char* description(pet::Species value) {
-  static constexpr petstr::PetStrId labels[] = {petstr::PetStrId::PSTR_PET_SILVA_DESC, petstr::PetStrId::PSTR_PET_NOX_DESC, petstr::PetStrId::PSTR_PET_EMBER_DESC};
+  static constexpr petstr::PetStrId labels[] = {petstr::PetStrId::PSTR_PET_SILVA_DESC,
+                                                petstr::PetStrId::PSTR_PET_NOX_DESC,
+                                                petstr::PetStrId::PSTR_PET_EMBER_DESC};
   return petstr::get(labels[unsigned(value)]);
 }
 void ruleCard(toybox::Screen& s, fui::Rect r, const char* title, const char* body, const freeink::Icon& mark,
@@ -38,22 +40,26 @@ void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     const int top = r.y + (inlineCopy ? 0 : 56);
     const int footer = inlineCopy ? 108 : 112;
     const int height = (r.bottom() - top - footer - GAP * (perPage - 1)) / perPage;
-    static constexpr petstr::PetStrId titles[] = {petstr::PetStrId::PSTR_PET_APP,    petstr::PetStrId::PSTR_PET_FULLNESS, petstr::PetStrId::PSTR_PET_JOY,
-                                       petstr::PetStrId::PSTR_PET_ENERGY, petstr::PetStrId::PSTR_PET_HYGIENE,  petstr::PetStrId::PSTR_PET_HOME};
-    static constexpr petstr::PetStrId rulesTitles[] = {petstr::PetStrId::PSTR_PET_FOODS,       petstr::PetStrId::PSTR_PET_MEDICINE,
-                                            petstr::PetStrId::PSTR_PET_GAMES_SHORT, petstr::PetStrId::PSTR_PET_HYGIENE,
-                                            petstr::PetStrId::PSTR_PET_DIFFICULTY,  petstr::PetStrId::PSTR_PET_HOME};
-    static constexpr petstr::PetStrId info[] = {petstr::PetStrId::PSTR_PET_GUIDE_READING, petstr::PetStrId::PSTR_PET_GUIDE_SATIETY,
-                                     petstr::PetStrId::PSTR_PET_GUIDE_MOOD,    petstr::PetStrId::PSTR_PET_GUIDE_ENERGY,
-                                     petstr::PetStrId::PSTR_PET_GUIDE_HYGIENE, petstr::PetStrId::PSTR_PET_GUIDE_HOME};
-    static constexpr petstr::PetStrId rulesText[] = {petstr::PetStrId::PSTR_PET_GUIDE_SUPPLIES,   petstr::PetStrId::PSTR_PET_GUIDE_FEED,
-                                          petstr::PetStrId::PSTR_PET_GUIDE_GAMES,      petstr::PetStrId::PSTR_PET_GUIDE_HEALTH,
-                                          petstr::PetStrId::PSTR_PET_GUIDE_DIFFICULTY, petstr::PetStrId::PSTR_PET_GUIDE_PROJECT};
-    static constexpr const freeink::Icon* infoMarks[] = {&pet_extra_reading_book_64, &pet_extra_food_64,
-                                                         &icon_hearts_32,        &pet_extra_moon_64,
-                                                         &referenceicons::SOAP,  &icon_cat_house_32};
+    static constexpr petstr::PetStrId titles[] = {
+        petstr::PetStrId::PSTR_PET_APP,    petstr::PetStrId::PSTR_PET_FULLNESS, petstr::PetStrId::PSTR_PET_JOY,
+        petstr::PetStrId::PSTR_PET_ENERGY, petstr::PetStrId::PSTR_PET_HYGIENE,  petstr::PetStrId::PSTR_PET_HOME};
+    static constexpr petstr::PetStrId rulesTitles[] = {
+        petstr::PetStrId::PSTR_PET_FOODS,       petstr::PetStrId::PSTR_PET_MEDICINE,
+        petstr::PetStrId::PSTR_PET_GAMES_SHORT, petstr::PetStrId::PSTR_PET_HYGIENE,
+        petstr::PetStrId::PSTR_PET_DIFFICULTY,  petstr::PetStrId::PSTR_PET_HOME};
+    static constexpr petstr::PetStrId info[] = {
+        petstr::PetStrId::PSTR_PET_GUIDE_READING, petstr::PetStrId::PSTR_PET_GUIDE_SATIETY,
+        petstr::PetStrId::PSTR_PET_GUIDE_MOOD,    petstr::PetStrId::PSTR_PET_GUIDE_ENERGY,
+        petstr::PetStrId::PSTR_PET_GUIDE_HYGIENE, petstr::PetStrId::PSTR_PET_GUIDE_HOME};
+    static constexpr petstr::PetStrId rulesText[] = {
+        petstr::PetStrId::PSTR_PET_GUIDE_SUPPLIES,   petstr::PetStrId::PSTR_PET_GUIDE_FEED,
+        petstr::PetStrId::PSTR_PET_GUIDE_GAMES,      petstr::PetStrId::PSTR_PET_GUIDE_HEALTH,
+        petstr::PetStrId::PSTR_PET_GUIDE_DIFFICULTY, petstr::PetStrId::PSTR_PET_GUIDE_PROJECT};
+    static constexpr const freeink::Icon* infoMarks[] = {
+        &pet_extra_reading_book_64, &pet_extra_food_64,    &icon_hearts_32,
+        &pet_extra_moon_64,         &referenceicons::SOAP, &icon_cat_house_32};
     static constexpr const freeink::Icon* ruleMarks[] = {&pet_extra_food_64,  &referenceicons::REMEDY,
-                                                         &icon_games_32,  &referenceicons::SOAP,
+                                                         &icon_games_32,      &referenceicons::SOAP,
                                                          &pet_extra_clock_64, &icon_cat_house_32};
     for (int n = 0; n < perPage; ++n) {
       const int i = page * perPage + n;
@@ -62,10 +68,10 @@ void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
                *(rules ? ruleMarks[i] : infoMarks[i]), inlineCopy);
     }
     petpage::build(s, rect(r.x, r.bottom() - footer + 6, r.width, inlineCopy ? 36 : 42), page + 1, w.pages, Page, -1,
-                  Page, 1);
+                   Page, 1);
     button(s, w, rect(r.x, r.bottom() - 54, r.width, 54),
-           m.profile->created ? PET_TR(PSTR_PET_CONTINUE) : PET_TR(PSTR_PET_CHOOSE_EGG), m.profile->created ? Back : SetupTab, 0,
-           true);
+           m.profile->created ? PET_TR(PSTR_PET_CONTINUE) : PET_TR(PSTR_PET_CHOOSE_EGG),
+           m.profile->created ? Back : SetupTab, 0, true);
     return;
   }
   const int footerH = 54;
@@ -127,8 +133,8 @@ void settings(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     std::snprintf(w.label, sizeof(w.label), PET_TR(PSTR_PET_SETTINGS_EXPIRED_HELP), modeName(m.selectedMode));
     prose(s, rect(box.x + 18, box.y + 76, box.width - 36, box.height - 218), w.label, 7);
     button(s, w, rect(box.x + 14, box.bottom() - 66, box.width - 28, 52), PET_TR(PSTR_PET_CANCEL), Back);
-    button(s, w, rect(box.x + 14, box.bottom() - 128, box.width - 28, 52), PET_TR(PSTR_PET_APPLY_AND_END), ConfirmSettings,
-           0, true, nullptr, m.writable && m.historyWritable);
+    button(s, w, rect(box.x + 14, box.bottom() - 128, box.width - 28, 52), PET_TR(PSTR_PET_APPLY_AND_END),
+           ConfirmSettings, 0, true, nullptr, m.writable && m.historyWritable);
     return;
   }
   const int footerH = 52;
@@ -141,8 +147,9 @@ void settings(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   text(s, rect(modes.x + inset, modes.y + 8, modes.width - inset * 2, 36), PET_TR(PSTR_PET_DIFFICULTY), wide ? 1 : 2);
   const int rowGap = wide ? 4 : 10, titleH = 50;
   const int rowH = (modes.height - titleH - inset - 3 * rowGap) / 4;
-  static constexpr petstr::PetStrId descriptions[] = {petstr::PetStrId::PSTR_PET_RELAXED_DESC, petstr::PetStrId::PSTR_PET_NORMAL_DESC,
-                                           petstr::PetStrId::PSTR_PET_HARD_DESC, petstr::PetStrId::PSTR_PET_EXTREME_DESC};
+  static constexpr petstr::PetStrId descriptions[] = {
+      petstr::PetStrId::PSTR_PET_RELAXED_DESC, petstr::PetStrId::PSTR_PET_NORMAL_DESC,
+      petstr::PetStrId::PSTR_PET_HARD_DESC, petstr::PetStrId::PSTR_PET_EXTREME_DESC};
   for (int i = 0; i < 4; ++i) {
     const auto box = rect(modes.x + inset, modes.y + titleH + i * (rowH + rowGap), modes.width - inset * 2, rowH);
     const bool inverse = button(s, w, box, "", SelectMode, i, i == int(m.selectedMode));

@@ -334,7 +334,7 @@ void BasicActivity::drawTerminal() {
   // The hint row doubles as the status line.
   const char* confirm =
       (interpreter.status() == basic::Status::Running || interpreter.status() == basic::Status::NeedInput) ? "BREAK"
-                                                                                                          : "OK";
+                                                                                                           : "OK";
   const auto labels = mappedInput.mapLabels("Back", confirm, "SCROLL", "SCROLL");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }

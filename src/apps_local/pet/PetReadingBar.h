@@ -1,9 +1,9 @@
 #pragma once
 
-#include "kit/PetSdkCompat.h"
-#include "PetStrings.h"
 #include "PetActionSurface.h"
 #include "PetReadingStatus.h"
+#include "PetStrings.h"
+#include "kit/PetSdkCompat.h"
 
 namespace petui::readingbar {
 using namespace widget;
@@ -20,7 +20,8 @@ inline void build(toybox::Screen& s, const Model& m, Work& w, fui::Rect box, boo
   if (egg) {
     const auto seconds = pet::nextStageSeconds(pet::Stage::Egg) - p.readingSeconds;
     const auto minutes = seconds / 60 + unsigned(seconds % 60 != 0);
-    std::snprintf(w.label, sizeof(w.label), minutes == 1 ? PET_TR(PSTR_PET_HATCH_MINUTE) : PET_TR(PSTR_PET_HATCH_MINUTES),
+    std::snprintf(w.label, sizeof(w.label),
+                  minutes == 1 ? PET_TR(PSTR_PET_HATCH_MINUTE) : PET_TR(PSTR_PET_HATCH_MINUTES),
                   static_cast<unsigned long long>(minutes));
     icon(s, picture, pet_extra_reading_book_32, inverse);
   } else if (project) {

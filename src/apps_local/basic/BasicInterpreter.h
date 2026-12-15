@@ -22,15 +22,15 @@ char* dupBytes(const char* s, size_t n);
 // the program still going: call pump() again. NeedInput means an INPUT
 // statement is waiting for the handshake below.
 enum class Status : uint8_t {
-  Idle,      // nothing loaded
-  Running,   // still executing; pump() again
-  NeedInput, // an INPUT statement wants a line
-  Finished,  // END, or the last line ran; "READY." is on the terminal
-  Error,     // "?SOMETHING ERROR IN n" is on the terminal
-  Break,     // the button or a STOP; "BREAK IN n" is on the terminal
+  Idle,       // nothing loaded
+  Running,    // still executing; pump() again
+  NeedInput,  // an INPUT statement wants a line
+  Finished,   // END, or the last line ran; "READY." is on the terminal
+  Error,      // "?SOMETHING ERROR IN n" is on the terminal
+  Break,      // the button or a STOP; "BREAK IN n" is on the terminal
 };
 
-constexpr int kMaxName = 18;       // variable / array / FN name cap, $ or % included
+constexpr int kMaxName = 18;  // variable / array / FN name cap, $ or % included
 constexpr int kMaxInputVars = 8;
 constexpr int kMaxDims = 4;
 constexpr int kMaxGosub = 24;
@@ -124,16 +124,57 @@ class Interpreter {
   enum class Kw : uint8_t {
     None = 0,
     // statements
-    Print, Input, Let, If, Then, Else, Goto, Gosub, Return, For, To, Step,
-    Next, On, Dim, Data, Read, Restore, Def, End, Stop, Rem, Randomize,
+    Print,
+    Input,
+    Let,
+    If,
+    Then,
+    Else,
+    Goto,
+    Gosub,
+    Return,
+    For,
+    To,
+    Step,
+    Next,
+    On,
+    Dim,
+    Data,
+    Read,
+    Restore,
+    Def,
+    End,
+    Stop,
+    Rem,
+    Randomize,
     // operators
-    And, Or, Not,
+    And,
+    Or,
+    Not,
     // PRINT controls
-    Tab, Spc,
+    Tab,
+    Spc,
     // string functions
-    Left, Mid, Right, Len, Str, Val, Chr, Asc,
+    Left,
+    Mid,
+    Right,
+    Len,
+    Str,
+    Val,
+    Chr,
+    Asc,
     // numeric functions
-    Int, Abs, Sgn, Sqr, Rnd, Sin, Cos, Tan, Atn, Log, Exp,
+    Int,
+    Abs,
+    Sgn,
+    Sqr,
+    Rnd,
+    Sin,
+    Cos,
+    Tan,
+    Atn,
+    Log,
+    Exp,
   };
 
  private:
@@ -141,7 +182,8 @@ class Interpreter {
     uint8_t type = 0;  // Tok
     uint8_t kw = 0;    // Kw, or the Punct character
     uint32_t off = 0;  // pool offset, Ident and Str
-    uint16_t len = 0;    double num = 0;
+    uint16_t len = 0;
+    double num = 0;
   };
   struct Line {
     int no;
@@ -243,8 +285,8 @@ class Interpreter {
   Var* findVar(const char* name, bool create);
   Array* findArray(const char* name, bool create);
   FnDef* findFn(const char* name);
-  bool ensureVar(const char* name);  // create a scalar slot, false on OOM
-  bool arrayData(Array& a);          // allocate an array's storage, false on OOM
+  bool ensureVar(const char* name);         // create a scalar slot, false on OOM
+  bool arrayData(Array& a);                 // allocate an array's storage, false on OOM
   bool implicitShape(Array& a, int count);  // shape an implicit 11-per-dim array
   bool arrayIndex(Array& a, const int* subs, int count, int& out);
   bool parseSubscripts(int& pos, int* subs, int& count);
@@ -269,12 +311,12 @@ class Interpreter {
   Buf<Token> toks_;
   Buf<Line> lines_;
   int lineCount_ = 0;  // lines in force after dedup, <= lines_.n
-  Buf<char> pool_;  // identifiers and string literals, NUL after each entry
+  Buf<char> pool_;     // identifiers and string literals, NUL after each entry
 
   // program counter
   int pcLine_ = 0;
   int pcTok_ = 0;
-  int curLine_ = 0;   // the line being executed, for errors from deep inside
+  int curLine_ = 0;    // the line being executed, for errors from deep inside
   int evalDepth_ = 0;  // FN recursion and paren nesting guard
 
   Buf<Value> data_;  // every DATA value, in program order, with its line

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "PetStrings.h"
 #include "PetScreens.h"
+#include "PetStrings.h"
 
 namespace petui {
 enum class DiscoveryMetric : uint8_t { ReadingHours, Games, Days, Streak };
@@ -96,14 +96,18 @@ inline unsigned memoryOwnedCount(const pet::Profile& p) {
 inline const char* memoryTitle(unsigned id) {
   if (id >= pet::MOMENT_COUNT && id < MEMORY_COUNT) return petstr::get(DISCOVERIES[id - pet::MOMENT_COUNT].title);
   static constexpr petstr::PetStrId keys[] = {
-      petstr::PetStrId::PSTR_PET_FIRST_HATCH,     petstr::PetStrId::PSTR_PET_MEMORY_HOME,      petstr::PetStrId::PSTR_PET_FIRST_DAY,
-      petstr::PetStrId::PSTR_PET_FIRST_FOOD,      petstr::PetStrId::PSTR_PET_FIRST_STROKE,     petstr::PetStrId::PSTR_PET_FIRST_HEALTH,
-      petstr::PetStrId::PSTR_PET_MEMORY_BABY,     petstr::PetStrId::PSTR_PET_MEMORY_JUVENILE,  petstr::PetStrId::PSTR_PET_MEMORY_ADULT,
-      petstr::PetStrId::PSTR_PET_FIRST_REST,      petstr::PetStrId::PSTR_PET_FIRST_GAME,       petstr::PetStrId::PSTR_PET_MEMORY_READ_1,
-      petstr::PetStrId::PSTR_PET_MEMORY_READ_5,   petstr::PetStrId::PSTR_PET_MEMORY_READ_10,   petstr::PetStrId::PSTR_PET_MEMORY_READ_25,
-      petstr::PetStrId::PSTR_PET_MEMORY_READ_50,  petstr::PetStrId::PSTR_PET_MEMORY_READ_100,  petstr::PetStrId::PSTR_PET_MEMORY_GAMES_5,
-      petstr::PetStrId::PSTR_PET_MEMORY_GAMES_25, petstr::PetStrId::PSTR_PET_MEMORY_GAMES_100, petstr::PetStrId::PSTR_PET_MEMORY_TREATMENT,
-      petstr::PetStrId::PSTR_PET_MEMORY_CURES_5,  petstr::PetStrId::PSTR_PET_MEMORY_CURES_20};
+      petstr::PetStrId::PSTR_PET_FIRST_HATCH,      petstr::PetStrId::PSTR_PET_MEMORY_HOME,
+      petstr::PetStrId::PSTR_PET_FIRST_DAY,        petstr::PetStrId::PSTR_PET_FIRST_FOOD,
+      petstr::PetStrId::PSTR_PET_FIRST_STROKE,     petstr::PetStrId::PSTR_PET_FIRST_HEALTH,
+      petstr::PetStrId::PSTR_PET_MEMORY_BABY,      petstr::PetStrId::PSTR_PET_MEMORY_JUVENILE,
+      petstr::PetStrId::PSTR_PET_MEMORY_ADULT,     petstr::PetStrId::PSTR_PET_FIRST_REST,
+      petstr::PetStrId::PSTR_PET_FIRST_GAME,       petstr::PetStrId::PSTR_PET_MEMORY_READ_1,
+      petstr::PetStrId::PSTR_PET_MEMORY_READ_5,    petstr::PetStrId::PSTR_PET_MEMORY_READ_10,
+      petstr::PetStrId::PSTR_PET_MEMORY_READ_25,   petstr::PetStrId::PSTR_PET_MEMORY_READ_50,
+      petstr::PetStrId::PSTR_PET_MEMORY_READ_100,  petstr::PetStrId::PSTR_PET_MEMORY_GAMES_5,
+      petstr::PetStrId::PSTR_PET_MEMORY_GAMES_25,  petstr::PetStrId::PSTR_PET_MEMORY_GAMES_100,
+      petstr::PetStrId::PSTR_PET_MEMORY_TREATMENT, petstr::PetStrId::PSTR_PET_MEMORY_CURES_5,
+      petstr::PetStrId::PSTR_PET_MEMORY_CURES_20};
   return petstr::get(keys[id < pet::MOMENT_COUNT ? id : 2]);
 }
 inline const char* memoryText(unsigned id) {
@@ -123,10 +127,12 @@ inline const char* memoryText(unsigned id) {
   if (id >= unsigned(pet::Moment::Games5) && id < pet::MOMENT_COUNT) return PET_TR(PSTR_PET_MEMORY_GAMES_TEXT);
   if (id >= pet::LEGACY_MOMENT_COUNT && id < pet::MOMENT_COUNT) return PET_TR(PSTR_PET_MEMORY_READING_TEXT);
   static constexpr petstr::PetStrId keys[] = {
-      petstr::PetStrId::PSTR_PET_FIRST_HATCH_TEXT, petstr::PetStrId::PSTR_PET_MEMORY_HOME_TEXT,     petstr::PetStrId::PSTR_PET_FIRST_DAY_TEXT,
-      petstr::PetStrId::PSTR_PET_FIRST_FOOD_TEXT,  petstr::PetStrId::PSTR_PET_FIRST_STROKE_TEXT,    petstr::PetStrId::PSTR_PET_FIRST_HEALTH_TEXT,
-      petstr::PetStrId::PSTR_PET_MEMORY_BABY_TEXT, petstr::PetStrId::PSTR_PET_MEMORY_JUVENILE_TEXT, petstr::PetStrId::PSTR_PET_MEMORY_ADULT_TEXT,
-      petstr::PetStrId::PSTR_PET_FIRST_REST_TEXT,  petstr::PetStrId::PSTR_PET_FIRST_GAME_TEXT};
+      petstr::PetStrId::PSTR_PET_FIRST_HATCH_TEXT,  petstr::PetStrId::PSTR_PET_MEMORY_HOME_TEXT,
+      petstr::PetStrId::PSTR_PET_FIRST_DAY_TEXT,    petstr::PetStrId::PSTR_PET_FIRST_FOOD_TEXT,
+      petstr::PetStrId::PSTR_PET_FIRST_STROKE_TEXT, petstr::PetStrId::PSTR_PET_FIRST_HEALTH_TEXT,
+      petstr::PetStrId::PSTR_PET_MEMORY_BABY_TEXT,  petstr::PetStrId::PSTR_PET_MEMORY_JUVENILE_TEXT,
+      petstr::PetStrId::PSTR_PET_MEMORY_ADULT_TEXT, petstr::PetStrId::PSTR_PET_FIRST_REST_TEXT,
+      petstr::PetStrId::PSTR_PET_FIRST_GAME_TEXT};
   return petstr::get(keys[id < pet::MOMENT_COUNT ? id : 2]);
 }
 }  // namespace petui

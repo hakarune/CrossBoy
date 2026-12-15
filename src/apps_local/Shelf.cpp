@@ -27,7 +27,9 @@
 #include "forehead/ForeheadActivity.h"
 #include "freecell/FreeCellActivity.h"
 #include "game2048/Game2048Activity.h"
+#if !defined(CROSSRETRO_APP_GAMEBOY) || CROSSRETRO_APP_GAMEBOY  // default is on; see the flags below
 #include "gameboy/GameBoyActivity.h"
+#endif
 #include "go/GoActivity.h"
 #include "hangman/HangmanActivity.h"
 #include "hearts/HeartsActivity.h"
@@ -43,10 +45,15 @@
 #include "notes/NotesActivity.h"
 #include "othello/OthelloActivity.h"
 
-// FORK CHANGE (CrossRetro): the X4 Pro comes in three images that differ only
-// in two reading companions from CrossNext: Reading Quest (on by default, so
-// every other env and the release keep it), PET ([env:x4pro_pet], with Quest
-// off) and neither ([env:x4pro_plain]). See platformio.ini.
+// FORK CHANGE (CrossRetro): the X4 Pro comes in four images that differ only
+// in two reading companions from CrossNext and the Game Boy: Reading Quest (on
+// by default, so every other env keeps it), PET ([env:x4pro_pet], with Quest
+// off), neither ([env:x4pro_plain]), and both ([env:x4pro_both], which drops
+// the Game Boy to make room). See platformio.ini; FirmwareBoardTag.h gives each
+// image its own update file.
+#ifndef CROSSRETRO_APP_GAMEBOY
+#define CROSSRETRO_APP_GAMEBOY 1
+#endif
 #ifndef CROSSRETRO_APP_QUEST
 #define CROSSRETRO_APP_QUEST 1
 #endif
@@ -94,7 +101,9 @@ constexpr shelf::Item kGames[] = {
     // games, so they fill the front of page one. The appended-row rule below is
     // about not moving rows; these moves were asked for. The open game and
     // hidden games are keyed by title, so neither shifts.
+#if CROSSRETRO_APP_GAMEBOY
     {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
+#endif
     // FORK CHANGE (CrossRetro): the Apple II+ emulator; the player supplies the ROMs.
     {"APPLE II", &icon_apple2_32, &Apple2Activity::create},
     // FORK CHANGE (CrossRetro): the Z-machine, for Infocom-style stories.

@@ -18,7 +18,7 @@ namespace basic {
 class Terminal final : public BasicIo {
  public:
   static constexpr int kCols = 40;
-  static constexpr int kLines = 120;   // scrollback capacity
+  static constexpr int kLines = 120;     // scrollback capacity
   static constexpr int kZoneWidth = 14;  // MS BASIC's comma print zones
 
   void clear();

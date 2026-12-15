@@ -14,13 +14,13 @@ namespace {
 int checks = 0;
 int failures = 0;
 
-#define CHECK(condition)                                             \
-  do {                                                               \
-    ++checks;                                                        \
-    if (!(condition)) {                                              \
-      ++failures;                                                    \
+#define CHECK(condition)                                               \
+  do {                                                                 \
+    ++checks;                                                          \
+    if (!(condition)) {                                                \
+      ++failures;                                                      \
       std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition); \
-    }                                                                \
+    }                                                                  \
   } while (0)
 
 struct Host final : zmachine::SaveHost {
@@ -59,8 +59,8 @@ void testOpcodes() {
   story.data[0x747] = 4;
 
   zmtest::Code code(story.data, zmtest::kCode, 3);
-  code.twoSmall(0x0D, 0x10, 10);  // global 0 = 10
-  code.twoSmall(0x0D, 0x11, 5);   // global 1 = 5
+  code.twoSmall(0x0D, 0x10, 10);     // global 0 = 10
+  code.twoSmall(0x0D, 0x11, 5);      // global 1 = 5
   code.twoVarVar(0x14, 0x10, 0x11);  // add -> global 2
   code.store(0x12);
   printGlobal(code, 0x12);
@@ -118,15 +118,15 @@ void testOpcodes() {
   code.op0(0x0B);
   code.label("afterEqual");
 
-  code.var(0x08, {1}, {7});           // push 7
-  code.var(0x09, {1}, {0x15});        // pull into global 5
+  code.var(0x08, {1}, {7});     // push 7
+  code.var(0x09, {1}, {0x15});  // pull into global 5
   printGlobal(code, 0x15);
 
-  code.var(0x01, {0, 1, 0}, {0x740, 1, 0x1234});  // storew
+  code.var(0x01, {0, 1, 0}, {0x740, 1, 0x1234});   // storew
   code.twoVariableForm(0x0F, {0, 1}, {0x740, 1});  // loadw
   code.store(0x16);
   printGlobal(code, 0x16);
-  code.var(0x02, {0, 1, 1}, {0x750, 2, 0xAB});  // storeb
+  code.var(0x02, {0, 1, 1}, {0x750, 2, 0xAB});     // storeb
   code.twoVariableForm(0x10, {0, 1}, {0x750, 2});  // loadb
   code.store(0x16);
   printGlobal(code, 0x16);
@@ -334,7 +334,7 @@ void testTables() {
   code.var(0x0A, {1}, {3});
   code.var(0x0B, {1}, {1});
   code.var(0x0F, {1, 1}, {2, 2});
-  code.var(0x1E, {0, 1, 1, 1}, {0x760, 3, 2, 2});  // print_table
+  code.var(0x1E, {0, 1, 1, 1}, {0x760, 3, 2, 2});     // print_table
   code.var(0x1D, {0, 0, 0}, {0x780, 0x782, 0xFFFC});  // copy_table size -4
   code.op0(0x0A);
   code.finish();
@@ -389,7 +389,7 @@ void testEncodeTextAndArgCount() {
   for (size_t i = 0; i < 4; ++i) story.data[0x780 + i] = static_cast<uint8_t>(word[i]);
   const uint32_t routineAddress = zmtest::kCode + 0x800;
   zmtest::Code code(story.data, zmtest::kCode, 5);
-  code.var(0x1C, {0, 1, 1, 0}, {0x780, 4, 0, 0x790});  // encode_text
+  code.var(0x1C, {0, 1, 1, 0}, {0x780, 4, 0, 0x790});                // encode_text
   code.var(0x00, {0}, {static_cast<uint16_t>(routineAddress / 4)});  // call with no args
   code.store(0x10);
   code.var(0x00, {0, 1}, {static_cast<uint16_t>(routineAddress / 4), 7});  // call with one arg

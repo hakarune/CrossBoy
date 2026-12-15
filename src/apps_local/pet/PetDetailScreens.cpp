@@ -1,5 +1,3 @@
-#include "PetStrings.h"
-#include "kit/PageIndicator.h"
 #include "PetCareIcons.h"
 #include "PetCatalogView.h"
 #include "PetCelebration.h"
@@ -8,7 +6,9 @@
 #include "PetProjectPreview.h"
 #include "PetReadingResults.h"
 #include "PetReferenceIcons.h"
+#include "PetStrings.h"
 #include "PetWidgets.h"
+#include "kit/PageIndicator.h"
 
 namespace petui {
 using namespace widget;
@@ -32,8 +32,9 @@ void projects(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const bool wide = r.width > r.height;
   const int count = wide ? 4 : 6, columns = wide ? 4 : 2, rows = count / columns;
   const unsigned category = unsigned(std::clamp(m.projectSlot, 0, 3));
-  static constexpr petstr::PetStrId categories[] = {petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
-                                         petstr::PetStrId::PSTR_PET_SCENE_SLOT};
+  static constexpr petstr::PetStrId categories[] = {
+      petstr::PetStrId::PSTR_PET_REST_SLOT, petstr::PetStrId::PSTR_PET_DECOR_SLOT, petstr::PetStrId::PSTR_PET_GAME_SLOT,
+      petstr::PetStrId::PSTR_PET_SCENE_SLOT};
   const int sideWidth = wide ? 148 : 0;
   for (unsigned slot = 0; slot < pet::SLOT_COUNT; ++slot) {
     const auto categoryBox = wide ? rect(r.x, r.y + 44 + int(slot) * 44, sideWidth, 44)
@@ -41,7 +42,8 @@ void projects(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     if (petchrome::lightHeader && !wide) {
       const auto band = rect(r.x, r.y + 44, r.width, 44);
       petlight::segment(s.target(), band, int(slot), 4, slot == category);
-      text(s, categoryBox.inset({0, 4, 0, 4}), petstr::get(categories[slot]), 3, slot == category, fui::TextAlign::Center);
+      text(s, categoryBox.inset({0, 4, 0, 4}), petstr::get(categories[slot]), 3, slot == category,
+           fui::TextAlign::Center);
       s.frame().hit(categoryBox, SelectCategory, int(slot));
     } else {
       button(s, w, categoryBox, petstr::get(categories[slot]), SelectCategory, int(slot), slot == category);
@@ -68,7 +70,8 @@ void projects(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
          m.catalogFilter == CatalogFilter::Owned ? referenceicons::EMPTY : referenceicons::COMPLETE);
     const int copyY = grid.y + artH + (wide ? 14 : 44);
     prose(s, rect(grid.x + 22, copyY, grid.width - 44, grid.bottom() - copyY - 12),
-          m.catalogFilter == CatalogFilter::Owned ? PET_TR(PSTR_PET_CATALOG_EMPTY_OWNED) : PET_TR(PSTR_PET_CATALOG_EMPTY_UNOWNED),
+          m.catalogFilter == CatalogFilter::Owned ? PET_TR(PSTR_PET_CATALOG_EMPTY_OWNED)
+                                                  : PET_TR(PSTR_PET_CATALOG_EMPTY_UNOWNED),
           5, fui::TextAlign::Center);
   }
   for (int n = 0; n < count; ++n) {
@@ -93,8 +96,8 @@ void projects(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   }
   const int backWidth = 200;
   button(s, w, rect(r.x, r.bottom() - 48, backWidth, 48), PET_TR(PSTR_PET_BACK_HOME), Back);
-  petpage::build(s, rect(r.x + backWidth + GAP, r.bottom() - 48, r.width - backWidth - GAP, 48), page + 1, w.pages, Page,
-                -1, Page, 1);
+  petpage::build(s, rect(r.x + backWidth + GAP, r.bottom() - 48, r.width - backWidth - GAP, 48), page + 1, w.pages,
+                 Page, -1, Page, 1);
 }
 void evolution(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto& p = *m.profile;

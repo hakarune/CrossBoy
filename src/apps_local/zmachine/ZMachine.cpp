@@ -33,12 +33,11 @@ constexpr char kDefaultAlphabet2[] = " \n0123456789.,!?_#'\"/\\-:()";
 
 // The default Unicode translation table for ZSCII 155 to 223.
 constexpr uint16_t kDefaultUnicode[69] = {
-    0x00E4, 0x00F6, 0x00FC, 0x00C4, 0x00D6, 0x00DC, 0x00DF, 0x00BB, 0x00AB, 0x00EB, 0x00EF, 0x00FF, 0x00CB,
-    0x00CF, 0x00E1, 0x00E9, 0x00ED, 0x00F3, 0x00FA, 0x00FD, 0x00C1, 0x00C9, 0x00CD, 0x00D3, 0x00DA, 0x00DD,
-    0x00E0, 0x00E8, 0x00EC, 0x00F2, 0x00F9, 0x00C0, 0x00C8, 0x00CC, 0x00D2, 0x00D9, 0x00E2, 0x00EA, 0x00EE,
-    0x00F4, 0x00FB, 0x00C2, 0x00CA, 0x00CE, 0x00D4, 0x00DB, 0x00E5, 0x00C5, 0x00F8, 0x00D8, 0x00E3, 0x00F1,
-    0x00F5, 0x00C3, 0x00D1, 0x00D5, 0x00E6, 0x00C6, 0x00E7, 0x00C7, 0x00FE, 0x00F0, 0x00DE, 0x00D0, 0x00A3,
-    0x0153, 0x0152, 0x00A1, 0x00BF,
+    0x00E4, 0x00F6, 0x00FC, 0x00C4, 0x00D6, 0x00DC, 0x00DF, 0x00BB, 0x00AB, 0x00EB, 0x00EF, 0x00FF, 0x00CB, 0x00CF,
+    0x00E1, 0x00E9, 0x00ED, 0x00F3, 0x00FA, 0x00FD, 0x00C1, 0x00C9, 0x00CD, 0x00D3, 0x00DA, 0x00DD, 0x00E0, 0x00E8,
+    0x00EC, 0x00F2, 0x00F9, 0x00C0, 0x00C8, 0x00CC, 0x00D2, 0x00D9, 0x00E2, 0x00EA, 0x00EE, 0x00F4, 0x00FB, 0x00C2,
+    0x00CA, 0x00CE, 0x00D4, 0x00DB, 0x00E5, 0x00C5, 0x00F8, 0x00D8, 0x00E3, 0x00F1, 0x00F5, 0x00C3, 0x00D1, 0x00D5,
+    0x00E6, 0x00C6, 0x00E7, 0x00C7, 0x00FE, 0x00F0, 0x00DE, 0x00D0, 0x00A3, 0x0153, 0x0152, 0x00A1, 0x00BF,
 };
 
 char approxUnicode(const uint16_t code) {
@@ -676,9 +675,9 @@ bool Machine::encodeDictionaryWord(const char* text, const int length, uint8_t* 
   const int words = version_ <= 3 ? 2 : 3;
   for (int word = 0; word < words; ++word) {
     const int base = word * 3;
-    const uint16_t packed = static_cast<uint16_t>(((word == words - 1) ? 0x8000u : 0u) |
-                                                  (static_cast<uint16_t>(zchars[base]) << 10) |
-                                                  (static_cast<uint16_t>(zchars[base + 1]) << 5) | zchars[base + 2]);
+    const uint16_t packed =
+        static_cast<uint16_t>(((word == words - 1) ? 0x8000u : 0u) | (static_cast<uint16_t>(zchars[base]) << 10) |
+                              (static_cast<uint16_t>(zchars[base + 1]) << 5) | zchars[base + 2]);
     out[word * 2] = static_cast<uint8_t>(packed >> 8);
     out[word * 2 + 1] = static_cast<uint8_t>(packed);
   }
@@ -1431,8 +1430,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         storeVar(storeVariable, static_cast<uint16_t>(operands[0] - operands[1]));
         return status_;
       case 0x16:
-        storeVar(storeVariable, static_cast<uint16_t>(static_cast<int16_t>(operands[0]) *
-                                                          static_cast<int16_t>(operands[1])));
+        storeVar(storeVariable,
+                 static_cast<uint16_t>(static_cast<int16_t>(operands[0]) * static_cast<int16_t>(operands[1])));
         return status_;
       case 0x17: {
         const int16_t divisor = signed16(operands[1]);
@@ -1440,8 +1439,7 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
           setError("Division by zero");
           return status_;
         }
-        storeVar(storeVariable,
-                      static_cast<uint16_t>(static_cast<int16_t>(signed16(operands[0]) / divisor)));
+        storeVar(storeVariable, static_cast<uint16_t>(static_cast<int16_t>(signed16(operands[0]) / divisor)));
         return status_;
       }
       case 0x18: {
@@ -1969,9 +1967,8 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
     }
     case 0x1F: {
       const int argument = operands[0];
-      const bool supplied =
-          frameCount_ > 0 && argument >= 1 && argument <= 8 &&
-          (frames_[frameCount_ - 1].suppliedArgs & static_cast<uint8_t>(1u << (argument - 1))) != 0;
+      const bool supplied = frameCount_ > 0 && argument >= 1 && argument <= 8 &&
+                            (frames_[frameCount_ - 1].suppliedArgs & static_cast<uint8_t>(1u << (argument - 1))) != 0;
       bool did = false;
       readBranch(supplied, did);
       return status_;
@@ -2136,8 +2133,7 @@ RunStatus Machine::submitChar(const char character) {
 // --- Quetzal ----------------------------------------------------------------
 
 size_t Machine::maxSaveBytes() const {
-  const size_t frames = static_cast<size_t>(kMaxFrames) *
-                        (3 + 1 + 1 + 1 + 2 + kMaxLocals * 2 + kMaxEval * 2);
+  const size_t frames = static_cast<size_t>(kMaxFrames) * (3 + 1 + 1 + 1 + 2 + kMaxLocals * 2 + kMaxEval * 2);
   return staticBase_ + frames + 128;
 }
 
@@ -2402,8 +2398,7 @@ bool Machine::autoRestore() {
     screenTranscriptLength = get32(saveScratch_, bytes, screenPosition);
     screenPosition += 4;
     const size_t screenBytes = 1 + 1 + 4 + 4 + 1 + sizeof(upper_);
-    if (screenTranscriptLength >= kTranscriptCap ||
-        screenPosition + screenTranscriptLength + screenBytes > bytes) {
+    if (screenTranscriptLength >= kTranscriptCap || screenPosition + screenTranscriptLength + screenBytes > bytes) {
       return false;
     }
   }

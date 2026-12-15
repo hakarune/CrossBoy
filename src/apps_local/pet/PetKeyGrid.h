@@ -1,10 +1,9 @@
 #pragma once
 
-#include "kit/PetSdkCompat.h"
-#include "PetStrings.h"
-
 #include <algorithm>
 
+#include "PetStrings.h"
+#include "kit/PetSdkCompat.h"
 #include "kit/PixelMenu.h"
 #include "kit/WordleKeyPaint.h"
 #include "kit/WordleKeyTone.h"
@@ -72,11 +71,12 @@ inline void draw(toybox::Screen& screen, const fui::Rect& controls, const Layout
         label[1] = char(0x91);
       }
       petpixel::text(target, box, label, petpixel::kBody, tone == Tone::Correct ? fui::Color::White : fui::Color::Black,
-                    fui::TextAlign::Center);
+                     fui::TextAlign::Center);
       if (tone == Tone::Absent) fadeAbsent(target, box);
     }
     const auto first = keyRect(k, row, 0), last = keyRect(k, row, count - 1);
-    petsdk::navigationGrid(screen.frame(), fui::makeRect(first.x, first.y, last.right() - first.x, first.height), count, 1);
+    petsdk::navigationGrid(screen.frame(), fui::makeRect(first.x, first.y, last.right() - first.x, first.height), count,
+                           1);
   }
   const auto enter = enterRect(k), erase = eraseRect(k);
   petsdk::navigationGrid(screen.frame(), enter, 1, 1);

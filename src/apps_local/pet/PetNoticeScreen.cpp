@@ -1,6 +1,6 @@
-#include "PetStrings.h"
 #include "PetCelebration.h"
 #include "PetPolishIcons.h"
+#include "PetStrings.h"
 #include "PetWidgets.h"
 
 namespace petui {

@@ -1,15 +1,15 @@
 #pragma once
 
-#include "kit/PetSdkCompat.h"
-#include "PetStrings.h"
 #include <FreeInkUIIcon.h>
 
 #include <algorithm>
 #include <cstdio>
 
-#include "kit/ExtraIcons.h"
-#include "kit/PixelMenu.h"
 #include "../ui/ToyboxScreen.h"
+#include "PetStrings.h"
+#include "kit/ExtraIcons.h"
+#include "kit/PetSdkCompat.h"
+#include "kit/PixelMenu.h"
 
 namespace petdash {
 namespace fui = freeink::ui;
@@ -30,8 +30,8 @@ inline void action(fui::DrawTarget& target, fui::Rect rect, const char* label, c
     target.bitmap(fui::makeRect(rect.x + 18, rect.y + (rect.height - side) / 2, side, side), fui::bitmapFromIcon(*mark),
                   fui::BitmapMode::Contain, primary ? paper : ink);
   const int left = mark ? side + 36 : 18;
-  petpixel::text(target, fui::makeRect(rect.x + left, rect.y + 8, rect.width - left - 46, rect.height - 16), label, font,
-                primary ? fui::Color::White : fui::Color::Black);
+  petpixel::text(target, fui::makeRect(rect.x + left, rect.y + 8, rect.width - left - 46, rect.height - 16), label,
+                 font, primary ? fui::Color::White : fui::Color::Black);
   chevron(target, fui::makeRect(rect.right() - 40, rect.y, 28, rect.height), primary);
 }
 inline void action(toybox::Screen& screen, fui::Rect rect, const char* label, fui::ActionId id,

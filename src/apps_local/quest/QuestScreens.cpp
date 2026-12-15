@@ -724,7 +724,7 @@ void itemDetail(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const bool removable = quest::slot(item) != quest::Slot::Body;
   button(s, w, buttonBox,
          usingItem   ? removable ? tr(STR_QUEST_UNEQUIP) : tr(STR_QUEST_EQUIPPED)
-         : owned     ? tr(STR_QUEST_EQUIP)
+           : owned ? tr(STR_QUEST_EQUIP)
          : exclusive ? (quest::huntOutfit(item) || quest::huntExtraSource(item) >= 0 ? tr(STR_QUEST_HUNTS_REWARD_ACTION)
                                                                                      : tr(STR_QUEST_CAM_STORY_ONLY))
                      : tr(STR_QUEST_BUY),

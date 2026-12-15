@@ -14,13 +14,13 @@ namespace {
 int checks = 0;
 int failures = 0;
 
-#define CHECK(condition)                                             \
-  do {                                                               \
-    ++checks;                                                        \
-    if (!(condition)) {                                              \
-      ++failures;                                                    \
+#define CHECK(condition)                                               \
+  do {                                                                 \
+    ++checks;                                                          \
+    if (!(condition)) {                                                \
+      ++failures;                                                      \
       std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition); \
-    }                                                                \
+    }                                                                  \
   } while (0)
 
 struct Host final : zmachine::SaveHost {
@@ -92,8 +92,7 @@ void testV5SaveAndRestore() {
     const uint8_t* id = first.host.save.data() + position;
     const uint32_t length = (static_cast<uint32_t>(first.host.save[position + 4]) << 24) |
                             (static_cast<uint32_t>(first.host.save[position + 5]) << 16) |
-                            (static_cast<uint32_t>(first.host.save[position + 6]) << 8) |
-                            first.host.save[position + 7];
+                            (static_cast<uint32_t>(first.host.save[position + 6]) << 8) | first.host.save[position + 7];
     if (std::memcmp(id, "IFhd", 4) == 0) sawIfhd = true;
     if (std::memcmp(id, "UMem", 4) == 0) sawUm = true;
     if (std::memcmp(id, "Stks", 4) == 0) sawStks = true;
@@ -152,7 +151,7 @@ void testV3SaveBranchesBack() {
   zmtest::Story story = zmtest::buildStory(3);
   zmtest::Code code(story.data, zmtest::kCode, 3);
   code.twoSmall(0x0D, 0x10, 5);  // global 0 = 5
-  code.op0(0x05);                 // save ?saved
+  code.op0(0x05);                // save ?saved
   code.branch(true, "saved");
   code.op0(0x02);
   code.text("FAIL");
@@ -192,9 +191,9 @@ void testAutoSaveKeepsTheReadWaiting() {
   code.var(0x0F, {1, 1}, {1, 1});  // set_cursor 1,1
   code.op0(0x02);
   code.text("STATUS");
-  code.var(0x0B, {1}, {0});        // set_window 0
+  code.var(0x0B, {1}, {0});                // set_window 0
   code.var(0x04, {0, 0}, {0x700, 0x720});  // aread
-  code.store(0x10);                         // -> local 0
+  code.store(0x10);                        // -> local 0
   code.op0(0x02);
   code.text("TURN");
   code.op0(0x0B);

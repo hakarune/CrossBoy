@@ -1,7 +1,7 @@
 #pragma once
 
-#include "PetStrings.h"
 #include "PetDashboard.h"
+#include "PetStrings.h"
 #include "kit/FitText.h"
 
 // CrossBoy: shown instead of PET whenever a required pack under /apps/pet-v2/
@@ -14,13 +14,14 @@ inline void build(toybox::Screen& screen, const char* folder, freeink::ui::Actio
                   freeink::ui::ActionId download, freeink::ui::ButtonProps& button) {
   namespace fui = freeink::ui;
   const auto body = screen.body();
-  petfit::draw(screen.target(), fui::makeRect(body.x + 16, body.y + 20, body.width - 32, 60),
-                "ART PACK MISSING", petpixel::kBody, 2, fui::TextAlign::Center);
+  petfit::draw(screen.target(), fui::makeRect(body.x + 16, body.y + 20, body.width - 32, 60), "ART PACK MISSING",
+               petpixel::kBody, 2, fui::TextAlign::Center);
   petfit::draw(screen.target(),
-                fui::makeRect(body.x + 20, body.y + 96, body.width - 40, std::min(180, int(body.height) - 230)),
-                "PET draws its companion from an art pack on the microSD card, and it is not "
-                "there. Download it over Wi-Fi, or copy the apps/pet-v2 folder from "
-                "CrossNext-Resources.zip to the card. Your pet and its saves are kept.", petpixel::kSmall, 12, fui::TextAlign::Center);
+               fui::makeRect(body.x + 20, body.y + 96, body.width - 40, std::min(180, int(body.height) - 230)),
+               "PET draws its companion from an art pack on the microSD card, and it is not "
+               "there. Download it over Wi-Fi, or copy the apps/pet-v2 folder from "
+               "CrossNext-Resources.zip to the card. Your pet and its saves are kept.",
+               petpixel::kSmall, 12, fui::TextAlign::Center);
   petdash::text(screen, fui::makeRect(body.x + 20, body.bottom() - 186, body.width - 40, 40), folder);
   button = {};
   button.label = "DOWNLOAD";
