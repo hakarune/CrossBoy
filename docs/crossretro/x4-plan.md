@@ -1,20 +1,55 @@
 # A CrossRetro edition for the original X4: a plan
 
-Status: plan only, nothing built yet (2026-12-14).
+Status: plan only, nothing built yet (2026-12-14; builds matrix and card games added the same day).
 
 ## What the X4 edition is for
 
 CrossPoint already serves the X4 as a reader, so an X4 CrossRetro is only worth
-making for what CrossPoint does not have: the typing apps, board games and the
-two reading companions. It is a smaller shelf than the X4 Pro's, not a port of
-all of it.
+making for what CrossPoint does not have: the typing apps, the games and the
+two reading companions. Everything comes across except the two emulators.
 
 | In | Out, and why |
 | --- | --- |
 | BASIC, Text Adventure (Z-machine) | Game Boy, Apple II: their memory lives in PSRAM, which the X4 does not have |
-| Chess, Checkers, Othello, Connect Four, Go, Hex, Sudoku, 2048 | Solitaire, FreeCell, Mahjong and the other drag games: they would have to be redesigned around a cursor |
-| Reading Quest and PET, both in one image (see Flash) | |
+| The games, card games included | |
+| Reading Quest and PET, by build (see Builds) | |
 | The reader and everything CrossPlay already runs on the X4 | |
+
+No game in CrossRetro drags. Solitaire, FreeCell and both Mahjongs are "tap a
+piece, then tap where it goes" (one `wasScreenTapped` each), the same shape as
+the board games, so all of them fit one cursor model: the arrows move a
+highlight, Confirm picks and places, Back undoes the pick. The work is per game
+(which cells exist, in what order the cursor visits them), not a redesign.
+
+## Builds: four per device, eight in all
+
+The same companion switches as the X4 Pro's three images today
+(`CROSSRETRO_APP_QUEST`, `CROSSRETRO_APP_PET`), plus one for the Game Boy, give
+four images per device:
+
+| Image | X4 Pro | X4 |
+| --- | --- | --- |
+| plain | no companion, Game Boy | no companion |
+| quest | Reading Quest, Game Boy | Reading Quest |
+| pet | PET, Game Boy | PET |
+| both | Reading Quest and PET, **no Game Boy** | Reading Quest and PET |
+
+The X4 never has the Game Boy or the Apple II (no PSRAM). Measured X4 Pro sizes
+(slot 8,323,072 bytes): plain 7,425,726 (89.2%), quest 7,618,182 (91.5%), pet
+7,709,182 (92.6%). Quest costs about 192KB linked and PET about 283KB, so the
+"both" image would be about 7.9MB (95%) even with the Game Boy left in.
+Dropping it is a choice of shelf and headroom, not something flash forces
+today.
+
+Eight images need: a variant tag in the version string so OTA offers each
+device the same variant it runs, eight release envs, and a release job that
+builds them all (about ten minutes each).
+
+**One codebase, not X4 copies of apps.** Each app gets its button path once,
+switched on by the input that arrives, not by the build. The X4 Pro has only two
+side keys (Up/Down; no Back, Confirm, Left or Right keys: `docs/buttons.md`),
+but the same cursor path lets a BLE gamepad or keyboard play every game there
+too. Builds differ only in which apps are on the shelf and in memory limits.
 
 ## The two devices
 
@@ -34,7 +69,7 @@ The X4 has the same 16MB chip and the same partition table, so an X4 image gets
 the same 7.94MB slot. The X4 Pro image already fits in it with everything:
 7,618,182 bytes (91.5%) with Quest and 7,709,182 (92.6%) with PET.
 
-The X4 edition drops the heaviest code instead of adding any. Compiled size of
+The X4 edition drops the emulators, the heaviest code after the companions. Compiled size of
 each app's objects in the X4 Pro build (before the linker drops unused code, so
 upper bounds):
 
@@ -43,7 +78,7 @@ upper bounds):
 | PET | 498KB | in |
 | Reading Quest | 272KB | in |
 | Game Boy | 149KB | out |
-| Mahjong | 123KB | out |
+| Mahjong | 123KB | in |
 | Apple II | 64KB | out |
 | Chess | 59KB | in |
 | Sudoku | 56KB | in |
@@ -51,14 +86,14 @@ upper bounds):
 | Connect Four | 46KB | in |
 | 2048 | 43KB | in |
 | Othello | 42KB | in |
-| Solitaire | 38KB | out |
+| Solitaire | 38KB | in |
 | Text Adventure | 33KB | in |
 | BASIC | 31KB | in |
 
-Linked, PET costs about 90KB more than Quest. Dropping the emulators and the drag
-games frees more than that, so **the X4 image can carry Quest and PET together**,
-which the X4 Pro images cannot. RISC-V code is about the same size as Xtensa
-code, so the margin holds; phase 1 measures it.
+Linked, Quest costs about 192KB and PET about 283KB, and even the X4 Pro's
+"both" image with the Game Boy would be about 95% of the slot (see Builds). With
+the emulators gone the X4's images have more room still. RISC-V code is about
+the same size as Xtensa code; phase 1 measures it.
 
 ## RAM: the real work
 
@@ -109,9 +144,10 @@ place of the five copies of `bigAlloc`.
    "expect" gets replaced.
 2. **Memory.** The allocation helper, then BASIC's limits, Text Adventure's
    paging, and Quest's card reading. Host tests run each with internal RAM only.
-3. **Buttons.** The cursor helper and the board games one at a time, easiest first:
-   2048, Connect Four, Othello, Checkers, Sudoku, Chess, Go, Hex. Then the keyboard
-   path for BASIC and Text Adventure.
+3. **Buttons.** The cursor helper, then the games one at a time, easiest first:
+   2048, Connect Four, Othello, Checkers, Sudoku, Chess, Go, Hex, then the card
+   games and the two Mahjongs. Then the keyboard path for BASIC and Text
+   Adventure. The same path serves BLE gamepads on the X4 Pro.
 4. **Bluetooth keyboard.** Route `BleKeyboardHost` into BASIC, Text Adventure and
    the Apple II, on both devices.
 5. **Release.** A `gh_release_x4` env, a board tag so an X4 is never offered an
