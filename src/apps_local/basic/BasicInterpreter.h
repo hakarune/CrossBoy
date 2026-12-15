@@ -308,6 +308,7 @@ class Interpreter {
   bool typeOk(const char* name, const Value& v) const;
 
   bool pushPool(char c);
+  bool pushToken(const Token& t);
 
   // token readers
   const Token& tok(int pos) const { return toks_.p[pos]; }

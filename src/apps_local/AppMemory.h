@@ -22,7 +22,7 @@
 namespace appmem {
 
 inline constexpr size_t kInternalLimit = 64u * 1024u;
-inline constexpr size_t kPsramLimit = 4u * 1024u * 1024u;
+inline constexpr size_t kPsramLimit = 16u * 1024u * 1024u;
 
 inline bool hasPsram() {
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
