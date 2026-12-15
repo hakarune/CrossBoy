@@ -55,7 +55,7 @@ device:
 | **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, flash 89.8% on 2026-12-13); the first compile, on 2026-12-08, found two bugs, both fixed. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
 | **Turbo is written but unmeasured** | The panel driver really does change the temperature, frame rate and waveform, and turbo-off is asserted byte-identical to stock. Nobody has watched it run. The 2-3x figure is Ink-boy's measurement, not ours. |
 | **Gamepads are implemented; not yet on hardware** | The descriptor parser, the scan, the radio handover, the button mapping and the in-app Controllers screen are written and host-tested. Pairing and mapping have never run against a real pad; CHECKPOINT 3a/3b is the test plan. The Stadia descriptor is still constructed until 3a captures it. |
-| **No release has been built** | There is no `firmware.bin` to download yet. |
+| **Alpha releases, built by GitHub** | Every push builds the four X4 Pro images, and a `v` tag publishes them as a release ([docs/crossretro/releasing.md](docs/crossretro/releasing.md)). They are alphas: nobody has run one on a device yet. |
 
 [PROGRESS.md](PROGRESS.md) is the per-item status,
 [CHECKPOINTS.md](CHECKPOINTS.md) the hardware test plan, and
@@ -394,14 +394,25 @@ short version of one of them:
 > the browser installers read the chip off the device before writing anything,
 > and stop with "Nothing was written" if it is a C3.
 
-**There is no CrossRetro release to download yet.** Until one exists you build
-it yourself -- see [Build it](#build-it) -- and install the `.bin` by hand:
+**Releases are on [github.com/hakarune/CrossRetro/releases](https://github.com/hakarune/CrossRetro/releases)**,
+alphas for now. Each comes in four images, which differ only in the shelf:
+
+| Image | Carries | App file (browser install, updates) |
+| --- | --- | --- |
+| quest | Reading Quest and the Game Boy | `firmware.bin` |
+| pet | PET and the Game Boy | `firmware-pet.bin` |
+| plain | neither reading companion, with the Game Boy | `firmware-plain.bin` |
+| both | Reading Quest and PET, without the Game Boy | `firmware-both.bin` |
 
 Open [**crosspointreader.com/install**](https://crosspointreader.com/install) in
 Chrome or Edge on a computer, choose **X4 Pro**, then **Advanced options** and
-**Custom .bin**, and pick the `firmware.bin` you built. A first install over USB
-is worth doing once rather than by OTA, because the partition table only
-changes on a full serial flash.
+**Custom .bin**, and pick the image's app file. Or write the release's
+`crossretro-<version>-x4pro-<image>-full.bin` at `0x0` with esptool
+([docs/install.md](docs/install.md)). A first install over USB is worth doing
+once rather than by OTA, because the partition table only changes on a full
+serial flash. After that, **Settings** finds newer releases and keeps you on
+the image you chose. To try an image without a device, load its `-full.bin` in
+the [eink-qemu browser emulator](https://serialx.github.io/eink-qemu/).
 
 Once installed, CrossRetro checks `github.com/hakarune/CrossRetro` for updates
 rather than CrossPlay's releases. **Do not install a CrossPlay build over the
@@ -538,10 +549,17 @@ Most of the shelf never touches the network. Of the parts that do:
 git clone --recursive https://github.com/hakarune/CrossRetro.git
 cd CrossRetro
 git submodule update --init --recursive   # freeink-sdk, and nothing builds without it
-pio run -e x4pro                          # the firmware
+pio run -e x4pro                          # the firmware (Reading Quest image)
+pio run -e x4pro_pet                      # or x4pro_plain, x4pro_both: the other images
 pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRTOS shim
 ./scripts_local/check.sh                  # host tests and both builds
 ```
+
+**You do not have to build to get an image.** GitHub builds all four on every
+push to `crossretro/main` (the **CrossRetro build** run on the Actions tab keeps
+them for 14 days), and pushing a tag such as `v1.17.1-alpha.1` publishes them as
+a release. [docs/crossretro/releasing.md](docs/crossretro/releasing.md) covers
+versions, the images and the art release.
 
 **It builds** on Windows and Linux (see
 [Status](#status-what-works-and-what-has-not-been-tested)); what has never

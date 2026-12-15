@@ -1,4 +1,4 @@
-# FORK CHANGE (CrossRetro): CrossRetro's own build and release workflow.
+# FORK CHANGE: CrossRetro's own build and release workflow, not upstream's. It runs in this fork.
 #
 # Every push to crossretro/main (and every pull request into it) runs the host
 # tests and builds the four X4 Pro images; the images are kept as the run's

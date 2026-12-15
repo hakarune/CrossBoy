@@ -25,7 +25,10 @@
 > the upstream author's. Before any merge from upstream read
 > [UPDATING.md](UPDATING.md), and run `host-tests/forkguard` after it. `xteink` is inherited from CrossPlay. The `firmware-next/`
 > and `wt/` workspace instructions below are CrossPlay's; CrossRetro is a single
-> checkout and uses `scripts_local/` paths.
+> checkout and uses `scripts_local/` paths. Builds and releases are GitHub's
+> job here (`.github/workflows/crossretro-build.yml`, explained in
+> [docs/crossretro/releasing.md](docs/crossretro/releasing.md)); never run
+> `scripts_local/ship.sh`, which publishes CrossPlay.
 
 Project: Open-source e-reader firmware for Xteink X4 (ESP32-C3) upstream; this
 fork targets the Xteink X4 Pro and the Seeed reTerminal Sticky, both ESP32-S3.

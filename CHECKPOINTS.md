@@ -76,7 +76,7 @@ Check, in order:
 - [ ] Calibre OPDS lists books: `http://10.1.1.10:8081/opds`.
 - [ ] The web portal loads, and an upload works.
 - [ ] An existing game plays. Chess or Solitaire; anything that was there before.
-- [ ] **Settings, About: the version reads `1.17.0-crossretro.0-x4pro`.** This is
+- [ ] **Settings, About: the version reads `1.17.1-alpha.1-x4pro`.** This is
       the one genuinely new thing to look at. If it says anything else, the
       `[crossretro]` section in `platformio.ini` is not reaching the env.
 - [ ] **Settings, Check for updates.** It should report no update and NOT offer

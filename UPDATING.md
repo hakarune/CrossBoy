@@ -162,6 +162,33 @@ A new app that only makes sense with the upstream author's servers (a "Live"
 or a hosted pack): add its paths to `host-tests/forkguard/removed.txt` and to
 Rule 1, then `git rm` it.
 
+## Merge, do not rebase
+
+`crossretro/main` is published: tags, releases and every clone point at its
+commits. Bring upstream in with a merge (below), never by rebasing
+`crossretro/main` onto upstream, and never force-push it. A rebase rewrites
+every CrossRetro commit, orphans the release tags and leaves anyone who pulled
+with a history that no longer exists.
+
+Rebasing is fine for a private branch nobody else has: `git rebase
+crossretro/main` on a feature branch before merging it, to replay your
+commits on the latest tree. Once a branch is pushed and shared, merge it
+instead.
+
+## The fork's build and release pieces: keep ours
+
+A merge from CrossPlay can touch these; keep CrossRetro's side.
+
+| Path | What it is |
+| --- | --- |
+| `.github/workflows/crossretro-build.yml` | CrossRetro's tests, the four images, releases on `v` tags |
+| `.github/workflows/pages.yml` | CrossRetro's website |
+| `src/network/FirmwareBoardTag.h` (the `CROSSRETRO_ASSET_*` block) | the update file each image asks for |
+| `src/network/ReleaseSources.h` | updates come from `hakarune/CrossRetro` only |
+| `platformio.ini` `[crossretro]`, `x4pro_*` and `gh_release_x4pro_*` envs | version and the four images |
+| `src/apps_local/Shelf.cpp` `CROSSRETRO_APP_*` | which apps each image carries |
+| `sim-stubs/NetworkServer.h` | lets the simulator build with LocalSend |
+
 ## The merge, step by step
 
 1. `scripts_local/merge_state.sh` (refuses to start mid-conflict).
@@ -178,6 +205,9 @@ Rule 1, then `git rm` it.
    **before** the superproject.
 9. The two checks with no test: `platformio.ini` still has `[crossretro] version`,
    and the BLE peripheral flags stayed removed.
+10. Push. **CrossRetro build** on the Actions tab runs the tests and builds all
+    four images; the nightly **CrossPlay** run adds cppcheck, clang-format 21
+    and the simulator. Fix anything either finds before tagging a release.
 
 ### A known local wrinkle
 

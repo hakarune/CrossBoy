@@ -1,10 +1,15 @@
 # Installing CrossPlay
 
-> **This is the inherited CrossPlay install guide; CrossRetro has no release yet.**
-> The download links below name `ma-r-s/crossplay` and install CrossPlay, not
-> CrossRetro. For CrossRetro, build `firmware.bin` as `README.md` says and install it
-> with **X4 Pro -> Advanced options -> Custom .bin**. CrossRetro's own work is the
-> X4 Pro only; the Sticky, PaperMono and Picco instructions below are inherited.
+> **This is the inherited CrossPlay install guide.** The download links below
+> name `ma-r-s/crossplay` and install CrossPlay, not CrossRetro. CrossRetro's
+> releases are at [github.com/hakarune/CrossRetro/releases](https://github.com/hakarune/CrossRetro/releases),
+> in four images, and the steps below work for them with CrossRetro's file
+> names: write `crossretro-<version>-x4pro-<image>-full.bin` at `0x0` for a first
+> install, or give the browser installer's **X4 Pro -> Advanced options -> Custom .bin**
+> the image's app file (`firmware.bin`, `firmware-pet.bin`, `firmware-plain.bin`
+> or `firmware-both.bin`). [docs/crossretro/releasing.md](crossretro/releasing.md)
+> says which image is which. CrossRetro's own work is the X4 Pro only; the
+> Sticky, PaperMono and Picco instructions below are inherited.
 
 The README covers the one-click browser install, which is what almost
 everybody wants. This file is the rest: installing by hand, updating a device

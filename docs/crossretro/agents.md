@@ -155,8 +155,28 @@ in `docs/`. **Adding an app directory, or a file that mentions a button enum,
 can turn it red** -- it did repeatedly during this work. If it complains, the
 census is usually right and the doc (or your naming) is wrong.
 
+## Where the fork's tools are
+
+| Task | Tool |
+| --- | --- |
+| build one image | `pio run -e x4pro` (or `x4pro_pet`, `x4pro_plain`, `x4pro_both`) |
+| what GitHub builds and releases | `.github/workflows/crossretro-build.yml`; [releasing.md](releasing.md) |
+| which apps an image carries | `CROSSRETRO_APP_*` in `src/apps_local/Shelf.cpp`; the update file per image in `src/network/FirmwareBoardTag.h` |
+| Reading Quest's card files | `tools_local/quest/pack_sd.py` |
+| PET's card files | `tools_local/pet/fetch_art.py` |
+| the art release the apps download | `tools_local/art/make_release.py`; the device side is `src/apps_local/art/` |
+| Apple II disk images | `tools_local/apple2/a2r2disk.py` |
+| the website | `pages/`, published by `pages.yml` through `tools_local/pages/assemble.py` |
+| a simulator header the simulator library lacks | `sim-stubs/` |
+
+`scripts_local/ship.sh` is CrossPlay's release script and publishes to
+`ma-r-s/crossplay`. Never run it here.
+
 ## Pushing
 
+- The owner commits and pushes (GitHub Desktop). An agent leaves work
+  uncommitted or committed locally and says so; it does not push, and it does
+  not add co-author or AI attribution lines to commits.
 - Submodule first, superproject second. A superproject commit naming an
   unpushed SDK SHA breaks `clone --recursive` for everybody.
 - Never force-push, never delete branches, never push to an upstream remote.

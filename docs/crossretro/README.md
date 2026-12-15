@@ -1,7 +1,8 @@
 # CrossRetro
 
-Game Boy emulation, BLE gamepad support and a Turbo refresh mode for the
-Xteink X4 Pro, on top of CrossPlay, on top of CrossPoint Reader.
+Game Boy and Apple II emulators, a Z-machine and a BASIC interpreter, BLE
+gamepad support and a Turbo refresh mode for the Xteink X4 Pro, on top of
+CrossPlay, on top of CrossPoint Reader.
 
 These files are CrossRetro's own documentation. Everything else in `docs/`
 is inherited and describes the reader.
@@ -9,6 +10,7 @@ is inherited and describes the reader.
 | File | Read it when |
 | --- | --- |
 | [building.md](building.md) | setting up a machine, running the gate, flashing |
+| [releasing.md](releasing.md) | the four images, versions, what GitHub builds, publishing a release or the art |
 | [../../UPDATING.md](../../UPDATING.md) | **before any upstream merge**: what was removed, changed and kept |
 | [upstreams.md](upstreams.md) | the merge mechanics, or asking who wrote something |
 | [changes.md](changes.md) | finding out what this fork did and did not do |

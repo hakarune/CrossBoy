@@ -16,9 +16,14 @@ other than UC8279 variant `0x68`, by design.
 
 | Env | What it is |
 | --- | --- |
-| `x4pro` | the dev build: `LOG_LEVEL=2`, dev serial bridge on |
-| `gh_release_x4pro` | what a release ships: `LOG_LEVEL=1`, no bridge |
+| `x4pro` | the dev build of the Reading Quest image: `LOG_LEVEL=2`, dev serial bridge on |
+| `x4pro_pet`, `x4pro_plain`, `x4pro_both` | the dev builds of the other three images (PET; neither companion; both, without the Game Boy) |
+| `gh_release_x4pro` and `gh_release_x4pro_pet`, `_plain`, `_both` | what a release ships: `LOG_LEVEL=1`, no bridge |
 | `simulator_x4_pro` | the desktop simulator, for screenshots |
+
+You rarely need to build a release env yourself: GitHub builds all four images
+on every push to `crossretro/main` and keeps them as the run's artifacts, and a
+`v` tag publishes them. [releasing.md](releasing.md) has the details.
 
 ## Requirements
 
@@ -140,7 +145,11 @@ page's worker refuses it; set `.js` to `text/javascript` in the handler's
 `extensions_map`. GitHub Pages itself is right.
 
 The repository's Pages source must be set once: Settings > Pages > Source:
-GitHub Actions.
+GitHub Actions. The `github-pages` environment must also allow deploys from
+`crossretro/main` (Settings > Environments); [releasing.md](releasing.md) has
+the one-line command. The workflow runs only when a push changes `pages/`, the
+Study files or `tools_local/pages/`; run it by hand from the Actions tab
+otherwise.
 
 ## After an upstream merge
 
@@ -216,10 +225,18 @@ order.
 Never automated from this tree, and never done from Termux.
 
 - First install from USB via [crosspointreader.com/install](https://crosspointreader.com/install):
-  X4 Pro, Advanced options, Custom `.bin`, pick `.pio/build/x4pro/firmware.bin`.
-  Worth doing once over serial rather than OTA, because the partition table
-  only changes on a full serial flash.
-- Then OTA, or `pio run -e x4pro -t upload` over USB.
+  X4 Pro, Advanced options, Custom `.bin`, pick the image's app file: a
+  release's `firmware.bin` (or `firmware-pet.bin`, `-plain`, `-both`), or
+  `.pio/build/<env>/firmware.bin` from your own build. Or write a release's
+  `crossretro-<version>-x4pro-<image>-full.bin` at `0x0` with esptool. Worth
+  doing once over serial rather than OTA, because the partition table only
+  changes on a full serial flash.
+- Then OTA (Settings finds a newer release and keeps the image you run), or
+  `pio run -e x4pro -t upload` over USB.
+- The browser emulator at [serialx.github.io/eink-qemu](https://serialx.github.io/eink-qemu/)
+  runs a `-full.bin` without a device. Its Wi-Fi goes through the browser, which
+  cannot fetch GitHub release files, so the art DOWNLOAD button fails there and
+  works on a device.
 
 Work through [CHECKPOINTS.md](../../CHECKPOINTS.md) in order. Checkpoint 1 is
 the baseline (the fork did not break the reader), 2 is the Game Boy app, 3a

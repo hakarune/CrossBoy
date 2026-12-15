@@ -167,7 +167,7 @@ each is listed with what breaks if it does.
 
 | File | Change | If a merge reverts it |
 | --- | --- | --- |
-| `platformio.ini` | `[crossretro] version = 1.17.0-crossretro.0`; both x4pro envs use it | the build claims to be CrossPlay |
+| `platformio.ini` | `[crossretro] version = 1.17.1-alpha.1` (a release tag overrides it); every x4pro env uses it | the build claims to be CrossPlay |
 | `src/network/ReleaseSources.h` | one URL: `hakarune/CrossRetro` releases | "check for updates" offers a stock CrossPlay build that would **overwrite this firmware** |
 | `src/network/OtaUpdater.cpp` | version comparison for the fork's tag shape | updates compare wrongly |
 | `.gitmodules` | SDK points at `hakarune/freeink-sdk`, branch `gb/main` | `clone --recursive` gets upstream's SDK, and Turbo vanishes |
