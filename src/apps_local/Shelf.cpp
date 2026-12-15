@@ -90,10 +90,17 @@ namespace {
 // rather than literalness: a crown, a hull, a grid and a card suit share no
 // shape, so a row is scannable before the label is read.
 constexpr shelf::Item kGames[] = {
-    // First, by request: the emulator is the headline game. The appended-row
-    // rule below is about not moving rows; this one move was asked for. The
-    // open game and hidden games are keyed by title, so neither shifts.
+    // First, by request: the emulators and interpreters are the headline
+    // games, so they fill the front of page one. The appended-row rule below is
+    // about not moving rows; these moves were asked for. The open game and
+    // hidden games are keyed by title, so neither shifts.
     {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
+    // FORK CHANGE (CrossRetro): the Apple II+ emulator; the player supplies the ROMs.
+    {"APPLE II", &icon_apple2_32, &Apple2Activity::create},
+    // FORK CHANGE (CrossRetro): the Z-machine, for Infocom-style stories.
+    {"TEXT ADVENTURE", &icon_zmachine_32, &ZMachineActivity::create},
+    // FORK CHANGE (CrossRetro): the BASIC interpreter, moved here from Apps by request.
+    {"BASIC", &icon_basic_32, &BasicActivity::create},
     {"CHESS", &icon_chess_32, &ChessActivity::create},
     {"BATTLESHIP", &icon_battleship_32, &BattleshipActivity::create},
     {"CONNECTIONS", &icon_connections_32, &ConnectionsActivity::create},
@@ -138,10 +145,6 @@ constexpr shelf::Item kGames[] = {
     {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
     {"FREECELL", &icon_freecell_32, &FreeCellActivity::create},
     {"TRAIN TRACKS", &icon_traintracks_32, &TrainTracksActivity::create},
-    // CrossRetro's Apple II+ emulator. Appended; the player supplies the ROMs.
-    {"APPLE II", &icon_apple2_32, &Apple2Activity::create},
-    // CrossRetro's own. Appended, like the rows above it.
-    {"TEXT ADVENTURE", &icon_zmachine_32, &ZMachineActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
@@ -167,8 +170,6 @@ constexpr shelf::Item kApps[] = {
     // Appended so no row above it moves.
     {"POMODORO", &icon_pomodoro_32, &PomodoroActivity::create},
     {"SIGN", &icon_sign_32, &SignActivity::create},
-    // Appended so no row above it moves.
-    {"BASIC", &icon_basic_32, &BasicActivity::create},
 #if CROSSRETRO_APP_PET
     // CrossNext's PET, which grows with reading time. Appended, like RSS. Only
     // in builds that set CROSSRETRO_APP_PET ([env:x4pro_pet]): it costs about

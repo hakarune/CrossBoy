@@ -25,7 +25,7 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
 | **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **35 games and 13 apps**, eight of the games
+Between them the shelf holds **36 games and 12 apps**, nine of the games
 CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
@@ -290,6 +290,7 @@ leaving this page.
 | **FreeCell**     | The Windows patience, with its numbered deals: deal 1 is deal 1.             |
 | **Train Tracks** | Connect the two stations with a single continuous set of train tracks that matches every edge count. |
 | **Text Adventure** | Infocom-style Z-machine stories from `/Games/ZMachine/`: .z3, .z5, .z8 and .dat, with saves beside them. |
+| **BASIC** | A 1970s-style BASIC interpreter: line numbers, GOSUB, FOR/NEXT and the rest, running your own .bas programs from `/Games/BASIC/` or the built-in demos, on a 40-column terminal. |
 
 ### Apps
 
@@ -306,7 +307,6 @@ leaving this page.
 | **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
 | **Pomodoro** | A focus timer: 15, 25 or 60 minutes, or type your own. Counts down inside a ring that empties as time passes, and rings the buzzer where the device has one. |
 | **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
-| **BASIC** | A 1970s-style BASIC interpreter: line numbers, GOSUB, FOR/NEXT and the rest, running your own .bas programs from `/Games/BASIC/` or the built-in demos, on a 40-column terminal. |
 | **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the PET build (`pio run -e x4pro_pet`), and it needs its art on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
 
 Reading Quest and PET are two reading companions from CrossNext, and no X4 Pro
@@ -325,7 +325,7 @@ time you open one it shows what is missing, with two buttons:
 
 - **DOWNLOAD** joins Wi-Fi and fetches the files from this repository's
   [art release](https://github.com/hakarune/CrossRetro/releases/tag/art-1):
-  about 28 MB for Reading Quest, less for PET. It shows the size and waits for a
+  about 34 MB for Reading Quest and 10 MB for PET. It shows the size and waits for a
   tap before it starts, checks every file, and keeps finished files if you stop
   it or the connection drops, so the next try carries on. The device restarts
   when you leave, then open the app again.

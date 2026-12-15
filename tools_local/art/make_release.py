@@ -29,7 +29,7 @@ import zlib
 
 PACKS = (("quest", "apps/reading-adventure-v2"), ("pet", "apps/pet-v2"))
 SAFE = re.compile(r"^[A-Za-z0-9_\-][A-Za-z0-9._\-]{0,46}$")
-MAX_FILES = 40
+MAX_FILES = 96
 MAX_LIST = 8192
 
 

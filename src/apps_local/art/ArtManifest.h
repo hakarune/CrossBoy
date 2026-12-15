@@ -16,7 +16,7 @@
 
 namespace artpack {
 
-inline constexpr int kMaxFiles = 40;
+inline constexpr int kMaxFiles = 96;
 inline constexpr size_t kMaxName = 48;
 inline constexpr size_t kMaxPack = 12;
 inline constexpr size_t kMaxListBytes = 8192;

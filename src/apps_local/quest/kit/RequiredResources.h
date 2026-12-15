@@ -25,7 +25,7 @@ inline void build(toybox::Screen& screen, const char* folder, freeink::ui::Actio
   questfit::draw(screen.target(),
                  fui::makeRect(body.x + 20, body.y + 96, body.width - 40, std::min(180, int(body.height) - 230)),
                  line(nullptr,
-                      "Download them over Wi-Fi (about 28 MB), or build them on a computer with "
+                      "Download them over Wi-Fi (about 34 MB), or build them on a computer with "
                       "tools_local/quest/pack_sd.py and copy them to the folder below."),
                  questpixel::kSmall, 12, fui::TextAlign::Center);
   questfit::draw(screen.target(), fui::makeRect(body.x + 20, body.bottom() - 186, body.width - 40, 40), folder,
