@@ -296,7 +296,7 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
     simple::navigation(s, m, w, title, actions, uppercaseHeader);
   }
   if (!m.resourcesReady) {
-    petres::build(s, "/apps/pet-v2/", Back, w.button);
+    petres::build(s, "/apps/pet-v2/", Back, DownloadArt, w.button);
     return;
   }
   if (m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules) tabs(s, w, m);

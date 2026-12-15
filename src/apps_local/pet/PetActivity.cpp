@@ -15,6 +15,7 @@
 #include <ctime>
 
 #include "../Shelf.h"
+#include "../art/ArtDownloadActivity.h"
 #include "PetAlbum.h"
 #include "PetCatalogView.h"
 #include "PetDisplayPolicy.h"
@@ -599,6 +600,11 @@ void PetActivity::action(fui::ActionId action, int value) {
   if (action == fui::NO_ACTION) return;
   if (!resourcesReady()) {
     if (action == petui::Back) back();
+    // FORK CHANGE (CrossRetro): fetch the packs; leaving the download restarts the device.
+    if (action == petui::DownloadArt) {
+      if (auto download = makeUniqueNoThrow<ArtDownloadActivity>(renderer, mappedInput, "pet", "PET"))
+        startActivityForResult(std::move(download), [](const ActivityResult&) {});
+    }
     return;
   }
   if (profile.created && action != petui::Back && action != petui::Read && !refreshDay()) return;

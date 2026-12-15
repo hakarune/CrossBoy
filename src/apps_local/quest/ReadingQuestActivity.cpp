@@ -19,6 +19,7 @@
 
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../Shelf.h"
+#include "../art/ArtDownloadActivity.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
 #include "QuestAvatar.h"
@@ -394,6 +395,11 @@ void ReadingQuestActivity::action(fui::ActionId event, int value) {
   using View = questui::View;
   if (!artReady()) {
     if (event == questui::Back) shelf::leave(renderer, mappedInput);
+    // FORK CHANGE (CrossRetro): fetch the files; leaving the download restarts the device.
+    if (event == questui::DownloadArt) {
+      if (auto download = makeUniqueNoThrow<ArtDownloadActivity>(renderer, mappedInput, "quest", "READING QUEST"))
+        startActivityForResult(std::move(download), [](const ActivityResult&) {});
+    }
     return;
   }
   if (loading) return;

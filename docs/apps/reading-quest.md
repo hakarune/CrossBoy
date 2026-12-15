@@ -60,6 +60,13 @@ If any of these is missing or does not match the firmware, the Quest shows its
 leaves. The text pack for the device language is used when it exists, and
 `text-en.bin` otherwise.
 
+### Downloading it
+
+The notice has a DOWNLOAD button: it joins Wi-Fi and fetches the folder from
+this repository's `art-1` release, checking each file against the release's
+`art.txt` (`src/apps_local/art/`). Maintainers make that release from a built
+card with `tools_local/art/make_release.py`.
+
 ### Building it
 
 The art sources are about 1.2 GB of PNGs in CrossNext's repository, so they are

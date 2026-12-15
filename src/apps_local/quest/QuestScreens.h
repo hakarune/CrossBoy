@@ -120,7 +120,8 @@ enum : freeink::ui::ActionId {
   OpenHuntCollection,
   TryOutUse,
   TryOutStore,
-  ShowExperience
+  ShowExperience,
+  DownloadArt  // FORK CHANGE (CrossRetro): the art-missing screen's download button
 };
 inline constexpr int16_t NAME_EDIT = 1;
 inline bool isRequestConfirmation(View view) {

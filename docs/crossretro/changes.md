@@ -104,6 +104,20 @@ stage calls back into, so that PROM is the player's own dump too:
 address search compares (CMP #$B5 against CMP #$96), the machine holds both,
 and the activity puts the one the disk needs at $C600.
 
+### Art download for Reading Quest and PET (2026-12-14)
+
+Both companions' "art missing" screens gained a DOWNLOAD button above Back.
+It opens `src/apps_local/art/ArtDownloadActivity`, which joins Wi-Fi, reads
+`art.txt` from this repository's `art-1` release, shows the pack's size and
+waits for a tap, then fetches each `<pack>-<name>` asset into the app's folder
+and checks its size and CRC-32. Files that already check out are skipped, so a
+stopped download resumes. Where each pack lands is fixed in `ArtManifest.cpp`
+(`/apps/reading-adventure-v2/`, `/apps/pet-v2/`) and names are limited to
+letters, digits, `.`, `_` and `-`, so the list cannot write anywhere else.
+Leaving restarts the device, as the font downloader does. `host-tests/artpack`
+covers the list parser and CRC; `tools_local/art/make_release.py` builds the
+release from a prepared card.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

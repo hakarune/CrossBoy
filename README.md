@@ -303,11 +303,11 @@ leaving this page.
 | **Weather**     | Today and the next six days for your city, read only when you open it.   |
 | **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. |
 | **Flashcards**  | Anki and CSV decks imported from the card, reviewed with Study's scheduler. |
-| **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card. |
+| **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
 | **Pomodoro** | A focus timer: 15, 25 or 60 minutes, or type your own. Counts down inside a ring that empties as time passes, and rings the buzzer where the device has one. |
 | **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
 | **BASIC** | A 1970s-style BASIC interpreter: line numbers, GOSUB, FOR/NEXT and the rest, running your own .bas programs from `/Games/BASIC/` or the built-in demos, on a 40-column terminal. |
-| **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the PET build (`pio run -e x4pro_pet`), and it needs its `/apps/pet-v2/` art pack on the card (`tools_local/pet/fetch_art.py`). |
+| **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the PET build (`pio run -e x4pro_pet`), and it needs its art on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
 
 Reading Quest and PET are two reading companions from CrossNext, and no X4 Pro
 image carries both. There are three: `x4pro` with Reading Quest (what releases
@@ -316,6 +316,29 @@ with `pio run -e x4pro_pet` (or the other name).
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
+
+### Art for Reading Quest and PET
+
+Both companions draw their pictures and words from files on the microSD card,
+so they cost no flash, and neither opens until its files are there. The first
+time you open one it shows what is missing, with two buttons:
+
+- **DOWNLOAD** joins Wi-Fi and fetches the files from this repository's
+  [art release](https://github.com/hakarune/CrossRetro/releases/tag/art-1):
+  about 28 MB for Reading Quest, less for PET. It shows the size and waits for a
+  tap before it starts, checks every file, and keeps finished files if you stop
+  it or the connection drops, so the next try carries on. The device restarts
+  when you leave, then open the app again.
+- **Or copy them from a computer.** Reading Quest's go in
+  `/apps/reading-adventure-v2/` and PET's in `/apps/pet-v2/`. Download the same
+  files from the art release (strip the `quest-` or `pet-` from each name), or
+  build them: `tools_local/quest/pack_sd.py` from a CrossNext checkout
+  ([docs/apps/reading-quest.md](docs/apps/reading-quest.md)) and
+  `tools_local/pet/fetch_art.py` from CrossNext's resources zip.
+
+The artwork is [CrossNext's](https://github.com/manuelx900/CrossNext) (MIT).
+Your saves are separate from the art, so deleting or replacing it loses
+nothing.
 
 And the reader is still CrossPoint's reader: the EPUB engine, sync and the file
 browser are theirs and stay theirs.
@@ -503,6 +526,9 @@ Most of the shelf never touches the network. Of the parts that do:
   is open: it announces the device's player name by multicast on
   224.0.0.167:53317 and accepts files only after you press Accept. Nothing
   leaves the device, and nothing listens once you close the screen.
+- **Reading Quest's and PET's art** is downloaded from this repository's
+  GitHub release only when you tap DOWNLOAD on the app's art-missing screen.
+  GitHub sees your IP address and which files you fetch; nothing else is sent.
 - **Developer Mode is off** until you turn it on. While it is on the device
   will not deep-sleep, and the panel says so.
 

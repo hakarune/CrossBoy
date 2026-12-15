@@ -13,8 +13,10 @@ namespace questresources {
 inline const char* line(const char* translated, const char* english) {
   return questtext::loaded() && translated && *translated ? translated : english;
 }
+// FORK CHANGE (CrossRetro): a Download button above Back fetches the files
+// from CrossRetro's release (ArtDownloadActivity); `download` is its action.
 inline void build(toybox::Screen& screen, const char* folder, freeink::ui::ActionId back,
-                  freeink::ui::ButtonProps& button) {
+                  freeink::ui::ActionId download, freeink::ui::ButtonProps& button) {
   namespace fui = freeink::ui;
   const auto body = screen.body();
   questfit::draw(screen.target(), fui::makeRect(body.x + 16, body.y + 20, body.width - 32, 60),
@@ -23,11 +25,18 @@ inline void build(toybox::Screen& screen, const char* folder, freeink::ui::Actio
   questfit::draw(screen.target(),
                  fui::makeRect(body.x + 20, body.y + 96, body.width - 40, std::min(180, int(body.height) - 230)),
                  line(nullptr,
-                      "Build them with tools_local/quest/pack_sd.py from a CrossNext checkout and copy "
-                      "the folder below to the card. See docs/apps/reading-quest.md."),
+                      "Download them over Wi-Fi (about 28 MB), or build them on a computer with "
+                      "tools_local/quest/pack_sd.py and copy them to the folder below."),
                  questpixel::kSmall, 12, fui::TextAlign::Center);
-  questfit::draw(screen.target(), fui::makeRect(body.x + 20, body.bottom() - 122, body.width - 40, 40), folder,
+  questfit::draw(screen.target(), fui::makeRect(body.x + 20, body.bottom() - 186, body.width - 40, 40), folder,
                  questpixel::kBody, 2, fui::TextAlign::Center);
+  button = {};
+  button.label = "Download";
+  button.text.font = questpixel::kBody;
+  button.text.align = fui::TextAlign::Center;
+  button.styles = questpixel::buttonStyles();
+  button.action = download;
+  screen.button(button, fui::makeRect(body.x + 20, body.bottom() - 128, body.width - 40, 52));
   button = {};
   button.label = line(tr(STR_QUEST_BACK), "Back");
   button.text.font = questpixel::kBody;

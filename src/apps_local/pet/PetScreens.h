@@ -83,7 +83,8 @@ enum : fui::ActionId {
   FoodPage,
   DismissReaction,
   ToggleReadingDisplay,
-  TouchCompanion
+  TouchCompanion,
+  DownloadArt  // FORK CHANGE (CrossRetro): the art-missing screen's download button
 };
 inline constexpr uint32_t ART_COUNT = 64, LEGACY_ART_COUNT = 63, PETTING_HAND_ART = 63;
 inline constexpr uint32_t HOME_ART_COUNT = 39, HABITAT_ART_COUNT = 2 + 2 * (pet::OBJECT_COUNT + HOME_ART_COUNT);
