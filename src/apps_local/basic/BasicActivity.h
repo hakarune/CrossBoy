@@ -30,7 +30,7 @@ class BasicActivity final : public Activity {
   bool preventAutoSleep() override;
 
  private:
-  enum class Screen : uint8_t { Picker, Run, Memory };
+  enum class Screen : uint8_t { Picker, Run };
 
   struct Entry {
     char name[64];

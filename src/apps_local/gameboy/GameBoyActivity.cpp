@@ -13,10 +13,10 @@
 
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
 #include <BoardConfig.h>
-#include <esp_heap_caps.h>
 #include <esp_timer.h>
 #endif
 
+#include "../AppMemory.h"
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
@@ -41,25 +41,6 @@ uint64_t nowMicros() {
   return static_cast<uint64_t>(esp_timer_get_time());
 #else
   return static_cast<uint64_t>(micros());
-#endif
-}
-
-// PSRAM where there is PSRAM, the ordinary heap in the simulator. The ROM, the
-// cartridge RAM and the two frame buffers are all big enough to matter: a 8MB
-// cartridge in internal DRAM would not fit at all.
-void* bigAlloc(const size_t bytes) {
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  return heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-#else
-  return std::malloc(bytes);
-#endif
-}
-
-void bigFree(void* p) {
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  heap_caps_free(p);
-#else
-  std::free(p);
 #endif
 }
 
@@ -659,7 +640,7 @@ bool GameBoyActivity::loadRom() {
 
   // The size the HEADER declares, not the file's: some dump tools append
   // padding, and allocating that would waste PSRAM on every launch.
-  rom = static_cast<uint8_t*>(bigAlloc(expected));
+  rom = static_cast<uint8_t*>(appmem::alloc(expected));
   if (rom == nullptr) {
     showError("Not enough memory for the ROM");
     return false;
@@ -723,7 +704,7 @@ bool GameBoyActivity::initEmulator() {
       return false;
     }
     if (saveSize > 0) {
-      cartRam = static_cast<uint8_t*>(bigAlloc(saveSize));
+      cartRam = static_cast<uint8_t*>(appmem::alloc(saveSize));
       if (cartRam == nullptr) {
         showError("Not enough memory for the save RAM");
         return false;
@@ -733,8 +714,8 @@ bool GameBoyActivity::initEmulator() {
     }
   }
 
-  frameBuffers[0] = static_cast<uint8_t*>(bigAlloc(kFrameBytes));
-  frameBuffers[1] = static_cast<uint8_t*>(bigAlloc(kFrameBytes));
+  frameBuffers[0] = static_cast<uint8_t*>(appmem::alloc(kFrameBytes));
+  frameBuffers[1] = static_cast<uint8_t*>(appmem::alloc(kFrameBytes));
   if (frameBuffers[0] == nullptr || frameBuffers[1] == nullptr) {
     showError("Not enough memory for the Game Boy screen");
     return false;
@@ -977,15 +958,15 @@ void GameBoyActivity::cleanup() {
     gb = nullptr;
   }
   if (rom != nullptr) {
-    bigFree(rom);
+    appmem::release(rom);
     rom = nullptr;
   }
   if (cartRam != nullptr) {
-    bigFree(cartRam);
+    appmem::release(cartRam);
     cartRam = nullptr;
   }
   for (auto*& buffer : frameBuffers) {
-    if (buffer != nullptr) bigFree(buffer);
+    if (buffer != nullptr) appmem::release(buffer);
     buffer = nullptr;
   }
   writeFrame = 0;

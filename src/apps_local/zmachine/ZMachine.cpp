@@ -241,8 +241,72 @@ bool Machine::load(uint8_t* story, size_t size, uint8_t* pristine, size_t pristi
   return true;
 }
 
+bool Machine::loadPaged(StorySource* source, StoryPageCache* cache, uint8_t* dynamicMemory, size_t dynamicCapacity,
+                        uint8_t* saveScratch, size_t saveScratchCapacity, SaveHost* host) {
+  unload();
+  if (source == nullptr || cache == nullptr || dynamicMemory == nullptr || source->size() < 64) {
+    setError("Story file is too small");
+    return false;
+  }
+  storySize_ = source->size();
+  uint8_t header[64] = {};
+  if (!source->read(0, header, sizeof(header))) {
+    setError("Could not read the story header");
+    return false;
+  }
+  version_ = header[kHeaderVersion];
+  if (version_ != 3 && version_ != 5 && version_ != 8) {
+    setError("Only Z-machine versions 3, 5 and 8 are supported");
+    return false;
+  }
+  const uint32_t staticBase =
+      (static_cast<uint32_t>(header[kHeaderStaticMemory]) << 8) | header[kHeaderStaticMemory + 1];
+  if (staticBase < 64 || staticBase > storySize_) {
+    setError("Story header has an invalid static-memory base");
+    return false;
+  }
+  if (staticBase > dynamicCapacity) {
+    setError("Story dynamic memory does not fit on this device");
+    return false;
+  }
+  if (!source->read(0, dynamicMemory, staticBase)) {
+    setError("The story file could not be read");
+    return false;
+  }
+  source_ = source;
+  pageCache_ = cache;
+  dynamic_ = dynamicMemory;
+  dynamicCapacity_ = dynamicCapacity;
+  cacheClock_ = 0;
+  for (size_t i = 0; i < StoryPageCache::kPageCount; ++i) {
+    cache->tags[i] = UINT32_MAX;
+    cache->stamps[i] = 0;
+  }
+  story_ = nullptr;
+  staticBase_ = staticBase;
+  saveScratch_ = saveScratch;
+  saveScratchCapacity_ = saveScratchCapacity;
+  host_ = host;
+  dictionaryAddress_ = read16(kHeaderDictionary);
+  objectTable_ = read16(kHeaderObjectTable);
+  globalsAddress_ = read16(kHeaderGlobals);
+  abbreviationsAddress_ = read16(kHeaderAbbreviations);
+  initialPc_ = read16(kHeaderInitialPc);
+  buildZSCIIMap();
+  applyInterpreterHeader();
+  resetState();
+  pc_ = initialPc_;
+  status_ = RunStatus::Ok;
+  return true;
+}
+
 void Machine::unload() {
   story_ = nullptr;
+  source_ = nullptr;
+  pageCache_ = nullptr;
+  dynamic_ = nullptr;
+  dynamicCapacity_ = 0;
+  cacheClock_ = 0;
   storySize_ = 0;
   pristine_ = nullptr;
   pristineCapacity_ = 0;
@@ -295,11 +359,60 @@ void Machine::resetState() {
 
 bool Machine::inDynamic(const uint32_t address) const { return address < staticBase_; }
 
-uint8_t Machine::read8(const uint32_t address) const { return address < storySize_ ? story_[address] : 0; }
+const uint8_t* Machine::dynamicBytes() const { return dynamic_ != nullptr ? dynamic_ : story_; }
+
+uint8_t* Machine::dynamicBytesMutable() { return dynamic_ != nullptr ? dynamic_ : story_; }
+
+uint8_t Machine::readSourceByte(const uint32_t address) const {
+  if (pageCache_ == nullptr || source_ == nullptr || address >= storySize_) return 0;
+  const uint32_t page = address / StoryPageCache::kPageSize;
+  const uint32_t offset = address % StoryPageCache::kPageSize;
+  int slot = -1;
+  for (size_t i = 0; i < StoryPageCache::kPageCount; ++i) {
+    if (pageCache_->tags[i] == page) {
+      slot = static_cast<int>(i);
+      break;
+    }
+  }
+  if (slot < 0) {
+    int victim = 0;
+    uint32_t oldest = UINT32_MAX;
+    for (size_t i = 0; i < StoryPageCache::kPageCount; ++i) {
+      if (pageCache_->tags[i] == UINT32_MAX) {
+        victim = static_cast<int>(i);
+        break;
+      }
+      if (pageCache_->stamps[i] < oldest) {
+        oldest = pageCache_->stamps[i];
+        victim = static_cast<int>(i);
+      }
+    }
+    const uint32_t base = page * StoryPageCache::kPageSize;
+    const size_t length = std::min<size_t>(StoryPageCache::kPageSize, storySize_ - base);
+    if (!source_->read(base, pageCache_->data[victim], length)) {
+      pageCache_->tags[victim] = UINT32_MAX;
+      return 0;
+    }
+    pageCache_->tags[victim] = page;
+    slot = victim;
+  }
+  pageCache_->stamps[slot] = ++cacheClock_;
+  return pageCache_->data[slot][offset];
+}
+
+uint8_t Machine::read8(const uint32_t address) const {
+  if (!loaded() || address >= storySize_) return 0;
+  if (address < staticBase_) {
+    const uint8_t* bytes = dynamicBytes();
+    return bytes != nullptr ? bytes[address] : 0;
+  }
+  if (dynamic_ != nullptr) return readSourceByte(address);
+  return story_ != nullptr ? story_[address] : 0;
+}
 
 uint16_t Machine::read16(const uint32_t address) const {
   if (address + 1 >= storySize_) return 0;
-  return static_cast<uint16_t>((static_cast<uint16_t>(story_[address]) << 8) | story_[address + 1]);
+  return static_cast<uint16_t>((static_cast<uint16_t>(read8(address)) << 8) | read8(address + 1));
 }
 
 void Machine::write8(const uint32_t address, const uint8_t value) {
@@ -307,7 +420,12 @@ void Machine::write8(const uint32_t address, const uint8_t value) {
     setError("Story wrote outside dynamic memory");
     return;
   }
-  story_[address] = value;
+  uint8_t* bytes = dynamicBytesMutable();
+  if (bytes == nullptr) {
+    setError("Story memory is not loaded");
+    return;
+  }
+  bytes[address] = value;
 }
 
 void Machine::write16(const uint32_t address, const uint16_t value) {
@@ -315,8 +433,26 @@ void Machine::write16(const uint32_t address, const uint16_t value) {
     setError("Story wrote outside dynamic memory");
     return;
   }
-  story_[address] = static_cast<uint8_t>(value >> 8);
-  story_[address + 1] = static_cast<uint8_t>(value);
+  uint8_t* bytes = dynamicBytesMutable();
+  if (bytes == nullptr) {
+    setError("Story memory is not loaded");
+    return;
+  }
+  bytes[address] = static_cast<uint8_t>(value >> 8);
+  bytes[address + 1] = static_cast<uint8_t>(value);
+}
+
+uint8_t Machine::originalByte(const uint32_t address) const {
+  if (source_ != nullptr) return readSourceByte(address);
+  if (pristine_ != nullptr && address < staticBase_ && address < pristineCapacity_) return pristine_[address];
+  return story_ != nullptr && address < storySize_ ? story_[address] : 0;
+}
+
+bool Machine::matchesBytes(const uint32_t address, const uint8_t* bytes, const size_t length) const {
+  for (size_t i = 0; i < length; ++i) {
+    if (read8(address + static_cast<uint32_t>(i)) != bytes[i]) return false;
+  }
+  return true;
 }
 
 void Machine::applyInterpreterHeader() {
@@ -694,7 +830,7 @@ uint16_t Machine::lookupDictionary(const Dictionary& dictionary, const char* tex
   for (int i = 0; i < entries; ++i) {
     const uint32_t entry = first + static_cast<uint32_t>(i) * static_cast<uint32_t>(dictionary.entryLength);
     if (entry + keyBytes > storySize_) break;
-    if (std::memcmp(story_ + entry, encoded, keyBytes) == 0) return static_cast<uint16_t>(entry);
+    if (matchesBytes(entry, encoded, static_cast<size_t>(keyBytes))) return static_cast<uint16_t>(entry);
   }
   return 0;
 }
@@ -1656,7 +1792,14 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         return status_;
       }
       case 0x07:
-        std::memcpy(story_, pristine_, staticBase_);
+        if (dynamic_ != nullptr) {
+          if (source_ == nullptr || !source_->read(0, dynamic_, staticBase_)) {
+            setError("Could not read the story file");
+            return status_;
+          }
+        } else if (story_ != nullptr && pristine_ != nullptr) {
+          std::memcpy(story_, pristine_, staticBase_);
+        }
         resetState();
         applyInterpreterHeader();
         pc_ = initialPc_;
@@ -1681,10 +1824,10 @@ RunStatus Machine::executeOpcode(const int form, const int opcode, const uint16_
         return status_;
       case 0x0D: {
         // The checksum is over the story as loaded. Dynamic memory changes as
-        // the game runs, so the pristine copy answers for that range.
+        // the game runs, so the original bytes answer for that range.
         uint32_t sum = 0;
-        for (size_t i = 0x40; i < staticBase_ && i < pristineCapacity_; ++i) sum += pristine_[i];
-        for (size_t i = staticBase_; i < storySize_; ++i) sum += story_[i];
+        for (size_t i = 0x40; i < staticBase_; ++i) sum += originalByte(static_cast<uint32_t>(i));
+        for (size_t i = staticBase_; i < storySize_; ++i) sum += originalByte(static_cast<uint32_t>(i));
         bool did = false;
         readBranch(static_cast<uint16_t>(sum) == read16(kHeaderChecksum), did);
         return status_;
@@ -2089,7 +2232,7 @@ RunStatus Machine::executeExtended(const int opcode, const uint16_t* operands, c
 // --- run --------------------------------------------------------------------
 
 RunStatus Machine::run(const uint32_t maxSteps) {
-  if (story_ == nullptr) return RunStatus::Error;
+  if (!loaded()) return RunStatus::Error;
   if (status_ == RunStatus::Error) return status_;
   for (uint32_t step = 0; step < maxSteps; ++step) {
     if (waiting_ != WaitState::None) {
@@ -2138,7 +2281,8 @@ size_t Machine::maxSaveBytes() const {
 }
 
 size_t Machine::saveImage(uint8_t* out, const size_t capacity, const uint32_t savedPc) const {
-  if (out == nullptr || story_ == nullptr) return 0;
+  const uint8_t* dynamic = dynamicBytes();
+  if (out == nullptr || dynamic == nullptr) return 0;
   size_t position = 0;
   putAscii(out, capacity, position, "FORM");
   const size_t formSizePosition = position;
@@ -2155,7 +2299,7 @@ size_t Machine::saveImage(uint8_t* out, const size_t capacity, const uint32_t sa
 
   putAscii(out, capacity, position, "UMem");
   put32(out, capacity, position, static_cast<uint32_t>(staticBase_));
-  putBytes(out, capacity, position, story_, staticBase_);
+  putBytes(out, capacity, position, dynamic, staticBase_);
   if (staticBase_ & 1u) put8(out, capacity, position, 0);
 
   const size_t stacksStart = position;
@@ -2212,6 +2356,8 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
   const uint8_t* memorySource = nullptr;
   size_t memoryLength = 0;
   bool memoryCompressed = false;
+  const uint8_t* stacksData = nullptr;
+  size_t stacksLength = 0;
   savedPc = 0;
   int restoredCount = 0;
 
@@ -2224,7 +2370,9 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
     if (std::memcmp(id, "IFhd", 4) == 0) {
       if (length < 13) return false;
       if (get16(data, size, body) != read16(kHeaderRelease)) return false;
-      if (std::memcmp(data + body + 2, story_ + kHeaderSerial, 6) != 0) return false;
+      for (uint32_t i = 0; i < 6; ++i) {
+        if (data[body + 2 + i] != read8(kHeaderSerial + i)) return false;
+      }
       if (get16(data, size, body + 8) != read16(kHeaderChecksum)) return false;
       savedPc = (static_cast<uint32_t>(data[body + 10]) << 16) | (static_cast<uint32_t>(data[body + 11]) << 8) |
                 data[body + 12];
@@ -2238,7 +2386,7 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
       memoryCompressed = false;
       haveMemory = true;
     } else if (std::memcmp(id, "CMem", 4) == 0) {
-      if (pristine_ == nullptr) return false;
+      if (pristine_ == nullptr && source_ == nullptr) return false;
       memorySource = data + body;
       memoryLength = length;
       memoryCompressed = true;
@@ -2248,37 +2396,18 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
       const size_t end = body + length;
       bool first = true;
       while (cursor + 8 <= end) {
-        const uint32_t returnPc = (static_cast<uint32_t>(data[cursor]) << 16) |
-                                  (static_cast<uint32_t>(data[cursor + 1]) << 8) | data[cursor + 2];
         const uint8_t flags = data[cursor + 3];
-        const uint8_t storeVar = data[cursor + 4];
-        const uint8_t supplied = data[cursor + 5];
         const int stackCount = get16(data, size, cursor + 6);
         const int localCount = flags & 0x0F;
         cursor += 8;
         const size_t needed = static_cast<size_t>(localCount) * 2u + static_cast<size_t>(stackCount) * 2u;
         if (cursor + needed > end) return false;
-        if (!first) {
-          if (restoredCount >= kMaxFrames) return false;
-          Frame& frame = restoreFrames_[restoredCount++];
-          frame = Frame{};
-          frame.returnPc = returnPc;
-          frame.discardResult = (flags & 0x10u) != 0;
-          frame.localCount = static_cast<uint8_t>(localCount);
-          frame.storeVar = storeVar;
-          frame.suppliedArgs = supplied;
-          frame.stackPointer = stackCount > kMaxEval ? kMaxEval : stackCount;
-          for (int i = 0; i < localCount && i < kMaxLocals; ++i) {
-            frame.locals[i] = get16(data, size, cursor + static_cast<size_t>(i) * 2);
-          }
-          const size_t stackBase = cursor + static_cast<size_t>(localCount) * 2;
-          for (int i = 0; i < frame.stackPointer; ++i) {
-            frame.stack[i] = get16(data, size, stackBase + static_cast<size_t>(i) * 2);
-          }
-        }
+        if (!first && restoredCount++ >= kMaxFrames) return false;
         first = false;
         cursor += needed;
       }
+      stacksData = data + body;
+      stacksLength = length;
       haveStacks = true;
     }
     position = body + length + (length & 1u);
@@ -2289,32 +2418,69 @@ bool Machine::parseImage(const uint8_t* data, const size_t size, uint32_t& saved
 
   // Everything validated. Only now touch the running machine: a rejected
   // restore leaves the game exactly as it was.
+  uint8_t* dynamic = dynamicBytesMutable();
+  if (dynamic == nullptr) return false;
   if (!memoryCompressed) {
-    std::memcpy(story_, memorySource, staticBase_);
+    std::memcpy(dynamic, memorySource, staticBase_);
   } else {
     size_t produced = 0;
     size_t read = 0;
     while (produced < staticBase_ && read < memoryLength) {
       const uint8_t byte = memorySource[read++];
       if (byte != 0) {
-        story_[produced] = static_cast<uint8_t>(byte ^ pristine_[produced]);
+        dynamic[produced] = static_cast<uint8_t>(byte ^ originalByte(static_cast<uint32_t>(produced)));
         ++produced;
       } else {
         if (read >= memoryLength) break;
         const int runLength = memorySource[read++] + 1;
         for (int i = 0; i < runLength && produced < staticBase_; ++i) {
-          story_[produced] = pristine_[produced];
+          dynamic[produced] = originalByte(static_cast<uint32_t>(produced));
           ++produced;
         }
       }
     }
     while (produced < staticBase_) {
-      story_[produced] = pristine_[produced];
+      dynamic[produced] = originalByte(static_cast<uint32_t>(produced));
       ++produced;
     }
   }
-  frameCount_ = restoredCount;
-  for (int i = 0; i < restoredCount; ++i) frames_[i] = restoreFrames_[i];
+  {
+    size_t cursor = 0;
+    bool first = true;
+    int applied = 0;
+    while (cursor + 8 <= stacksLength && applied < restoredCount) {
+      const uint8_t* entry = stacksData + cursor;
+      const uint32_t returnPc = (static_cast<uint32_t>(entry[0]) << 16) |
+                                (static_cast<uint32_t>(entry[1]) << 8) | entry[2];
+      const uint8_t flags = entry[3];
+      const uint8_t storeVar = entry[4];
+      const uint8_t supplied = entry[5];
+      const int stackCount = get16(stacksData, stacksLength, cursor + 6);
+      const int localCount = flags & 0x0F;
+      cursor += 8;
+      if (!first) {
+        Frame& frame = frames_[applied++];
+        frame = Frame{};
+        frame.returnPc = returnPc;
+        frame.discardResult = (flags & 0x10u) != 0;
+        frame.localCount = static_cast<uint8_t>(localCount);
+        frame.storeVar = storeVar;
+        frame.suppliedArgs = supplied;
+        frame.stackPointer = stackCount > kMaxEval ? kMaxEval : stackCount;
+        for (int i = 0; i < localCount && i < kMaxLocals; ++i) {
+          frame.locals[i] = get16(stacksData, stacksLength, cursor + static_cast<size_t>(i) * 2);
+        }
+        const size_t stackBase = cursor + static_cast<size_t>(localCount) * 2;
+        for (int i = 0; i < frame.stackPointer; ++i) {
+          frame.stack[i] = get16(stacksData, stacksLength, stackBase + static_cast<size_t>(i) * 2);
+        }
+      }
+      first = false;
+      cursor += static_cast<size_t>(localCount) * 2u + static_cast<size_t>(stackCount) * 2u;
+    }
+    if (applied != restoredCount) return false;
+    frameCount_ = applied;
+  }
   status_ = RunStatus::Ok;
   if (applyRestore) {
     if (!applyResume(savedPc)) return false;
@@ -2355,23 +2521,30 @@ bool Machine::autoSave() {
   put32(buffer, saveScratchCapacity_, position, inputDictionaryAddress_);
   put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(inputStoreVariable_));
   put32(buffer, saveScratchCapacity_, position, resumePc);
-  const size_t imageLength = saveImage(buffer + position + 4, saveScratchCapacity_ - position - 4, resumePc);
+  if (saveScratchCapacity_ < 32) return false;
+  const size_t imageLength = saveImage(buffer + 32, saveScratchCapacity_ - 32, resumePc);
   if (imageLength == 0) return false;
   buffer[position] = static_cast<uint8_t>(imageLength >> 24);
   buffer[position + 1] = static_cast<uint8_t>(imageLength >> 16);
   buffer[position + 2] = static_cast<uint8_t>(imageLength >> 8);
   buffer[position + 3] = static_cast<uint8_t>(imageLength);
   position += 4 + imageLength;
-  // Keep the screen too, so resuming shows the conversation and upper window
-  // that were there when the app closed.
-  put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(transcriptLength_));
-  putBytes(buffer, saveScratchCapacity_, position, reinterpret_cast<const uint8_t*>(transcript_), transcriptLength_);
-  put8(buffer, saveScratchCapacity_, position, transcriptTrimmed_ ? 1 : 0);
-  put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(upperHeight_));
-  put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(upperRow_));
-  put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(upperColumn_));
-  put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(window_));
-  putBytes(buffer, saveScratchCapacity_, position, reinterpret_cast<const uint8_t*>(upper_), sizeof(upper_));
+  // Keep the screen too when the scratch block has room, so resuming shows the
+  // conversation and upper window. Format 1 omits the screen and still restores
+  // the story state on the smaller X4 scratch block.
+  const size_t screenBytes = 4u + transcriptLength_ + 1u + 1u + 4u + 4u + 1u + sizeof(upper_);
+  if (position + screenBytes <= saveScratchCapacity_) {
+    put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(transcriptLength_));
+    putBytes(buffer, saveScratchCapacity_, position, reinterpret_cast<const uint8_t*>(transcript_), transcriptLength_);
+    put8(buffer, saveScratchCapacity_, position, transcriptTrimmed_ ? 1 : 0);
+    put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(upperHeight_));
+    put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(upperRow_));
+    put32(buffer, saveScratchCapacity_, position, static_cast<uint32_t>(upperColumn_));
+    put8(buffer, saveScratchCapacity_, position, static_cast<uint8_t>(window_));
+    putBytes(buffer, saveScratchCapacity_, position, reinterpret_cast<const uint8_t*>(upper_), sizeof(upper_));
+  } else {
+    buffer[4] = 1;
+  }
   if (position > saveScratchCapacity_) return false;
   return host_->writeSave(buffer, position, true);
 }

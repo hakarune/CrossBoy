@@ -90,7 +90,24 @@ void testArt() {
   bad[12 + 12] ^= 1;
   assert(!questcard::parseArt(bad.data(), bad.size(), untouched));
   assert(!questcard::parseArt(nullptr, 0, untouched));
-  std::puts("Card art: layout, keepsake table, truncation, magic, count, depth and size checks passed");
+
+  // The streaming loader reads only the fixed table and validates offsets
+  // against the card file size.
+  std::vector<uint8_t> table(pack.begin(), pack.begin() + questcard::kArtTableBytes);
+  static questcard::Entry indexed[questcard::kEntries];
+  assert(questcard::parseArtIndex(table.data(), table.size(), pack.size(), indexed));
+  assert(indexed[0].w == 176 && indexed[0].h == 112 && indexed[0].bpp == 2 && indexed[0].bits == nullptr);
+  assert(indexed[0].bytes == 176 * 112 / 4 && indexed[0].offset > 12);
+  assert(indexed[questcard::kEntries - 1].offset + indexed[questcard::kEntries - 1].bytes == pack.size());
+  assert(!questcard::parseArtIndex(table.data(), table.size() - 1, pack.size(), indexed));
+  assert(!questcard::parseArtIndex(table.data(), table.size(), pack.size() - 1, indexed));
+  bad = table;
+  bad[7] = '2';
+  assert(!questcard::parseArtIndex(bad.data(), bad.size(), pack.size(), indexed));
+  bad = table;
+  bad[12 + 12] ^= 1;
+  assert(!questcard::parseArtIndex(bad.data(), bad.size(), pack.size(), indexed));
+  std::puts("Card art: layout, keepsake table, truncation, magic, count, depth, size and streaming-index checks passed");
 }
 
 std::vector<uint8_t> textPack(uint32_t count, uint32_t hash, const std::vector<std::string>& strings) {
@@ -145,7 +162,33 @@ void testText() {
   bad = pack;
   bad[0] = 'X';
   assert(refuse(bad));
-  std::puts("Card text: lookup, stale ids, wrong count, unterminated blob, wild offset and magic checks passed");
+
+  questtext::TextHeader header;
+  assert(questtext::parseTextHeader(pack.data(), 16, pack.size(), header));
+  assert(header.count == questtext::kCount && header.idsHash == questtext::kIdsHash);
+  assert(header.blobOffset == 16 + questtext::kCount * 4 &&
+         header.blobSize == pack.size() - header.blobOffset);
+  assert(!questtext::parseTextHeader(pack.data(), 15, pack.size(), header));
+  assert(!questtext::parseTextHeader(pack.data(), 16, header.blobOffset, header));
+  bad = pack;
+  bad[7] = '2';
+  assert(!questtext::parseTextHeader(bad.data(), 16, pack.size(), header));
+  bad = pack;
+  bad[12] ^= 1;
+  assert(!questtext::parseTextHeader(bad.data(), 16, pack.size(), header));
+  std::vector<uint32_t> streamOffsets(questtext::kCount);
+  assert(questtext::parseTextTable(pack.data() + 16, questtext::kCount * 4, questtext::kCount, header.blobSize,
+                                   streamOffsets.data()));
+  assert(streamOffsets[0] == 0 && streamOffsets[1] == 5);
+  assert(!questtext::parseTextTable(pack.data() + 16, questtext::kCount * 4 - 1, questtext::kCount,
+                                    header.blobSize, streamOffsets.data()));
+  bad = pack;
+  bad[16] = 0xff;
+  bad[17] = 0xff;
+  bad[18] = 0xff;
+  assert(!questtext::parseTextTable(bad.data() + 16, questtext::kCount * 4, questtext::kCount, header.blobSize,
+                                    streamOffsets.data()));
+  std::puts("Card text: lookup, stale ids, wrong count, unterminated blob, wild offset, magic and streaming-index checks passed");
 }
 
 void testReading() {

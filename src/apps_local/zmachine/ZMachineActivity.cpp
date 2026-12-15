@@ -13,12 +13,9 @@
 #include <string>
 #include <utility>
 
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-#include <esp_heap_caps.h>
-#endif
-
 #include "../../CrossPointSettings.h"
 #include "../../activities/util/KeyboardEntryActivity.h"
+#include "../AppMemory.h"
 #include "../Shelf.h"
 #include "../ui/ToyboxMetrics.h"
 #include "fontIds.h"
@@ -28,6 +25,7 @@ namespace {
 constexpr char TAG[] = "ZMACHINE";
 constexpr char kLastStoryPath[] = "/.crosspoint/zmachine-last.txt";
 constexpr size_t kMaxStoryBytes = 512u * 1024u;
+constexpr size_t kPagedSaveOverhead = 20480;
 constexpr int kHeaderHeight = 40;
 constexpr int kMargin = 8;
 constexpr int kShortcutHeight = 30;
@@ -38,22 +36,6 @@ constexpr int kFooterGap = 8;
 
 const char* const kShortcutLabels[8] = {"LOOK", "INV", "N", "S", "E", "W", "WAIT", "AGAIN"};
 const char* const kShortcutCommands[8] = {"look", "inventory", "north", "south", "east", "west", "wait", "again"};
-
-void* bigAlloc(const size_t bytes) {
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  return heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-#else
-  return std::malloc(bytes);
-#endif
-}
-
-void bigFree(void* pointer) {
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  heap_caps_free(pointer);
-#else
-  std::free(pointer);
-#endif
-}
 
 void drawPanelText(GfxRenderer& renderer, const int x, const int y, const char* text, const bool black) {
   renderer.drawText(UI_12_FONT_ID, x, y, text, black, EpdFontFamily::BOLD);
@@ -66,6 +48,20 @@ std::unique_ptr<Activity> ZMachineActivity::create(GfxRenderer& renderer, Mapped
 }
 
 ZMachineActivity::~ZMachineActivity() { closeStory(); }
+
+uint32_t ZMachineActivity::size() const { return storyFileSize; }
+
+bool ZMachineActivity::read(const uint32_t offset, uint8_t* out, const size_t length) {
+  if (!storyFileOpen || out == nullptr || offset > storyFileSize || length > storyFileSize - offset) return false;
+  if (!storyFile.seek64(offset)) return false;
+  size_t done = 0;
+  while (done < length) {
+    const int got = storyFile.read(out + done, length - done);
+    if (got <= 0) return false;
+    done += static_cast<size_t>(got);
+  }
+  return true;
+}
 
 bool ZMachineActivity::SaveHostImpl::writeSave(const uint8_t* data, const size_t size, const bool automatic) {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
@@ -236,15 +232,6 @@ void ZMachineActivity::openStory(const int index) {
   requestUpdate();
   return;
 #else
-#if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
-  // FORK CHANGE (CrossRetro): the story, its pristine copy and the scratch
-  // buffer all live in PSRAM, which the X4 does not have. Phase 2 pages the
-  // story from the card; until then show why the story cannot start.
-  std::snprintf(errorText, sizeof(errorText), "Not enough memory on this device yet");
-  screen = Screen::Game;
-  requestUpdate();
-  return;
-#endif
   HalFile file;
   if (!Storage.openFileForRead(TAG, storyPath, file)) {
     std::snprintf(errorText, sizeof(errorText), "Unable to open the story file");
@@ -260,63 +247,102 @@ void ZMachineActivity::openStory(const int index) {
     return;
   }
   storySize = static_cast<size_t>(fileSize);
-  storyBuffer = static_cast<uint8_t*>(bigAlloc(storySize));
-  if (storyBuffer == nullptr) {
-    std::snprintf(errorText, sizeof(errorText), "Not enough memory for the story");
-    screen = Screen::Game;
-    requestUpdate();
-    return;
-  }
-  size_t offset = 0;
-  while (offset < storySize) {
-    const size_t chunk = std::min<size_t>(16384, storySize - offset);
-    const int got = file.read(storyBuffer + offset, chunk);
-    if (got <= 0) break;
-    offset += static_cast<size_t>(got);
-  }
-  if (offset != storySize) {
-    std::snprintf(errorText, sizeof(errorText), "The story file could not be read");
-    closeStory();
-    screen = Screen::Game;
-    requestUpdate();
-    return;
-  }
 
-  const size_t staticBase = (static_cast<size_t>(storyBuffer[0x0E]) << 8) | storyBuffer[0x0F];
-  if (staticBase < 64 || staticBase > storySize) {
-    std::snprintf(errorText, sizeof(errorText), "The story header is damaged");
+  auto fail = [&](const char* message) {
+    std::snprintf(errorText, sizeof(errorText), "%s", message);
     closeStory();
     screen = Screen::Game;
     requestUpdate();
-    return;
-  }
-  pristineSize = staticBase;
-  pristineBuffer = static_cast<uint8_t*>(bigAlloc(pristineSize));
-  scratchSize = staticBase + 65536;
-  scratchBuffer = static_cast<uint8_t*>(bigAlloc(scratchSize));
-  if (pristineBuffer == nullptr || scratchBuffer == nullptr) {
-    std::snprintf(errorText, sizeof(errorText), "Not enough scratch memory for the story");
-    closeStory();
-    screen = Screen::Game;
-    requestUpdate();
-    return;
-  }
+  };
 
-  void* memory = bigAlloc(sizeof(zmachine::Machine));
-  if (memory == nullptr) {
-    std::snprintf(errorText, sizeof(errorText), "Not enough memory for the interpreter");
-    closeStory();
-    screen = Screen::Game;
-    requestUpdate();
-    return;
-  }
-  machine = new (memory) zmachine::Machine();
-  if (!machine->load(storyBuffer, storySize, pristineBuffer, pristineSize, scratchBuffer, scratchSize, &host)) {
-    std::snprintf(errorText, sizeof(errorText), "%s", machine->lastError());
-    closeStory();
-    screen = Screen::Game;
-    requestUpdate();
-    return;
+  if (!appmem::hasPsram()) {
+    storyFile = std::move(file);
+    storyFileOpen = true;
+    storyFileSize = static_cast<uint32_t>(storySize);
+    uint8_t header[64] = {};
+    if (!read(0, header, sizeof(header))) {
+      fail("The story file could not be read");
+      return;
+    }
+    const size_t staticBase = (static_cast<size_t>(header[0x0E]) << 8) | header[0x0F];
+    if (staticBase < 64 || staticBase > storySize) {
+      fail("The story header is damaged");
+      return;
+    }
+    dynamicSize = staticBase;
+    dynamicBuffer = static_cast<uint8_t*>(appmem::alloc(dynamicSize));
+    if (dynamicBuffer == nullptr) {
+      std::snprintf(errorText, sizeof(errorText),
+                    "Dynamic memory needs %u bytes; not enough on this device",
+                    static_cast<unsigned>(staticBase));
+      closeStory();
+      screen = Screen::Game;
+      requestUpdate();
+      return;
+    }
+    storyCache = static_cast<zmachine::StoryPageCache*>(appmem::alloc(sizeof(zmachine::StoryPageCache)));
+    if (storyCache == nullptr) {
+      fail("Not enough memory for the story");
+      return;
+    }
+    scratchSize = staticBase + kPagedSaveOverhead;
+    scratchBuffer = static_cast<uint8_t*>(appmem::alloc(scratchSize));
+    if (scratchBuffer == nullptr) {
+      fail("Not enough scratch memory for the story");
+      return;
+    }
+    void* memory = appmem::alloc(sizeof(zmachine::Machine));
+    if (memory == nullptr) {
+      fail("Not enough memory for the interpreter");
+      return;
+    }
+    machine = new (memory) zmachine::Machine();
+    if (!machine->loadPaged(this, storyCache, dynamicBuffer, dynamicSize, scratchBuffer, scratchSize, &host)) {
+      fail(machine->lastError());
+      return;
+    }
+  } else {
+    storyBuffer = static_cast<uint8_t*>(appmem::alloc(storySize));
+    if (storyBuffer == nullptr) {
+      fail("Not enough memory for the story");
+      return;
+    }
+    size_t offset = 0;
+    while (offset < storySize) {
+      const size_t chunk = std::min<size_t>(16384, storySize - offset);
+      const int got = file.read(storyBuffer + offset, chunk);
+      if (got <= 0) break;
+      offset += static_cast<size_t>(got);
+    }
+    if (offset != storySize) {
+      fail("The story file could not be read");
+      return;
+    }
+
+    const size_t staticBase = (static_cast<size_t>(storyBuffer[0x0E]) << 8) | storyBuffer[0x0F];
+    if (staticBase < 64 || staticBase > storySize) {
+      fail("The story header is damaged");
+      return;
+    }
+    pristineSize = staticBase;
+    pristineBuffer = static_cast<uint8_t*>(appmem::alloc(pristineSize));
+    scratchSize = staticBase + 65536;
+    scratchBuffer = static_cast<uint8_t*>(appmem::alloc(scratchSize));
+    if (pristineBuffer == nullptr || scratchBuffer == nullptr) {
+      fail("Not enough scratch memory for the story");
+      return;
+    }
+
+    void* memory = appmem::alloc(sizeof(zmachine::Machine));
+    if (memory == nullptr) {
+      fail("Not enough memory for the interpreter");
+      return;
+    }
+    machine = new (memory) zmachine::Machine();
+    if (!machine->load(storyBuffer, storySize, pristineBuffer, pristineSize, scratchBuffer, scratchSize, &host)) {
+      fail(machine->lastError());
+      return;
+    }
   }
   storyLoaded = true;
 
@@ -329,17 +355,19 @@ void ZMachineActivity::openStory(const int index) {
     if (!restored) LOG_INF(TAG, "Autosave beside %s was not usable; starting fresh", storyName.c_str());
   }
   if (!restored) {
-    // autoRestore may have copied part of a rejected image into dynamic
-    // memory. Put the original bytes back before load takes its pristine
-    // snapshot again.
-    if (pristineBuffer != nullptr && storyBuffer != nullptr && pristineSize != 0) {
-      std::memcpy(storyBuffer, pristineBuffer, pristineSize);
-    }
-    if (!machine->load(storyBuffer, storySize, pristineBuffer, pristineSize, scratchBuffer, scratchSize, &host)) {
-      std::snprintf(errorText, sizeof(errorText), "%s", machine->lastError());
-      closeStory();
-      screen = Screen::Game;
-      requestUpdate();
+    if (appmem::hasPsram()) {
+      // autoRestore may have copied part of a rejected image into dynamic
+      // memory. Put the original bytes back before load takes its pristine
+      // snapshot again.
+      if (pristineBuffer != nullptr && storyBuffer != nullptr && pristineSize != 0) {
+        std::memcpy(storyBuffer, pristineBuffer, pristineSize);
+      }
+      if (!machine->load(storyBuffer, storySize, pristineBuffer, pristineSize, scratchBuffer, scratchSize, &host)) {
+        fail(machine->lastError());
+        return;
+      }
+    } else if (!machine->loadPaged(this, storyCache, dynamicBuffer, dynamicSize, scratchBuffer, scratchSize, &host)) {
+      fail(machine->lastError());
       return;
     }
   }
@@ -353,23 +381,37 @@ void ZMachineActivity::openStory(const int index) {
 void ZMachineActivity::closeStory() {
   if (machine != nullptr) {
     machine->~Machine();
-    bigFree(machine);
+    appmem::release(machine);
     machine = nullptr;
   }
   if (storyBuffer != nullptr) {
-    bigFree(storyBuffer);
+    appmem::release(storyBuffer);
     storyBuffer = nullptr;
   }
   if (pristineBuffer != nullptr) {
-    bigFree(pristineBuffer);
+    appmem::release(pristineBuffer);
     pristineBuffer = nullptr;
   }
+  if (dynamicBuffer != nullptr) {
+    appmem::release(dynamicBuffer);
+    dynamicBuffer = nullptr;
+  }
+  if (storyCache != nullptr) {
+    appmem::release(storyCache);
+    storyCache = nullptr;
+  }
   if (scratchBuffer != nullptr) {
-    bigFree(scratchBuffer);
+    appmem::release(scratchBuffer);
     scratchBuffer = nullptr;
   }
+  if (storyFileOpen) {
+    storyFile.close();
+    storyFileOpen = false;
+  }
+  storyFileSize = 0;
   storySize = 0;
   pristineSize = 0;
+  dynamicSize = 0;
   scratchSize = 0;
   storyLoaded = false;
   storyName.clear();

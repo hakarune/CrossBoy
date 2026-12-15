@@ -12,10 +12,10 @@
 #include <utility>
 
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-#include <esp_heap_caps.h>
 #include <esp_timer.h>
 #endif
 
+#include "../AppMemory.h"
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
@@ -50,23 +50,6 @@ uint64_t nowMicros() {
   return static_cast<uint64_t>(esp_timer_get_time());
 #else
   return static_cast<uint64_t>(micros());
-#endif
-}
-
-// PSRAM on the device: the machine is 80KB and the disk buffers 230KB each.
-void* bigAlloc(const size_t bytes) {
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  return heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-#else
-  return std::malloc(bytes);
-#endif
-}
-
-void bigFree(void* p) {
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  heap_caps_free(p);
-#else
-  std::free(p);
 #endif
 }
 
@@ -195,13 +178,13 @@ bool Apple2Activity::start(const int disk) {
     showError("NO APPLE II ROM IN /GAMES/APPLE2/.");
     return false;
   }
-  void* place = bigAlloc(sizeof(Machine));
-  nib = static_cast<uint8_t*>(bigAlloc(DiskII::kNibBytes));
-  image = static_cast<uint8_t*>(bigAlloc(DiskII::kNibBytes));
-  frameNext = static_cast<uint8_t*>(bigAlloc(apple2::video::kFrameBytes));
-  frameShown = static_cast<uint8_t*>(bigAlloc(apple2::video::kFrameBytes));
+  void* place = appmem::alloc(sizeof(Machine));
+  nib = static_cast<uint8_t*>(appmem::alloc(DiskII::kNibBytes));
+  image = static_cast<uint8_t*>(appmem::alloc(DiskII::kNibBytes));
+  frameNext = static_cast<uint8_t*>(appmem::alloc(apple2::video::kFrameBytes));
+  frameShown = static_cast<uint8_t*>(appmem::alloc(apple2::video::kFrameBytes));
   if (place == nullptr || nib == nullptr || image == nullptr || frameNext == nullptr || frameShown == nullptr) {
-    if (place != nullptr) bigFree(place);
+    if (place != nullptr) appmem::release(place);
     freeSession();
     showError("NOT ENOUGH MEMORY FOR THE APPLE II.");
     return false;
@@ -244,10 +227,10 @@ bool Apple2Activity::start(const int disk) {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   if (statePath[0] != '\0' && Storage.exists(statePath)) {
     const size_t want = Machine::stateSize();
-    auto* blob = static_cast<uint8_t*>(bigAlloc(want));
+    auto* blob = static_cast<uint8_t*>(appmem::alloc(want));
     if (blob != nullptr) {
       resumed = readWholeFile(statePath, blob, want, size) && machine->loadState(blob, size);
-      bigFree(blob);
+      appmem::release(blob);
     }
     if (!resumed) LOG_ERR(TAG, "Save state unreadable, starting fresh: %s", statePath);
   }
@@ -332,7 +315,7 @@ void Apple2Activity::flushDisk() {
   }
   const bool nibFormat = drive.diskFormat() == apple2::DiskFormat::Nib;
   const size_t trackBytes = static_cast<size_t>(drive.sectorsPerTrack()) * DiskII::kSectorBytes;
-  auto* track = static_cast<uint8_t*>(nibFormat ? nullptr : bigAlloc(trackBytes));
+  auto* track = static_cast<uint8_t*>(nibFormat ? nullptr : appmem::alloc(trackBytes));
   for (int t = 0; t < DiskII::kTracks; ++t) {
     if (((dirty >> t) & 1u) == 0) continue;
     if (nibFormat) {
@@ -356,7 +339,7 @@ void Apple2Activity::flushDisk() {
       (void)file.write(trackImage, trackBytes);
     }
   }
-  if (track != nullptr) bigFree(track);
+  if (track != nullptr) appmem::release(track);
   file.flush();
   file.close();
 #endif
@@ -367,7 +350,7 @@ bool Apple2Activity::saveState() {
   if (machine == nullptr || statePath[0] == '\0') return false;
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   const size_t size = Machine::stateSize();
-  auto* blob = static_cast<uint8_t*>(bigAlloc(size));
+  auto* blob = static_cast<uint8_t*>(appmem::alloc(size));
   if (blob == nullptr) return false;
   const size_t used = machine->saveState(blob, size);
   char temp[lib::kMaxPath + 8];
@@ -380,7 +363,7 @@ bool Apple2Activity::saveState() {
     file.close();
     ok = ok && Storage.replaceFile(temp, statePath);
   }
-  bigFree(blob);
+  appmem::release(blob);
   return ok;
 #else
   return false;
@@ -390,12 +373,12 @@ bool Apple2Activity::saveState() {
 void Apple2Activity::freeSession() {
   if (machine != nullptr) {
     machine->~Machine();
-    bigFree(machine);
+    appmem::release(machine);
     machine = nullptr;
   }
   for (uint8_t** p : {&nib, &image, &frameNext, &frameShown}) {
     if (*p != nullptr) {
-      bigFree(*p);
+      appmem::release(*p);
       *p = nullptr;
     }
   }

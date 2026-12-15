@@ -1222,10 +1222,11 @@ void ReadingQuestActivity::render(RenderLock&&) {
   simulatorPaints.fetch_add(1, std::memory_order_relaxed);
 #endif
 #if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
-  // FORK CHANGE (CrossRetro): QuestCard reads its card files whole into PSRAM,
-  // which the X4 does not have. Phase 2 streams them; until then say so
-  // rather than showing the missing-files notice.
-  if (!cardReady()) {
+  // FORK CHANGE (CrossRetro): the X4 streams card strings and pictures, but
+  // their index tables can still be too large for its internal heap. Show the
+  // memory message only for that case; a missing or bad pack falls through to
+  // the install notice.
+  if (!cardReady() && (questcard::memoryError() || questtext::memoryError())) {
     renderer.clearScreen();
     renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, "Not enough memory on this device yet",
                               true, EpdFontFamily::BOLD);
