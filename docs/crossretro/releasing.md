@@ -8,7 +8,7 @@ does the compiling: you push, and for a release you push a tag.
 `.github/workflows/crossretro-build.yml` runs on every push to `crossretro/main`,
 on every pull request into it, and on every tag that starts with `v`. Each run:
 
-1. **Host tests.** CrossRetro's suites (`artpack`, `apple2`, `basic`,
+1. **Host tests.** CrossRetro's suites (`artpack`, `apple2`, `basic`, `wallfind`,
    `zmachine`, `pet`, `quest`) and the repo-wide guards (`docsclaims`,
    `nodash`, `forkguard`, `backgesture`, `chromeguard`, `brand`, `checksh`,
    `homeshelf`, `release`).

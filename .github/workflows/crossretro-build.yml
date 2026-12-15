@@ -68,7 +68,7 @@ jobs:
         run: |
           set -e
           failed=""
-          for suite in artpack apple2 basic zmachine pet quest docsclaims nodash forkguard backgesture chromeguard brand checksh homeshelf release; do
+          for suite in artpack apple2 basic zmachine pet quest wallfind docsclaims nodash forkguard backgesture chromeguard brand checksh homeshelf release; do
             echo "::group::$suite"
             if bash "host-tests/$suite/run.sh"; then :; else failed="$failed $suite"; fi
             echo "::endgroup::"
