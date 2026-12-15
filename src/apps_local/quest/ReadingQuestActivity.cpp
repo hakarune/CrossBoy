@@ -1221,6 +1221,20 @@ void ReadingQuestActivity::render(RenderLock&&) {
 #ifdef __EMSCRIPTEN__
   simulatorPaints.fetch_add(1, std::memory_order_relaxed);
 #endif
+#if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
+  // FORK CHANGE (CrossRetro): QuestCard reads its card files whole into PSRAM,
+  // which the X4 does not have. Phase 2 streams them; until then say so
+  // rather than showing the missing-files notice.
+  if (!cardReady()) {
+    renderer.clearScreen();
+    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, "Not enough memory on this device yet",
+                              true, EpdFontFamily::BOLD);
+    renderer.displayBuffer();
+    ready = true;
+    pendingTouch.painted();
+    return;
+  }
+#endif
   bool partial = focusRedraw && ready;
   focusRedraw = false;
   if (!partial) renderer.clearScreen();

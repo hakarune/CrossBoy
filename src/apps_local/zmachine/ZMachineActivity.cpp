@@ -236,6 +236,15 @@ void ZMachineActivity::openStory(const int index) {
   requestUpdate();
   return;
 #else
+#if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
+  // FORK CHANGE (CrossRetro): the story, its pristine copy and the scratch
+  // buffer all live in PSRAM, which the X4 does not have. Phase 2 pages the
+  // story from the card; until then show why the story cannot start.
+  std::snprintf(errorText, sizeof(errorText), "Not enough memory on this device yet");
+  screen = Screen::Game;
+  requestUpdate();
+  return;
+#endif
   HalFile file;
   if (!Storage.openFileForRead(TAG, storyPath, file)) {
     std::snprintf(errorText, sizeof(errorText), "Unable to open the story file");

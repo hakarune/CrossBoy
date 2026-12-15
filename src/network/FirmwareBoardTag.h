@@ -60,11 +60,17 @@
 // FORK CHANGE (CrossRetro): the X4 Pro ships in four images (Shelf.cpp reads
 // the same flags), and an update must keep a device on the image it runs.
 // Reading Quest's image keeps the plain name; the others ask for their own.
-// Each name is also published by .github/workflows/crossretro-build.yml.
+// The X4 edition has its own four names, separate from the X4 Pro's, so one
+// device can never be offered the other's file. Each name is also published by
+// .github/workflows/crossretro-build.yml.
 #define CROSSRETRO_ASSET_QUEST "firmware.bin"
 #define CROSSRETRO_ASSET_PET "firmware-pet.bin"
 #define CROSSRETRO_ASSET_PLAIN "firmware-plain.bin"
 #define CROSSRETRO_ASSET_BOTH "firmware-both.bin"
+#define CROSSRETRO_ASSET_X4_QUEST "firmware-x4.bin"
+#define CROSSRETRO_ASSET_X4_PET "firmware-x4-pet.bin"
+#define CROSSRETRO_ASSET_X4_PLAIN "firmware-x4-plain.bin"
+#define CROSSRETRO_ASSET_X4_BOTH "firmware-x4-both.bin"
 #if FREEINK_DEVICE_X4PRO && defined(CROSSRETRO_APP_PET) && CROSSRETRO_APP_PET && \
     (!defined(CROSSRETRO_APP_QUEST) || CROSSRETRO_APP_QUEST)
 #define CROSSPOINT_RELEASE_ASSET CROSSRETRO_ASSET_BOTH
@@ -74,6 +80,15 @@
 #define CROSSPOINT_RELEASE_ASSET CROSSRETRO_ASSET_PLAIN
 #elif FREEINK_DEVICE_X4PRO
 #define CROSSPOINT_RELEASE_ASSET "firmware.bin"
+#elif FREEINK_DEVICE_X4 && defined(CROSSRETRO_APP_PET) && CROSSRETRO_APP_PET && \
+    (!defined(CROSSRETRO_APP_QUEST) || CROSSRETRO_APP_QUEST)
+#define CROSSPOINT_RELEASE_ASSET CROSSRETRO_ASSET_X4_BOTH
+#elif FREEINK_DEVICE_X4 && defined(CROSSRETRO_APP_PET) && CROSSRETRO_APP_PET
+#define CROSSPOINT_RELEASE_ASSET CROSSRETRO_ASSET_X4_PET
+#elif FREEINK_DEVICE_X4 && defined(CROSSRETRO_APP_QUEST) && !CROSSRETRO_APP_QUEST
+#define CROSSPOINT_RELEASE_ASSET CROSSRETRO_ASSET_X4_PLAIN
+#elif FREEINK_DEVICE_X4
+#define CROSSPOINT_RELEASE_ASSET CROSSRETRO_ASSET_X4_QUEST
 #else
 #define CROSSPOINT_RELEASE_ASSET "firmware-" CROSSPOINT_BOARD_NAME ".bin"
 #endif

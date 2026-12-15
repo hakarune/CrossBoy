@@ -17,6 +17,7 @@
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
 #include "BasicPrograms.h"
+#include "fontIds.h"
 
 namespace {
 
@@ -79,6 +80,13 @@ BasicActivity::~BasicActivity() = default;
 void BasicActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
+#if CROSSRETRO_EDITION_X4
+  // FORK CHANGE (CrossRetro): the interpreter allocates in PSRAM, which the X4
+  // does not have. Phase 2 sizes it for internal RAM; until then say so.
+  screen = Screen::Memory;
+  requestUpdate();
+  return;
+#endif
   // Every interpreter allocation lands in PSRAM on the device, plain heap
   // everywhere else. Set once; the hook outlives the activity, so the
   // interpreter's destructor frees through the same route.
@@ -376,6 +384,8 @@ void BasicActivity::loop() {
     return;
   }
 
+  if (screen == Screen::Memory) return;
+
   if (screen == Screen::Run) {
     const basic::Status st = interpreter.status();
     if (st == basic::Status::Running || st == basic::Status::NeedInput) {
@@ -441,7 +451,11 @@ void BasicActivity::loop() {
 
 void BasicActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  if (screen == Screen::Picker) {
+  if (screen == Screen::Memory) {
+    drawChrome("BASIC");
+    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, "Not enough memory on this device yet",
+                              true, EpdFontFamily::BOLD);
+  } else if (screen == Screen::Picker) {
     drawPicker();
     const auto labels = mappedInput.mapLabels("Back", "OPEN", "SEL", "SEL");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

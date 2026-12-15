@@ -14,7 +14,31 @@
 #include "ShelfHidden.h"
 #include "ShelfState.h"
 #include "ShelfView.h"
+// FORK CHANGE (CrossRetro): the X4 Pro comes in four images that differ only
+// in two reading companions from CrossNext and the Game Boy: Reading Quest (on
+// by default, so every other env keeps it), PET ([env:x4pro_pet], with Quest
+// off), neither ([env:x4pro_plain]), and both ([env:x4pro_both], which drops
+// the Game Boy to make room). See platformio.ini; FirmwareBoardTag.h gives each
+// image its own update file. The X4 edition (CROSSRETRO_EDITION_X4) leaves out
+// the Game Boy and Apple II, both of which need PSRAM.
+#ifndef CROSSRETRO_APP_GAMEBOY
+#define CROSSRETRO_APP_GAMEBOY 1
+#endif
+#ifndef CROSSRETRO_EDITION_X4
+#define CROSSRETRO_EDITION_X4 0
+#endif
+#ifndef CROSSRETRO_APP_QUEST
+#define CROSSRETRO_APP_QUEST 1
+#endif
+#ifndef CROSSRETRO_APP_PET
+#define CROSSRETRO_APP_PET 0
+#endif
+#if CROSSRETRO_EDITION_X4 && defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+#include <esp_heap_caps.h>
+#endif
+#if !CROSSRETRO_EDITION_X4
 #include "apple2/Apple2Activity.h"
+#endif
 #include "battleship/BattleshipActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
@@ -27,7 +51,7 @@
 #include "forehead/ForeheadActivity.h"
 #include "freecell/FreeCellActivity.h"
 #include "game2048/Game2048Activity.h"
-#if !defined(CROSSRETRO_APP_GAMEBOY) || CROSSRETRO_APP_GAMEBOY  // default is on; see the flags below
+#if CROSSRETRO_APP_GAMEBOY && !CROSSRETRO_EDITION_X4
 #include "gameboy/GameBoyActivity.h"
 #endif
 #include "go/GoActivity.h"
@@ -44,22 +68,6 @@
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "othello/OthelloActivity.h"
-
-// FORK CHANGE (CrossRetro): the X4 Pro comes in four images that differ only
-// in two reading companions from CrossNext and the Game Boy: Reading Quest (on
-// by default, so every other env keeps it), PET ([env:x4pro_pet], with Quest
-// off), neither ([env:x4pro_plain]), and both ([env:x4pro_both], which drops
-// the Game Boy to make room). See platformio.ini; FirmwareBoardTag.h gives each
-// image its own update file.
-#ifndef CROSSRETRO_APP_GAMEBOY
-#define CROSSRETRO_APP_GAMEBOY 1
-#endif
-#ifndef CROSSRETRO_APP_QUEST
-#define CROSSRETRO_APP_QUEST 1
-#endif
-#ifndef CROSSRETRO_APP_PET
-#define CROSSRETRO_APP_PET 0
-#endif
 
 #if CROSSRETRO_APP_PET
 #include "pet/PetActivity.h"
@@ -101,11 +109,13 @@ constexpr shelf::Item kGames[] = {
     // games, so they fill the front of page one. The appended-row rule below is
     // about not moving rows; these moves were asked for. The open game and
     // hidden games are keyed by title, so neither shifts.
-#if CROSSRETRO_APP_GAMEBOY
+#if CROSSRETRO_APP_GAMEBOY && !CROSSRETRO_EDITION_X4
     {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
 #endif
+#if !CROSSRETRO_EDITION_X4
     // FORK CHANGE (CrossRetro): the Apple II+ emulator; the player supplies the ROMs.
     {"APPLE II", &icon_apple2_32, &Apple2Activity::create},
+#endif
     // FORK CHANGE (CrossRetro): the Z-machine, for Infocom-style stories.
     {"TEXT ADVENTURE", &icon_zmachine_32, &ZMachineActivity::create},
     // FORK CHANGE (CrossRetro): the BASIC interpreter, moved here from Apps by request.
@@ -464,6 +474,11 @@ bool openItem(const int folder, const int item, GfxRenderer& renderer, MappedInp
   homeReturn = true;
   saveIfChanged(folder, item);
   setOpenTitle(parent.items[item].title);
+#if CROSSRETRO_EDITION_X4 && defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  LOG_INF("MEM", "%s start: heap %u free, largest %u", parent.items[item].title,
+          static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+#endif
   if (!replaceWith(parent.items[item].create(renderer, mappedInput), parent.items[item].title)) {
     openFolderIndex = -1;
     setOpenTitle(nullptr);
