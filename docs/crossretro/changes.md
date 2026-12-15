@@ -151,6 +151,20 @@ run now; most of the rest need files, HP's string INPUT, statement modifiers
 or a fix to a misprint in the scan. `host-tests/basic` (165 checks) and
 `host-tests/apple2` cover the new rules and the folder paths.
 
+### Wallpaper Finder (2026-12-15)
+
+A new app on the Apps shelf: a random wallpaper from E-InkWall, EinkDeck,
+EinkDashboard and ReaderBackdrops, each a source you turn on or off. Each list
+fetched keeps five pictures, so NEXT rarely asks a site twice in a row; SAVE
+puts the picture, already a 480x800 four-grey BMP, in `/sleep/` and moves a
+Dark, Light or Blank sleep screen to Custom. It replaces nothing of
+CrossPlay's removed Wallpapers app, which uploaded from a phone; the directory
+is `wallfind` so the fork guard still keeps that one out. In shared code,
+`lib/PngToBmpConverter` now blends a PNG's transparency onto white instead of
+dropping it, which turned clear areas black in covers too. See
+`docs/apps/wallfind.md`; `host-tests/wallfind` (43 checks) covers each site's
+list reader.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:
@@ -208,6 +222,7 @@ each is listed with what breaks if it does.
 | `src/apps_local/ui/ToyboxIcons.h`, `tools_local/toybox/icons.txt` | icons for the new apps | missing art |
 | `docs/buttons.md`, `docs/README.md`, `README.md` | censuses and docs `docsclaims` verifies | the gate goes red (which is the system working) |
 | `host-tests/nodash/check_nodash.py` | `PLAN.md` allowlisted | the typography gate goes red on the brief |
+| `lib/PngToBmpConverter/PngToBmpConverter.cpp` | alpha (grey+alpha and RGBA rows) blended onto white in `convertScanlineToGray`, marked FORK CHANGE | transparent PNGs, covers and Wallpaper Finder pictures, come out black where they are clear |
 | `lib/hal/HalDisplay.{h,cpp}` | four Turbo passthroughs (`setFastRefreshTuning/DuScale/DiffWindow`, `setDisplaySpiHz`), forwarding to the SDK's no-op-by-default API. The plan predicted this seam; the unattended run recorded that none was needed, and the first device compile proved that wrong | the Game Boy app does not compile; Turbo cannot reach the panel |
 
 ### `lib/BlePageTurner` -- the gamepad radio lease

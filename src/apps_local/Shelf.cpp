@@ -82,6 +82,7 @@
 #include "traintracks/TrainTracksActivity.h"
 #include "trivia/TriviaActivity.h"
 #include "ui/ToyboxIcons.h"
+#include "wallfind/WallFindActivity.h"
 #include "wavelength/WavelengthActivity.h"
 #include "weather/WeatherActivity.h"
 #include "wikipedia/WikipediaActivity.h"
@@ -97,10 +98,10 @@ namespace {
 // rather than literalness: a crown, a hull, a grid and a card suit share no
 // shape, so a row is scannable before the label is read.
 constexpr shelf::Item kGames[] = {
-    // First, by request: the emulators and interpreters are the headline
-    // games, so they fill the front of page one. The appended-row rule below is
-    // about not moving rows; these moves were asked for. The open game and
-    // hidden games are keyed by title, so neither shifts.
+// First, by request: the emulators and interpreters are the headline
+// games, so they fill the front of page one. The appended-row rule below is
+// about not moving rows; these moves were asked for. The open game and
+// hidden games are keyed by title, so neither shifts.
 #if CROSSRETRO_APP_GAMEBOY
     {"GAME BOY", &icon_gameboy_32, &GameBoyActivity::create},
 #endif
@@ -185,6 +186,9 @@ constexpr shelf::Item kApps[] = {
     // 280 KB of flash, more than the main image can spare.
     {"PET", &icon_pet_40, &PetActivity::create},
 #endif
+    // FORK CHANGE (CrossRetro): wallpapers for the sleep screen from a few free
+    // e-ink wallpaper sites, fetched only when opened. Appended, like RSS.
+    {"WALLPAPER FINDER", &icon_wallfind_32, &WallFindActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

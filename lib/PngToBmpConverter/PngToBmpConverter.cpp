@@ -323,6 +323,11 @@ static bool decodeScanline(PngDecodeContext& ctx) {
   return true;
 }
 
+// FORK CHANGE (CrossRetro): a grey level of `alpha` coverage over white paper.
+static inline uint8_t onWhite(const int gray, const int alpha) {
+  return static_cast<uint8_t>((gray * alpha + 255 * (255 - alpha) + 127) / 255);
+}
+
 // Batch-convert an entire scanline to grayscale.
 // Branches once on colorType/bitDepth, then runs a tight loop for the whole row.
 static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow) {
@@ -373,11 +378,15 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       break;
     }
 
+    // FORK CHANGE (CrossRetro): alpha is blended onto white, the paper's colour.
+    // Dropping it turned every transparent pixel into whatever RGB it carried,
+    // usually black, so a transparent e-ink wallpaper or cover came out a black
+    // sheet (Wallpaper Finder's ReaderBackdrops pictures).
     case PNG_COLOR_GRAYSCALE_ALPHA:
       if (ctx.bitDepth == 8) {
-        for (uint32_t x = 0; x < w; x++) grayRow[x] = src[x * 2];
+        for (uint32_t x = 0; x < w; x++) grayRow[x] = onWhite(src[x * 2], src[x * 2 + 1]);
       } else {
-        for (uint32_t x = 0; x < w; x++) grayRow[x] = src[x * 4];
+        for (uint32_t x = 0; x < w; x++) grayRow[x] = onWhite(src[x * 4], src[x * 4 + 2]);
       }
       break;
 
@@ -385,11 +394,11 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       if (ctx.bitDepth == 8) {
         for (uint32_t x = 0; x < w; x++) {
           const uint8_t* p = src + x * 4;
-          grayRow[x] = (p[0] * 25 + p[1] * 50 + p[2] * 25) / 100;
+          grayRow[x] = onWhite((p[0] * 25 + p[1] * 50 + p[2] * 25) / 100, p[3]);
         }
       } else {
         for (uint32_t x = 0; x < w; x++) {
-          grayRow[x] = (src[x * 8] * 25 + src[x * 8 + 2] * 50 + src[x * 8 + 4] * 25) / 100;
+          grayRow[x] = onWhite((src[x * 8] * 25 + src[x * 8 + 2] * 50 + src[x * 8 + 4] * 25) / 100, src[x * 8 + 6]);
         }
       }
       break;

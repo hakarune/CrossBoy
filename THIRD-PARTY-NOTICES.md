@@ -150,6 +150,13 @@ mirror.
 The device asks Open-Meteo when the app opens or is refreshed, and nothing of it
 is shipped in the firmware.
 
+**Wallpaper Finder** pictures belong to the sites they come from
+([einkwall.ink](https://einkwall.ink), [einkdeck.com](https://www.einkdeck.com),
+[einkdashboard.com](https://einkdashboard.com),
+[readerbackdrop.com](https://www.readerbackdrop.com)) and their artists.
+CrossRetro ships none of them: the app fetches one when the owner opens it and
+asks, names the site under the picture, and a saved copy stays on their card.
+
 **Open Trivia DB** questions, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
 from [opentdb.com](https://opentdb.com). CrossRetro ships none of them: Trivia
 fetches a set on the device when the owner asks, and the pack it writes stays

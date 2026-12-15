@@ -114,6 +114,7 @@ the line in the right-hand column.
 | `src/activities/home/*`, `src/components/CoverGridHomeUi.*`, `src/components/UITheme.*` | CrossNext Home styles |
 | `lib/BlePageTurner/*` | the gamepad radio lease ([docs/crossretro/changes.md](docs/crossretro/changes.md)) |
 | `lib/hal/HalDisplay.{h,cpp}` | Turbo passthroughs |
+| `lib/PngToBmpConverter/PngToBmpConverter.cpp` | a PNG's alpha blended onto white (`onWhite`), not dropped; covers and Wallpaper Finder pictures with transparency otherwise come out black |
 | `src/network/OtaUpdater.cpp`, `platformio.ini` `[crossretro] version` | the fork's version and tag shape |
 | `.gitmodules` | SDK from `hakarune/freeink-sdk`, branch `gb/main` |
 | `LICENSE`, `licenses/README.md`, `scripts/build_release_license.py` | CrossRetro is GPL-3.0-or-later since 2026-12-13: root `LICENSE` is the GPL text, upstream's MIT notice moved to `licenses/MIT-CrossPoint-CrossPlay.txt`. If upstream edits its MIT `LICENSE`, apply the edit to that file and keep ours at the root. Never drop the MIT notice |
