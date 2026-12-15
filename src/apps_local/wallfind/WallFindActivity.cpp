@@ -328,14 +328,14 @@ void WallFindActivity::save() {
 // --- input ----------------------------------------------------------------------------
 
 void WallFindActivity::loop() {
-  using B = MappedInputManager::Button;
+  using Button = MappedInputManager::Button;
   if (leaveSoon) {
     leaveSoon = false;
     shelf::leave(renderer, mappedInput);
     return;
   }
   // Read first, so the edge swipe (which is Back) is never skipped by a return.
-  const bool back = mappedInput.wasReleased(MappedInputManager::Button::Back);
+  const bool back = mappedInput.wasReleased(Button::Back);
   if (state == State::Wifi || state == State::Working) return;
 
   const int width = renderer.getScreenWidth();
@@ -363,17 +363,17 @@ void WallFindActivity::loop() {
       }
       return;
     }
-    if (mappedInput.wasReleased(B::Down) || mappedInput.wasReleased(B::Right)) {
+    if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::Right)) {
       sourceRow = (sourceRow + 1) % wallfind::kSourceCount;
       requestUpdate();
       return;
     }
-    if (mappedInput.wasReleased(B::Up) || mappedInput.wasReleased(B::Left)) {
+    if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Left)) {
       sourceRow = (sourceRow + wallfind::kSourceCount - 1) % wallfind::kSourceCount;
       requestUpdate();
       return;
     }
-    if (mappedInput.wasReleased(B::Confirm)) toggle = sourceRow;
+    if (mappedInput.wasReleased(Button::Confirm)) toggle = sourceRow;
     if (toggle >= 0) {
       sourceRow = toggle;
       settings.enabled[toggle] = !settings.enabled[toggle];
@@ -390,7 +390,7 @@ void WallFindActivity::loop() {
     shelf::leave(renderer, mappedInput);
     return;
   }
-  if (mappedInput.wasReleased(B::Left) || cell == 1) {
+  if (mappedInput.wasReleased(Button::Left) || cell == 1) {
     {
       RenderLock lock(*this);
       afterSources = state;
@@ -400,14 +400,14 @@ void WallFindActivity::loop() {
     requestUpdate();
     return;
   }
-  const bool next = mappedInput.wasReleased(B::Up) || mappedInput.wasReleased(B::Down) ||
-                    mappedInput.wasReleased(B::Right) || cell == 2 ||
-                    (state == State::Failed && mappedInput.wasReleased(B::Confirm));
+  const bool next = mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Down) ||
+                    mappedInput.wasReleased(Button::Right) || cell == 2 ||
+                    (state == State::Failed && mappedInput.wasReleased(Button::Confirm));
   if (next) {
     showNext();
     return;
   }
-  if (state == State::Showing && (mappedInput.wasReleased(B::Confirm) || cell == 3)) {
+  if (state == State::Showing && (mappedInput.wasReleased(Button::Confirm) || cell == 3)) {
     save();
     requestUpdate();
   }
