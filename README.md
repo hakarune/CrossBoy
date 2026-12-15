@@ -25,7 +25,7 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
 | **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **35 games and 12 apps**, eight of the games
+Between them the shelf holds **35 games and 13 apps**, eight of the games
 CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
@@ -308,6 +308,11 @@ leaving this page.
 | **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
 | **BASIC** | A 1970s-style BASIC interpreter: line numbers, GOSUB, FOR/NEXT and the rest, running your own .bas programs from `/Games/BASIC/` or the built-in demos, on a 40-column terminal. |
 | **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the PET build (`pio run -e x4pro_pet`), and it needs its `/apps/pet-v2/` art pack on the card (`tools_local/pet/fetch_art.py`). |
+
+Reading Quest and PET are two reading companions from CrossNext, and no X4 Pro
+image carries both. There are three: `x4pro` with Reading Quest (what releases
+ship), `x4pro_pet` with PET instead, and `x4pro_plain` with neither. Build one
+with `pio run -e x4pro_pet` (or the other name).
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.

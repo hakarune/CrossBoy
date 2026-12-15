@@ -1023,6 +1023,9 @@ void PetActivity::swipePages(int dx, int dy) {
   }
 }
 void PetActivity::loop() {
+  // FORK CHANGE (CrossRetro): two notes for host-tests/backgesture.
+  // backgesture-ok: back is read by navigation.capture() below, first thing each frame (kit/SectionNavigation.h)
+  // backgesture-ok: sideways swipes slide PET's own pages, and Back is popped from the queue before them
   if (!navigation.capture(mappedInput, millis())) LOG_ERR("PET", "Navigation queue full");
   const auto swipe = mappedInput.wasSwipe();
   {
