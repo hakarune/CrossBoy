@@ -1,6 +1,6 @@
 # A CrossRetro edition for the original X4: a plan
 
-Status: phase 1 built (2026-12-15). The four X4 images build; none has been run on hardware. Sizes are measured below; RAM figures are to measure on device.
+Status: phase 2 memory implemented and host-tested (2026-12-15). The four X4 images build; none has been run on hardware. Sizes are measured below; RAM figures are to measure on device.
 
 ## What the X4 edition is for
 
@@ -55,8 +55,9 @@ Boy and Apple II from `Shelf.cpp`, so neither is compiled into the image.
 `FirmwareBoardTag.h` gives the X4 its own update files (`firmware-x4.bin`,
 `firmware-x4-pet.bin`, `firmware-x4-plain.bin`, `firmware-x4-both.bin`).
 
-Measured `firmware.bin` size against the 8,323,072-byte slot (dev envs, built
-2026-12-15; the ELF-reported flash is about 14 KB smaller than the padded bin):
+Phase 1 baseline `firmware.bin` size against the 8,323,072-byte slot (dev envs,
+built 2026-12-15; phase 2 numbers follow below; the ELF-reported flash is about
+14 KB smaller than the padded bin):
 
 | Env | Image size | Slot |
 | --- | ---: | ---: |
@@ -72,11 +73,63 @@ slot, and `x4_both` is the tightest image at 97.8%, with 184,688 bytes spare.
 Flash is still not the blocker for phase 1, but it leaves little room for
 growth.
 
-The three apps that still need PSRAM (Text Adventure, BASIC and Reading
-Quest's card loading) stay on the shelf and show "Not enough memory on this
-device yet" instead of crashing. X4 builds also log internal free heap and the
+The three apps that still needed PSRAM after phase 1 (Text Adventure, BASIC
+and Reading Quest's card loading) stayed on the shelf and showed "Not enough
+memory on this device yet" instead of crashing. Phase 2 replaces those
+notices with the memory work below. X4 builds log internal free heap and the
 largest free internal block at boot and whenever a shelf app opens. Those
 numbers are to measure on device; no device run has happened yet.
+
+### Phase 2 memory (2026-12-15)
+
+- **Shared allocation helper.** `src/apps_local/AppMemory.h` replaces the
+  separate `bigAlloc` wrappers and allocator lambdas in Apple II, Game Boy,
+  Text Adventure, BASIC and Reading Quest. It takes PSRAM where present and
+  internal RAM otherwise, with a per-device single-allocation ceiling (64KB on
+  no-PSRAM devices, 16MB with PSRAM). The host test profile has no PSRAM, so the
+  tests exercise the internal-RAM ceiling.
+- **BASIC.** The `Internal` profile caps programs at 16KB, variables at 512,
+  arrays at 64 definitions and 2048 elements, DATA at 512 values, the literal
+  pool at 16KB and the token array at 2048 tokens; the PSRAM profile keeps
+  the 64KB limits. `BasicActivity` selects it from `appmem::hasPsram()`, and
+  the picker allocates the program buffer to the active cap.
+- **Text Adventure.** When there is no PSRAM the story is loaded paged:
+  only dynamic memory (`0` to `staticBase`) sits in RAM, static and high
+  memory are read through an 8-page, 1KB LRU cache, and restart, checksum and
+  compressed Quetzal restores read original bytes back from the story file
+  instead of holding a pristine copy. Save scratch is `staticBase + 20KB`;
+  autosave writes the screen block when it fits and falls back to format 1
+  otherwise. The X4 build also uses an 8KB transcript ring and a 128-entry
+  evaluation stack so the interpreter fits internal RAM. Stories whose dynamic
+  memory cannot be allocated say so. The X4 Pro keeps the whole-story PSRAM
+  path.
+- **Reading Quest.** Card packs are streamed instead of read whole: the art
+  index (2.5KB) and text offset table (about 11KB) stay in RAM, covers and
+  icons are read into reused buffers on draw, and strings are fetched into
+  eight 1.5KB slots. Missing or invalid files still show the install notice;
+  only index allocation failure shows the memory message.
+- **PET.** `SdBitmapPack` already draws from piece buffers (a 512-byte read
+  buffer plus a row buffer) and only uses its optional sprite cache when
+  PSRAM exists, so PET needs no change and its own state remains small.
+- **Host tests.** BASIC covers the internal profile and allocation ceiling;
+  Z-machine covers paged run/cache reads, restart from source, Quetzal
+  restore (including CMem) and checksum verification; Quest covers the
+  streaming index parsers. All run with internal RAM only.
+
+Sizes after phase 2 (dev envs, 2026-12-15):
+
+| Env | Image size | Slot | Spare |
+| --- | ---: | ---: | ---: |
+| x4_plain | 7,627,120 | 91.64% | 695,952 |
+| x4_quest | 7,840,560 | 94.20% | 482,512 |
+| x4_pet | 7,943,264 | 95.44% | 379,808 |
+| x4_both | 8,146,176 | 97.87% | 176,896 |
+
+`sizeof(zmachine::Machine)` on the X4 build is 20,400 bytes (the paged-mode
+evaluation stack and transcript ring are smaller), leaving room for dynamic
+memory, the 8KB page cache and save scratch in internal RAM. The X4 Pro build
+keeps the 62,728-byte layout. Nothing has been run on hardware; the real free
+heap and the largest free block are still to measure on device.
 
 **One codebase, not X4 copies of apps.** Each app gets its button path once,
 switched on by the input that arrives, not by the build. The X4 Pro has only two
@@ -222,5 +275,6 @@ place of the five copies of `bigAlloc`.
 - Does the chess engine's search fit the C3's stack and speed?
 - Is one X4 image with both companions what we want, or the same three-way
   split as the X4 Pro for consistency? Phase 1 built the four-way split to
-  mirror the X4 Pro; `x4_pet` uses 95.4% of the slot and `x4_both` 97.8%
-  (184,688 bytes spare). Phase 2 code additions need to fit that headroom.
+  mirror the X4 Pro; after phase 2 `x4_pet` uses 95.4% of the slot and
+  `x4_both` 97.9% (176,896 bytes spare). Later code additions need to fit that
+  headroom.

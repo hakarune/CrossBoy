@@ -165,6 +165,38 @@ at boot and when a shelf app opens. Measured `firmware.bin` sizes against the
 
 All four envs build; none has been run on hardware.
 
+### The X4 edition, phase 2: memory (2026-12-15)
+
+`src/apps_local/AppMemory.h` is the shared allocation helper: PSRAM where a
+board has it, internal RAM otherwise, with a single-allocation ceiling (64KB
+on no-PSRAM devices, 16MB with PSRAM). It replaces the separate `bigAlloc`
+wrappers and allocator lambdas in Apple II, Game Boy, Text Adventure, BASIC
+and Reading Quest.
+
+BASIC gained an `Internal` memory profile selected automatically on the X4:
+programs are capped at 16KB, with matching smaller limits for variables,
+arrays, DATA, literal pool and tokens. `BasicActivity` allocates the program
+buffer from the active cap.
+
+Text Adventure's paged loader keeps only the story's dynamic memory in RAM and
+reads static and high memory through an 8-page, 1KB LRU cache over the card.
+Restart, checksum and compressed Quetzal restores read the original bytes from
+the story file instead of keeping a pristine copy. The X4 build also shrinks
+the transcript ring and evaluation stack so the interpreter fits internal
+RAM; autosave falls back to format 1 when its screen block does not fit the
+smaller scratch. The X4 Pro keeps the whole-story PSRAM path.
+
+Reading Quest streams its art and text packs from the card: only the art
+index (2.5KB) and text offset table (about 11KB) stay in RAM, and covers,
+icons and strings are read on demand into small reused buffers. PET needed no
+change: `SdBitmapPack` already draws in pieces and skips its PSRAM cache when
+there is no PSRAM.
+
+Host tests cover the allocation ceiling, BASIC's internal profile, paged
+Z-machine runs, restart from source, Quetzal restore including CMem, checksum
+verification and the Quest streaming index parsers. All four X4 envs and
+`x4pro` build; none has been run on hardware.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

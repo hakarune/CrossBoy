@@ -146,9 +146,14 @@ a NUL, and every offset must land inside the blob.
 
 ## Loading
 
-When the Quest opens, both CrossRetro files are read whole into PSRAM (at most
-1 MB each) and freed when it closes. CrossNext's packs are read on demand
-through their own caches, as in CrossNext.
+The Quest streams both CrossRetro files from the card so it needs no PSRAM.
+On open, the art pack's header and fixed entry table (2.5 KB) and the text
+pack's header and offset table (about 11 KB) are read into RAM. Covers, icons
+and individual strings are read on demand into small reused buffers (a 5 KB
+cover buffer, a largest-icon buffer, and eight 1.5 KB string slots), and the
+files are closed when the Quest closes. Both files remain capped at 1 MB.
+CrossNext's packs are read on demand through their own caches, as in
+CrossNext.
 
 ## Differences from CrossNext
 
