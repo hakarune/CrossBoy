@@ -42,14 +42,28 @@
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "othello/OthelloActivity.h"
-#if CROSSBOY_APP_PET
+
+// FORK CHANGE (CrossRetro): the X4 Pro comes in three images that differ only
+// in two reading companions from CrossNext: Reading Quest (on by default, so
+// every other env and the release keep it), PET ([env:x4pro_pet], with Quest
+// off) and neither ([env:x4pro_plain]). See platformio.ini.
+#ifndef CROSSRETRO_APP_QUEST
+#define CROSSRETRO_APP_QUEST 1
+#endif
+#ifndef CROSSRETRO_APP_PET
+#define CROSSRETRO_APP_PET 0
+#endif
+
+#if CROSSRETRO_APP_PET
 #include "pet/PetActivity.h"
 #include "pet/PetShelfIcon.h"
 #endif
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
 #include "pomodoro/PomodoroActivity.h"
+#if CROSSRETRO_APP_QUEST
 #include "quest/ReadingQuestActivity.h"
+#endif
 #include "readingstats/ReadingStatsActivity.h"
 #include "rss/RssActivity.h"
 #include "seasalt/SeaSaltActivity.h"
@@ -145,16 +159,19 @@ constexpr shelf::Item kApps[] = {
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
     // Ported from CrossNext. Appended, so no row above it moves.
     {"FLASHCARDS", &icon_flashcards_32, &FlashcardsActivity::create},
-    // CrossNext's Reading Quest (MIT). Appended, like the rows above it.
+#if CROSSRETRO_APP_QUEST
+    // CrossNext's Reading Quest (MIT). Appended, like the rows above it. Off in
+    // [env:x4pro_pet] and [env:x4pro_plain].
     {"READING QUEST", &kReadingQuestIcon, &ReadingQuestActivity::create},
+#endif
     // Appended so no row above it moves.
     {"POMODORO", &icon_pomodoro_32, &PomodoroActivity::create},
     {"SIGN", &icon_sign_32, &SignActivity::create},
     // Appended so no row above it moves.
     {"BASIC", &icon_basic_32, &BasicActivity::create},
-#if CROSSBOY_APP_PET
+#if CROSSRETRO_APP_PET
     // CrossNext's PET, which grows with reading time. Appended, like RSS. Only
-    // in builds that set CROSSBOY_APP_PET ([env:x4pro_pet]): it costs about
+    // in builds that set CROSSRETRO_APP_PET ([env:x4pro_pet]): it costs about
     // 280 KB of flash, more than the main image can spare.
     {"PET", &icon_pet_40, &PetActivity::create},
 #endif
