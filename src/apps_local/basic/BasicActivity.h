@@ -19,7 +19,13 @@ class MappedInputManager;
 
 class BasicActivity final : public Activity {
  public:
-  BasicActivity(GfxRenderer& renderer, MappedInputManager& mappedInput) : Activity("BASIC", renderer, mappedInput) {}
+  BasicActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : Activity("BASIC", renderer, mappedInput) {
+    // The interpreter's only output path, wired at construction so no path
+    // can reach it with the sink unset: a null io_ makes every PRINT a
+    // silent no-op and the terminal stays blank.
+    interpreter.setIo(&terminal);
+  }
   ~BasicActivity() override;
 
   static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
