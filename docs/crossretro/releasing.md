@@ -48,8 +48,9 @@ places: the flags, a `[env:gh_release_x4pro_<name>]` in `platformio.ini`, and a
 row in the workflow's matrix.
 
 Every release also carries, per image, `crossretro-<version>-x4pro-<image>-full.bin`
-(bootloader, partition table and app, written at `0x0` for a first install) and
-the `.elf` for reading crash dumps.
+(bootloader, partition table and app, written at `0x0` for a first install):
+eight files in all, and the notes open with the one most people want. The
+`.elf` files for reading crash dumps stay in the run's artifacts.
 
 ## Versions
 
@@ -80,7 +81,7 @@ So:
      `v1.17.1-alpha.1`, then Push origin (Desktop pushes tags with the branch).
    - **Command line:** `git tag v1.17.1-alpha.1 && git push origin v1.17.1-alpha.1`
 4. Watch **CrossRetro build** run for the tag. When it finishes, the release is
-   on the Releases page with all twelve files.
+   on the Releases page with its eight files.
 
 To redo a failed release: delete the release and the tag on GitHub, fix, and tag
 again.

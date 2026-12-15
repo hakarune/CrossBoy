@@ -48,6 +48,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # nodash and docsclaims tell upstream's files from ours by asking
+      # crosspoint/develop, and docsclaims checks the docs against origin/HEAD.
+      # A plain checkout has neither, and without them both suites fail rather
+      # than skip in CI (crossplay-ci.yml fetches the same ref for the same
+      # reason). The checkout above has full history, so this mostly reuses it.
+      - name: Fetch the refs the docs checks compare against
+        run: |
+          git fetch --no-tags https://github.com/crosspoint-reader/crosspoint-reader.git \
+            develop:refs/remotes/crosspoint/develop
+          git rev-parse --verify crosspoint/develop
+          git remote set-head origin crossretro/main
+          git rev-parse --verify origin/HEAD
+
       - name: Host tests (CrossRetro's suites and the repo-wide guards)
         run: |
           set -e
@@ -186,25 +199,39 @@ jobs:
           merge-multiple: true
 
       - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          PREV="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          # The previous CrossRetro release. The tree also carries CrossPlay's
+          # tags (v1.0.0 to v1.16.3) from the upstream merges; those are not
+          # releases of this repository, so only tags from v1.17.1 on that have
+          # a release here count, newest first.
+          PREV=""
+          for t in $(git tag --merged "${GITHUB_REF_NAME}^" --list 'v*' --sort=-v:refname); do
+            [ "$(printf '%s\n' v1.17.1 "$t" | sort -V | head -1)" = v1.17.1 ] || break
+            if gh release view "$t" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then PREV="$t"; break; fi
+          done
           {
-            echo "CrossRetro $VERSION for the Xteink X4 Pro."
+            echo "CrossRetro $VERSION for the Xteink X4 Pro (alpha: not yet run on a device by its authors)."
             echo
-            echo "## Which file"
+            echo "## Download one file"
             echo
-            echo "| Image | First install over USB | Over-the-air update |"
-            echo "| --- | --- | --- |"
-            echo "| Reading Quest and the Game Boy | \`crossretro-$VERSION-x4pro-quest-full.bin\` | \`firmware.bin\` |"
-            echo "| PET and the Game Boy | \`crossretro-$VERSION-x4pro-pet-full.bin\` | \`firmware-pet.bin\` |"
-            echo "| Neither companion, with the Game Boy | \`crossretro-$VERSION-x4pro-plain-full.bin\` | \`firmware-plain.bin\` |"
-            echo "| Reading Quest and PET, no Game Boy | \`crossretro-$VERSION-x4pro-both-full.bin\` | \`firmware-both.bin\` |"
+            echo "**Most people want \`crossretro-$VERSION-x4pro-quest-full.bin\`.** Pick another only for a different shelf:"
             echo
-            echo "Flash a \`-full.bin\` at 0x0 for a first install (README, Install it). A device already on CrossRetro"
-            echo "finds the update in Settings and stays on the image it runs. Reading Quest's and PET's art is"
-            echo "downloaded on the device from the \`art-1\` release."
+            echo "| You want | Download |"
+            echo "| --- | --- |"
+            echo "| Reading Quest and the Game Boy | \`crossretro-$VERSION-x4pro-quest-full.bin\` |"
+            echo "| PET instead of Reading Quest | \`crossretro-$VERSION-x4pro-pet-full.bin\` |"
+            echo "| Neither reading companion | \`crossretro-$VERSION-x4pro-plain-full.bin\` |"
+            echo "| Reading Quest and PET, no Game Boy | \`crossretro-$VERSION-x4pro-both-full.bin\` |"
+            echo
+            echo "Write it at 0x0 over USB (README, Install it). After that, updates arrive in Settings by themselves."
+            echo
+            echo "The four \`firmware*.bin\` files are what those updates download. You do not need them,"
+            echo "unless you install with the browser installer's Custom .bin, which takes the same image's"
+            echo "\`firmware*.bin\`. Reading Quest's and PET's art is downloaded on the device; nothing to grab for it."
             echo
             if [ -n "$PREV" ]; then
               echo "## Changes since $PREV"
@@ -223,6 +250,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # The .elf files are for reading crash dumps; they stay in the run's
+          # artifacts and keep the release page to the files a person might want.
+          rm -f dist/*.elf
           ls -l dist
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
