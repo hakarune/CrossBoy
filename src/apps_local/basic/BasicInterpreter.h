@@ -147,6 +147,8 @@ class Interpreter {
     Stop,
     Rem,
     Randomize,
+    Change,  // DEC: CHANGE A$ TO A, CHANGE A TO A$
+    Mat,     // DEC: MAT READ, MAT A=ZER, MAT A=CON
     // operators
     And,
     Or,
@@ -300,6 +302,11 @@ class Interpreter {
   // token readers
   const Token& tok(int pos) const { return toks_.p[pos]; }
   bool isPunct(int pos, char c) const;
+  bool atStatementEnd(int pos) const;
+  void predefineFunctions();
+  Array* shapeArray(const char* name, const int* subs, int count, int lineNo);
+  void doChange(int lineNo);
+  void doMat(int lineNo);
   bool kwIs(int pos, Kw k) const;
   bool nameAt(int pos, char* out) const;
   const char* poolAt(int pos) const { return pool_.p + toks_.p[pos].off; }

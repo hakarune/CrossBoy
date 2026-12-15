@@ -83,6 +83,11 @@ Apple2Activity::~Apple2Activity() {
     vSemaphoreDelete(machineLock);
     machineLock = nullptr;
   }
+  if (library != nullptr) {
+    library->~Library();
+    bigFree(library);
+    library = nullptr;
+  }
 }
 
 void Apple2Activity::onEnter() {
@@ -112,34 +117,59 @@ void Apple2Activity::prepareForSleep() {
 // --- the card ----------------------------------------------------------------
 
 void Apple2Activity::scanLibrary() {
-  library.count = 0;
   romPath[0] = '\0';
   diskRomPath[0] = '\0';
   diskRom13Path[0] = '\0';
   basicHasState = false;
+  if (library == nullptr) {
+    void* mem = bigAlloc(sizeof(lib::Library));
+    if (mem == nullptr) {
+      LOG_ERR(TAG, "OOM: library");
+      return;
+    }
+    library = new (mem) lib::Library();
+  }
+  library->count = 0;
+  library->folderCount = 0;
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   // Created if missing, so the folder is there to put things in from the web
   // portal's file manager before anything has been added.
   Storage.mkdir(lib::kDir);
-  auto dir = Storage.open(lib::kDir);
-  if (dir && dir.isDirectory()) {
-    auto name = makeUniqueNoThrow<char[]>(lib::kMaxName + 16);
-    auto full = makeUniqueNoThrow<char[]>(lib::kMaxPath);
-    auto state = makeUniqueNoThrow<char[]>(lib::kMaxPath);
-    auto prom = makeUniqueNoThrow<uint8_t[]>(apple2::Machine::kDiskRomBytes);
-    if (!name || !full || !state || !prom) {
-      LOG_ERR(TAG, "OOM: scan buffers");
-      return;
+  auto name = makeUniqueNoThrow<char[]>(lib::kMaxName + 16);
+  auto full = makeUniqueNoThrow<char[]>(lib::kMaxPath);
+  auto state = makeUniqueNoThrow<char[]>(lib::kMaxPath);
+  auto prom = makeUniqueNoThrow<uint8_t[]>(apple2::Machine::kDiskRomBytes);
+  if (!name || !full || !state || !prom) {
+    LOG_ERR(TAG, "OOM: scan buffers");
+    return;
+  }
+  // kDir first, then each folder found in it (one level, no deeper). Disks
+  // and ROMs count wherever they sit.
+  for (int folder = -1; folder < library->folderCount; ++folder) {
+    char dirPath[lib::kMaxPath];
+    if (folder < 0) {
+      std::snprintf(dirPath, sizeof(dirPath), "%s", lib::kDir);
+    } else if (std::snprintf(dirPath, sizeof(dirPath), "%s/%s", lib::kDir, library->folders[folder]) >=
+               static_cast<int>(sizeof(dirPath))) {
+      continue;
     }
+    auto dir = Storage.open(dirPath);
+    if (!dir || !dir.isDirectory()) continue;
     for (auto entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
-      if (entry.isDirectory()) continue;
       entry.getName(name.get(), lib::kMaxName + 16);
-      if (std::snprintf(full.get(), lib::kMaxPath, "%s/%s", lib::kDir, name.get()) >= static_cast<int>(lib::kMaxPath)) {
+      if (name[0] == '.') continue;
+      if (entry.isDirectory()) {
+        if (folder < 0) (void)lib::addFolder(*library, name.get());
+        continue;
+      }
+      if (std::snprintf(full.get(), lib::kMaxPath, "%s/%s", dirPath, name.get()) >= static_cast<int>(lib::kMaxPath)) {
         continue;
       }
       if (lib::isDiskFilename(name.get())) {
         const bool hasState = lib::statePathFor(full.get(), state.get(), lib::kMaxPath) && Storage.exists(state.get());
-        (void)lib::add(library, name.get(), hasState);
+        if (!lib::add(*library, name.get(), hasState, folder) && library->count >= lib::kMaxDisks) {
+          LOG_INF(TAG, "library full at %d disks", lib::kMaxDisks);
+        }
       } else if (lib::isRomFilename(name.get())) {
         switch (lib::romKindForSize(entry.fileSize())) {
           case lib::RomKind::Main:
@@ -162,7 +192,7 @@ void Apple2Activity::scanLibrary() {
   }
   basicHasState = Storage.exists(kBasicState);
 #endif
-  lib::sortByName(library);
+  lib::sortByName(*library);
 }
 
 bool Apple2Activity::readWholeFile(const char* path, uint8_t* out, const size_t capacity, size_t& size) {
@@ -272,9 +302,9 @@ bool Apple2Activity::start(const int disk) {
 }
 
 bool Apple2Activity::insertDisk(const int disk) {
-  if (disk < 0 || disk >= library.count || machine == nullptr) return false;
-  const char* name = library.disks[disk].name;
-  if (std::snprintf(diskPath, sizeof(diskPath), "%s/%s", lib::kDir, name) >= static_cast<int>(sizeof(diskPath))) {
+  if (library == nullptr || disk < 0 || disk >= library->count || machine == nullptr) return false;
+  const char* name = library->disks[disk].name;
+  if (!lib::pathFor(*library, disk, diskPath, sizeof(diskPath))) {
     std::snprintf(error, sizeof(error), "%s", "THE DISK'S NAME IS TOO LONG.");
     return false;
   }
@@ -509,7 +539,7 @@ void Apple2Activity::goBack() {
 }
 
 void Apple2Activity::fillLibraryModel(a2ui::LibraryModel& model) const {
-  model.library = &library;
+  model.library = library;
   model.topRow = libraryTopRow;
   model.hasRom = romPath[0] != '\0';
   model.hasDiskRom = diskRomPath[0] != '\0' || diskRom13Path[0] != '\0';

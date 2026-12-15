@@ -65,6 +65,9 @@ constexpr KwName kKeywords[] = {
     {"STOP", Kw::Stop},
     {"REM", Kw::Rem},
     {"RANDOMIZE", Kw::Randomize},
+    {"RANDOM", Kw::Randomize},  // DEC BASIC-PLUS spelling (101 BASIC Computer Games)
+    {"CHANGE", Kw::Change},
+    {"MAT", Kw::Mat},
     {"AND", Kw::And},
     {"OR", Kw::Or},
     {"NOT", Kw::Not},
@@ -188,6 +191,16 @@ bool compatRewrite(const char* const src, char* const out, const size_t cap) {
         out[o++] = 'T';
         out[o++] = 'O';
         p += 5;
+        continue;
+      }
+      if (p[0] == 'G' && p[1] == 'O' && p[2] == ' ' && p[3] == 'S' && p[4] == 'U' && p[5] == 'B' &&
+          !isNameChar(p[6])) {  // and GO SUB
+        out[o++] = 'G';
+        out[o++] = 'O';
+        out[o++] = 'S';
+        out[o++] = 'U';
+        out[o++] = 'B';
+        p += 6;
         continue;
       }
       if (p[0] == 'G' && p[1] == 'O' && p[2] == 'T' && !isNameChar(p[3])) {
@@ -371,7 +384,8 @@ bool Interpreter::tokenizeSource(const char* text) {
     int lineNo = 0;
     while (*p >= '0' && *p <= '9') {
       lineNo = lineNo * 10 + (*p - '0');
-      if (lineNo > 65529) {
+      // 99999, not MS's 65529: the 1973 DEC listings end on 99999 END
+      if (lineNo > 99999) {
         std::snprintf(errorMessage_, sizeof(errorMessage_), "SYNTAX ERROR");
         return false;
       }
@@ -382,10 +396,45 @@ bool Interpreter::tokenizeSource(const char* text) {
       return false;
     }
 
+    // "115. PRINT": a DEC listing's line number may carry a full stop
+    if (*p == '.' && (p[1] == ' ' || p[1] == '\t')) ++p;
+
     Line line;
     line.no = lineNo;
     line.start = toks_.n;
     bool dataDone = false;
+    // Where the current statement stands, read back from the tokens so far:
+    // inside a FOR after its '=' (forTo) or after its TO (forStep), and
+    // whether the last token ends an operand. Older listings glue TO and STEP
+    // to what follows (FORI=0TON-1, FORJ=1TO9STEPS); splitting only where an
+    // operand has just ended keeps a variable named TOTAL whole everywhere a
+    // name may stand.
+    auto statementState = [&](bool& forTo, bool& forStep, bool& afterOperand, bool& atStart, bool& inIf, bool& inOn) {
+      forTo = forStep = afterOperand = inIf = inOn = false;
+      atStart = toks_.n == line.start;
+      if (!atStart) {
+        const Token& last = toks_.p[toks_.n - 1];
+        atStart = last.type == static_cast<uint8_t>(Tok::Punct) && last.kw == ':';
+        afterOperand = last.type == static_cast<uint8_t>(Tok::Num) || last.type == static_cast<uint8_t>(Tok::Ident) ||
+                       last.type == static_cast<uint8_t>(Tok::Str) ||
+                       (last.type == static_cast<uint8_t>(Tok::Punct) && last.kw == ')');
+      }
+      bool sawFor = false, sawEq = false, sawTo = false;
+      for (int i = toks_.n - 1; i >= line.start; --i) {
+        const Token& t = toks_.p[i];
+        if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == ':') break;
+        if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::To)) sawTo = true;
+        if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == '=') sawEq = true;
+        if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::If)) inIf = true;
+        if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::On)) inOn = true;
+        if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::For)) {
+          sawFor = true;
+          break;
+        }
+      }
+      forTo = sawFor && sawEq && !sawTo;
+      forStep = sawFor && sawTo;
+    };
 
     for (;;) {
       while (*p == ' ' || *p == '\t') ++p;
@@ -428,6 +477,7 @@ bool Interpreter::tokenizeSource(const char* text) {
           while (*p >= '0' && *p <= '9' && n < sizeof(num) - 1) num[n++] = *p++;
         }
         num[n] = '\0';
+        if (*p == '%') ++p;  // DEC's integer literal, 31%: the value is the same
         Token t;
         t.type = static_cast<uint8_t>(Tok::Num);
         t.num = std::strtod(num, nullptr);
@@ -451,6 +501,46 @@ bool Interpreter::tokenizeSource(const char* text) {
         }
         Kw kw = keywordFor(name);
         if (kw == Kw::None) kw = functionFor(name);
+        if (kw == Kw::None) {
+          bool forTo = false, forStep = false, afterOperand = false, atStart = false, inIf = false, inOn = false;
+          statementState(forTo, forStep, afterOperand, atStart, inIf, inOn);
+          // A keyword glued to the operand before it: 0TON-1 and 9STEPS in a
+          // FOR, 7THENIFM and 1GOTO130 in an IF. Only the keywords that may
+          // follow an operand in that statement, so PRINT "SCORE"TOTAL keeps
+          // its variable.
+          struct Glue {
+            const char* word;
+            Kw kw;
+            bool ok;
+          };
+          const Glue glues[] = {{"THEN", Kw::Then, inIf},
+                                {"GOTO", Kw::Goto, inIf || inOn},
+                                {"GOSUB", Kw::Gosub, inOn},
+                                {"STEP", Kw::Step, forStep},
+                                {"TO", Kw::To, forTo}};
+          bool glued = false;
+          for (const Glue& g : glues) {
+            const size_t len = std::strlen(g.word);
+            if (!g.ok || !afterOperand || n <= len || std::strncmp(name, g.word, len) != 0) continue;
+            Token t;
+            t.type = static_cast<uint8_t>(Tok::Kw);
+            t.kw = static_cast<uint8_t>(g.kw);
+            toks_.push(t);
+            p -= static_cast<long>(n - len);
+            glued = true;
+            break;
+          }
+          if (glued) continue;
+          // REMARK, REMARKS: a DEC remark spelled out, at a statement's start
+          if (atStart && n > 3 && std::strncmp(name, "REM", 3) == 0) {
+            Token t;
+            t.type = static_cast<uint8_t>(Tok::Kw);
+            t.kw = static_cast<uint8_t>(Kw::Rem);
+            toks_.push(t);
+            while (*p != '\0' && *p != '\n' && *p != '\r') ++p;
+            break;
+          }
+        }
         if (kw == Kw::None) {
           // OCR and type-ins glue keywords to what follows: GOTO600,
           // THEN160, GOSUB500, TO18, FORR, DIMX, NEXTR. Split off the
@@ -525,8 +615,8 @@ bool Interpreter::tokenizeSource(const char* text) {
         continue;
       }
 
-      if (c == '\'') {
-        // the short REM: the rest of the line is comment
+      if (c == '\'' || c == '!') {
+        // the short REM (DEC writes it '!'): the rest of the line is comment
         while (*p != '\0' && *p != '\n' && *p != '\r') ++p;
         break;
       }
@@ -557,6 +647,18 @@ bool Interpreter::tokenizeSource(const char* text) {
         toks_.push(t);
         ++p;
         continue;
+      } else if (c == '#' && toks_.n > line.start &&
+                 (toks_.p[toks_.n - 1].type == static_cast<uint8_t>(Tok::Num) ||
+                  toks_.p[toks_.n - 1].type == static_cast<uint8_t>(Tok::Ident) ||
+                  toks_.p[toks_.n - 1].type == static_cast<uint8_t>(Tok::Str) ||
+                  (toks_.p[toks_.n - 1].type == static_cast<uint8_t>(Tok::Punct) && toks_.p[toks_.n - 1].kw == ')'))) {
+        // HP BASIC's not-equal, IF T#1 THEN 1990
+        t.kw = kPNe;
+        ++p;
+      } else if (c == '[' || c == ']') {
+        // HP BASIC's subscript brackets, DIM F[6,6]
+        t.kw = static_cast<uint8_t>(c == '[' ? '(' : ')');
+        ++p;
       } else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^' || c == '(' || c == ')' || c == ',' ||
                  c == ';' || c == ':' || c == '=') {
         t.kw = static_cast<uint8_t>(c);
@@ -761,6 +863,38 @@ void Interpreter::run() {
   breakRequested_ = false;
   status_ = lineCount_ > 0 ? Status::Running : Status::Idle;
   if (io_ != nullptr && lineCount_ == 0) io_->write("READY.\n");
+  if (lineCount_ > 0) predefineFunctions();
+}
+
+// DEC BASIC's DEF is a declaration: FNA may be called above the line that
+// defines it, and the 1973 listings do (BULL calls FNA(K) at 1880, defined
+// later). MS defines a function when its DEF runs. Defining every DEF before
+// the first statement covers both: running the DEF again later redefines the
+// same function to the same thing.
+void Interpreter::predefineFunctions() {
+  const int saveLine = pcLine_;
+  const int saveTok = pcTok_;
+  BasicIo* const saveIo = io_;
+  io_ = nullptr;  // quiet: a bad DEF reports itself when it runs
+  for (int li = 0; li < lineCount_ && status_ == Status::Running; ++li) {
+    for (int ti = lines_.p[li].start; ti < lines_.p[li].end; ++ti) {
+      const Token& t = toks_.p[ti];
+      const bool atStart = ti == lines_.p[li].start || isPunct(ti - 1, ':');
+      if (!atStart || t.type != static_cast<uint8_t>(Tok::Kw) || t.kw != static_cast<uint8_t>(Kw::Def)) continue;
+      pcLine_ = li;
+      pcTok_ = ti;
+      doDef(lines_.p[li].no);
+    }
+  }
+  if (status_ != Status::Running) {
+    // a DEF that fails here fails again, with its line, when it runs
+    status_ = Status::Running;
+    errorLine_ = 0;
+    errorMessage_[0] = '\0';
+  }
+  io_ = saveIo;
+  pcLine_ = saveLine;
+  pcTok_ = saveTok;
 }
 
 // ---------------------------------------------------------------------------
@@ -855,13 +989,23 @@ void Interpreter::step() {
       // ':' alone, an empty statement
       nextStatement();
       return;
+    case Tok::End:
+      // a line holding only a remark (110 ') runs as nothing
+      nextStatement();
+      return;
     case Tok::Num:
     case Tok::Str:
-    case Tok::End:
     default:
       errorAt(lineNo, "SYNTAX ERROR");
       return;
   }
+}
+
+// The end of the statement, where a listing that dropped its last ')' stops:
+// 110 V=5+INT(35*RND(0) is the 1973 listing as printed, and the old BASICs
+// that ran it closed the parentheses at the end of the line.
+bool Interpreter::atStatementEnd(const int pos) const {
+  return toks_.p[pos].type == static_cast<uint8_t>(Tok::End) || isPunct(pos, ':');
 }
 
 bool Interpreter::isPunct(const int pos, const char c) const {
@@ -911,7 +1055,11 @@ int Interpreter::findLine(const int no) const {
       hi = mid - 1;
     }
   }
-  return -1;
+  // No such line. The 1973 DEC listings jump to lines that were renumbered
+  // away (GOTO 58 where the line is 60), and DEC BASIC ran on from the next
+  // line up; MS stops with UNDEFINED LINE NUMBER. Take the next line, and
+  // fail only past the end of the program.
+  return lo < lineCount_ ? lo : -1;
 }
 
 // The NEXT that closes the FOR at (line, tok), honouring nesting, searching
@@ -1400,12 +1548,12 @@ bool Interpreter::evalAtom(int& pos, Value& out) {
       if (t.kw == static_cast<uint8_t>('(')) {
         ++pos;
         if (!evalExpression(pos, out)) return false;
-        if (!isPunct(pos, ')')) {
+        if (!isPunct(pos, ')') && !atStatementEnd(pos)) {
           clearValue(out);
           errorAt(curLine_, "SYNTAX ERROR");
           return false;
         }
-        ++pos;
+        if (isPunct(pos, ')')) ++pos;
         return true;
       }
       errorAt(curLine_, "SYNTAX ERROR");
@@ -1440,12 +1588,12 @@ bool Interpreter::evalAtom(int& pos, Value& out) {
         ++pos;  // '('
         Value arg;
         if (!evalExpression(pos, arg)) return false;
-        if (!isPunct(pos, ')')) {
+        if (!isPunct(pos, ')') && !atStatementEnd(pos)) {
           clearValue(arg);
           errorAt(curLine_, "SYNTAX ERROR");
           return false;
         }
-        ++pos;
+        if (isPunct(pos, ')')) ++pos;
         return callFn(name, arg, out);
       }
       // FNx names are reserved for user functions; an undefined one is an
@@ -1512,11 +1660,11 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
         return false;
       }
       clearValue(v);
-      if (!isPunct(pos, ')')) {
+      if (!isPunct(pos, ')') && !atStatementEnd(pos)) {
         errorAt(curLine_, "SYNTAX ERROR");
         return false;
       }
-      ++pos;
+      if (isPunct(pos, ')')) ++pos;
     }
     out.num = nextRnd(x);
     return true;
@@ -1552,14 +1700,14 @@ bool Interpreter::evalFunction(int& pos, Value& out) {
       }
     }
   }
-  if (!isPunct(pos, ')')) {
+  if (!isPunct(pos, ')') && !atStatementEnd(pos)) {
     clearValue(a);
     clearValue(b);
     clearValue(c);
     errorAt(curLine_, "SYNTAX ERROR");
     return false;
   }
-  ++pos;
+  if (isPunct(pos, ')')) ++pos;
 
   bool ok = true;
   switch (kw) {
@@ -1875,11 +2023,11 @@ bool Interpreter::parseSubscripts(int& pos, int* subs, int& count) {
     }
     break;
   }
-  if (!isPunct(pos, ')')) {
+  if (!isPunct(pos, ')') && !atStatementEnd(pos)) {
     errorAt(curLine_, "SYNTAX ERROR");
     return false;
   }
-  ++pos;
+  if (isPunct(pos, ')')) ++pos;
   return true;
 }
 
@@ -2035,6 +2183,12 @@ void Interpreter::execKw(const int lineNo) {
     case Kw::Randomize:
       doRandomize(lineNo);
       return;
+    case Kw::Change:
+      doChange(lineNo);
+      return;
+    case Kw::Mat:
+      doMat(lineNo);
+      return;
     case Kw::Rem:
       skipLine();  // unreachable: the tokenizer drops a REM with its line
       return;
@@ -2139,11 +2293,17 @@ void Interpreter::doIf(const int lineNo) {
     skipLine();
     return;
   }
-  if (!kwIs(pos, Kw::Then)) {
+  // IF X GOTO 100: older BASICs take GOTO where MS writes THEN
+  const bool viaGoto = kwIs(pos, Kw::Goto);
+  if (!kwIs(pos, Kw::Then) && !viaGoto) {
     errorAt(lineNo, "SYNTAX ERROR");
     return;
   }
   ++pos;
+  if (viaGoto && toks_.p[pos].type != static_cast<uint8_t>(Tok::Num)) {
+    errorAt(lineNo, "SYNTAX ERROR");
+    return;
+  }
   if (toks_.p[pos].type == static_cast<uint8_t>(Tok::Num)) {
     const int target = findLine(static_cast<int>(toks_.p[pos].num));
     if (target < 0) {
@@ -2391,11 +2551,28 @@ void Interpreter::doDim(const int lineNo) {
     int subs[kMaxDims];
     int count = 0;
     if (!parseSubscripts(pos, subs, count)) return;
-    if (findArray(name, false) != nullptr) {
-      errorAt(lineNo, "REDIM'D ARRAY");
-      return;
+    Array* a = findArray(name, false);
+    if (a != nullptr) {
+      // The same shape again is allowed and empties the array: the 1973
+      // listings loop back over their DIM (CHOMP) or name an array twice in one
+      // DIM (BANNER), which DEC BASIC ran. A new shape is MS's REDIM'D ARRAY.
+      bool same = a->dims == count;
+      for (int d = 0; same && d < count; ++d) same = a->size[d] == subs[d] + 1;
+      if (!same) {
+        errorAt(lineNo, "REDIM'D ARRAY");
+        return;
+      }
+      for (int i = 0; i < a->total; ++i) {
+        clearValue(a->data[i]);
+        a->data[i] = Value{};
+      }
+      if (isPunct(pos, ',')) {
+        ++pos;
+        continue;
+      }
+      break;
     }
-    Array* a = findArray(name, true);
+    a = findArray(name, true);
     if (a == nullptr) {
       errorAt(lineNo, "OUT OF MEMORY");
       return;
@@ -2777,17 +2954,34 @@ void Interpreter::provideInput(const char* line) {
 
 // implied LET: an identifier at the head of a statement
 void Interpreter::execAssign(const int lineNo) {
+  // One target, or DEC's list of them (R,M=0 sets both), which MS rejects.
+  constexpr int kMaxTargets = 8;
+  struct Target {
+    char name[kMaxName + 1];
+    int subs[kMaxDims];
+    int count;
+    bool isArray;
+  };
+  Target targets[kMaxTargets];
+  int n = 0;
   int pos = pcTok_;
-  char name[kMaxName + 1];
-  if (!nameAt(pos, name)) {
-    errorAt(lineNo, "SYNTAX ERROR");
-    return;
+  for (;;) {
+    Target& t = targets[n];
+    if (!nameAt(pos, t.name)) {
+      errorAt(lineNo, "SYNTAX ERROR");
+      return;
+    }
+    ++pos;
+    t.count = 0;
+    t.isArray = isPunct(pos, '(');
+    if (t.isArray && !parseSubscripts(pos, t.subs, t.count)) return;
+    ++n;
+    if (isPunct(pos, ',') && n < kMaxTargets) {
+      ++pos;
+      continue;
+    }
+    break;
   }
-  ++pos;
-  int subs[kMaxDims];
-  int count = 0;
-  const bool isArray = isPunct(pos, '(');
-  if (isArray && !parseSubscripts(pos, subs, count)) return;
   if (!isPunct(pos, '=')) {
     errorAt(lineNo, "SYNTAX ERROR");
     return;
@@ -2795,27 +2989,204 @@ void Interpreter::execAssign(const int lineNo) {
   ++pos;
   Value v;
   if (!evalExpression(pos, v)) return;
-  if (!typeOk(name, v)) {
-    clearValue(v);
-    errorAt(lineNo, "TYPE MISMATCH");
+  for (int i = 0; i < n; ++i) {
+    const Target& t = targets[i];
+    if (!typeOk(t.name, v)) {
+      clearValue(v);
+      errorAt(lineNo, "TYPE MISMATCH");
+      return;
+    }
+    bool stored = false;
+    if (t.isArray) {
+      stored = storeArrayElement(t.name, t.subs, t.count, v);
+    } else {
+      if (!ensureVar(t.name)) {
+        clearValue(v);
+        errorAt(lineNo, "OUT OF MEMORY");
+        return;
+      }
+      Var* var = findVar(t.name, true);
+      stored = var != nullptr && valueAssign(var->val, v);
+    }
+    if (!stored) {
+      clearValue(v);
+      if (status_ == Status::Running) errorAt(lineNo, "OUT OF MEMORY");
+      return;
+    }
+  }
+  clearValue(v);
+  pcTok_ = pos;
+  nextStatement();
+}
+
+// An array in the shape `subs` gives (DIM's numbers), created or reshaped.
+// CHANGE and MAT use it: DEC let both name an array's size on the spot.
+Interpreter::Array* Interpreter::shapeArray(const char* name, const int* subs, const int count, const int lineNo) {
+  Array* a = findArray(name, false);
+  if (a != nullptr) {
+    bool same = a->dims == count;
+    for (int d = 0; same && d < count; ++d) same = a->size[d] == subs[d] + 1;
+    if (same && arrayData(*a)) return a;
+    for (int i = 0; a->data != nullptr && i < a->total; ++i) clearValue(a->data[i]);
+    freeBytes(a->data);
+    a->data = nullptr;
+  } else {
+    a = findArray(name, true);
+    if (a == nullptr) {
+      errorAt(lineNo, "OUT OF MEMORY");
+      return nullptr;
+    }
+  }
+  a->dims = static_cast<uint8_t>(count);
+  a->total = 1;
+  for (int d = 0; d < count; ++d) {
+    if (subs[d] < 0 || subs[d] > 32767) {
+      errorAt(lineNo, "ILLEGAL QUANTITY");
+      return nullptr;
+    }
+    a->size[d] = subs[d] + 1;
+    a->total *= a->size[d];
+  }
+  if (a->total > kMaxArrayElements || !arrayData(*a)) {
+    errorAt(lineNo, "OUT OF MEMORY");
+    return nullptr;
+  }
+  return a;
+}
+
+// CHANGE A$ TO A: A(0) gets the length and A(1).. the character codes.
+// CHANGE A TO A$: the reverse, A(0) characters long. DEC BASIC-PLUS.
+void Interpreter::doChange(const int lineNo) {
+  int pos = pcTok_ + 1;
+  char from[kMaxName + 1];
+  char to[kMaxName + 1];
+  if (!nameAt(pos, from) || !kwIs(pos + 1, Kw::To) || !nameAt(pos + 2, to)) {
+    errorAt(lineNo, "SYNTAX ERROR");
     return;
   }
-  bool stored = false;
-  if (isArray) {
-    stored = storeArrayElement(name, subs, count, v);
-  } else {
-    if (!ensureVar(name)) {
+  pos += 3;
+  const auto isStrName = [](const char* s) { return s[0] != '\0' && s[std::strlen(s) - 1] == '$'; };
+  if (isStrName(from) && !isStrName(to)) {
+    const Var* var = findVar(from, false);
+    const char* s = (var != nullptr && var->val.str != nullptr) ? var->val.str : "";
+    const int len = static_cast<int>(std::strlen(s));
+    Array* a = findArray(to, false);
+    if (a == nullptr || a->dims != 1 || a->size[0] < len + 1) {
+      const int size = len > 10 ? len : 10;
+      a = shapeArray(to, &size, 1, lineNo);
+      if (a == nullptr) return;
+    } else if (!arrayData(*a)) {
+      errorAt(lineNo, "OUT OF MEMORY");
+      return;
+    }
+    a->data[0].num = len;
+    for (int i = 0; i < len; ++i) a->data[i + 1].num = static_cast<uint8_t>(s[i]);
+  } else if (!isStrName(from) && isStrName(to)) {
+    Array* a = findArray(from, false);
+    int len = 0;
+    char buf[256];
+    if (a != nullptr && a->dims == 1 && arrayData(*a)) {
+      len = static_cast<int>(a->data[0].num);
+      if (len > a->size[0] - 1) len = a->size[0] - 1;
+      if (len > static_cast<int>(sizeof(buf)) - 1) len = static_cast<int>(sizeof(buf)) - 1;
+      if (len < 0) len = 0;
+      for (int i = 0; i < len; ++i) buf[i] = static_cast<char>(static_cast<int>(a->data[i + 1].num));
+    }
+    buf[len] = '\0';
+    Value v;
+    v.isStr = true;
+    v.str = dupBytes(buf, static_cast<size_t>(len));
+    if (v.str == nullptr || !ensureVar(to)) {
       clearValue(v);
       errorAt(lineNo, "OUT OF MEMORY");
       return;
     }
-    Var* var = findVar(name, true);
-    stored = var != nullptr && valueAssign(var->val, v);
-  }
-  clearValue(v);
-  if (!stored) {
-    if (status_ == Status::Running) errorAt(lineNo, "OUT OF MEMORY");
+    Var* var = findVar(to, true);
+    const bool ok = var != nullptr && valueAssign(var->val, v);
+    clearValue(v);
+    if (!ok) {
+      errorAt(lineNo, "OUT OF MEMORY");
+      return;
+    }
+  } else {
+    errorAt(lineNo, "TYPE MISMATCH");
     return;
+  }
+  pcTok_ = pos;
+  nextStatement();
+}
+
+// The DEC matrix statements the 1973 games use: MAT READ A, B(3,4) fills each
+// array from DATA row by row, and MAT A=ZER or MAT A=CON, with an optional new
+// shape, sets every element to 0 or 1. Like DEC, rows and columns start at 1;
+// element 0 is left alone.
+void Interpreter::doMat(const int lineNo) {
+  int pos = pcTok_ + 1;
+  const bool read = kwIs(pos, Kw::Read);
+  if (read) ++pos;
+  for (;;) {
+    char name[kMaxName + 1];
+    if (!nameAt(pos, name)) {
+      errorAt(lineNo, "SYNTAX ERROR");
+      return;
+    }
+    ++pos;
+    int subs[kMaxDims];
+    int count = 0;
+    if (isPunct(pos, '(') && !parseSubscripts(pos, subs, count)) return;
+    double fill = 0;
+    if (!read) {
+      char what[kMaxName + 1];
+      if (!isPunct(pos, '=') || !nameAt(pos + 1, what) ||
+          (std::strcmp(what, "ZER") != 0 && std::strcmp(what, "CON") != 0)) {
+        errorAt(lineNo, "SYNTAX ERROR");
+        return;
+      }
+      fill = what[0] == 'C' ? 1 : 0;
+      pos += 2;
+      if (isPunct(pos, '(') && !parseSubscripts(pos, subs, count)) return;
+    }
+    Array* a = nullptr;
+    if (count > 0) {
+      a = shapeArray(name, subs, count, lineNo);
+    } else {
+      a = findArray(name, true);
+      if (a != nullptr && !implicitShape(*a, 1)) a = nullptr;
+      if (a != nullptr && !arrayData(*a)) a = nullptr;
+      if (a == nullptr) errorAt(lineNo, "OUT OF MEMORY");
+    }
+    if (a == nullptr) return;
+    const int rows = a->size[0];
+    const int cols = a->dims > 1 ? a->size[1] : 1;
+    for (int r = 1; r < rows; ++r) {
+      for (int c = (a->dims > 1 ? 1 : 0); c < cols; ++c) {
+        const int at = a->dims > 1 ? r * cols + c : r;
+        if (at >= a->total) continue;
+        if (read) {
+          if (dataPtr_ >= data_.n) {
+            errorAt(lineNo, "OUT OF DATA");
+            return;
+          }
+          const Value& dv = data_.p[dataPtr_];
+          if (!typeOk(name, dv)) {
+            errorAt(lineNo, "SYNTAX ERROR");
+            return;
+          }
+          if (!valueAssign(a->data[at], dv)) {
+            errorAt(lineNo, "OUT OF MEMORY");
+            return;
+          }
+          ++dataPtr_;
+        } else {
+          a->data[at].num = fill;
+        }
+      }
+    }
+    if (read && isPunct(pos, ',')) {
+      ++pos;
+      continue;
+    }
+    break;
   }
   pcTok_ = pos;
   nextStatement();

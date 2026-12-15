@@ -96,7 +96,8 @@ An Apple II+ with 64KB and a Disk II drive, for the slow, turn-based games of
 the late 70s and 80s: text adventures, strategy, simulations, BASIC programs.
 Put `.dsk`, `.do`, `.po` or `.nib` disk images (the 140KB 5.25-inch kind) in
 **`/Games/Apple2/`** on the SD card, and `.d13` images of the older 13-sector
-DOS 3.2 disks.
+DOS 3.2 disks. A folder of disks inside it (`/Games/Apple2/My Disks/`) is read
+too, one level deep, up to 512 disks in all.
 
 **CrossRetro ships no Apple ROMs**: they are Apple's and copyrighted, so the
 emulator needs your own dumps in the same folder. Any `.rom` file of 12KB (or

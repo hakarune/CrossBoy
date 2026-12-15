@@ -448,6 +448,34 @@ int main() {
     }
   }
 
+  // ---- the 1973 DEC listings (101 BASIC Computer Games) --------------------
+  check(run("10 FORI=1TO3STEP1:PRINTI;:NEXTI\n") == " 1 2 3\nREADY.\n", "TO and STEP glued in a FOR");
+  check(run("10 TOTAL=5\n20 PRINT TOTAL\n") == " 5\nREADY.\n", "TOTAL stays a variable");
+  check(run("10 X=1\n20 IF X=1 GOTO 40\n30 PRINT \"NO\"\n40 PRINT \"YES\"\n") == "YES\nREADY.\n", "IF without THEN");
+  check(run("10 M=3:IFM<7THENIFM>0THENPRINT\"IN\"\n") == "IN\nREADY.\n", "THEN glued to a number");
+  check(run("10 PRINT 1 ! a remark\n20 REMARKABLE\n30 PRINT 2\n") == " 1\n 2\nREADY.\n", "! and REMARK");
+  check(run("10 RANDOM\n20 PRINT 1\n") == " 1\nREADY.\n", "RANDOM");
+  check(run("10 DIM A[3]\n20 A[2]=7\n30 PRINT A[2]\n") == " 7\nREADY.\n", "[ ] subscripts");
+  check(run("10 PRINT 31%\n99999 END\n") == " 31\nREADY.\n", "% literal and line 99999");
+  check(run("10. PRINT 4\n") == " 4\nREADY.\n", "a dot after the line number");
+  check(run("10 X=2\n20 IF X#1 THEN 40\n30 PRINT \"NO\"\n40 PRINT \"YES\"\n") == "YES\nREADY.\n", "# for not-equal");
+  check(run("10 PRINT INT(2.5\n") == " 2\nREADY.\n", "a dropped last paren");
+  check(run("10 GOTO 25\n20 PRINT \"NO\"\n30 PRINT \"YES\"\n") == "YES\nREADY.\n", "a missing line runs on");
+  check(run("10 GO SUB 30\n20 END\n30 PRINT \"SUB\"\n40 RETURN\n") == "SUB\nREADY.\n", "GO SUB");
+  check(run("10 PRINT FNA(2)\n20 DEF FNA(X)=X*3\n") == " 6\nREADY.\n", "DEF below its use");
+  check(run("10 DIM A(5)\n20 A(1)=3\n30 DIM A(5)\n40 PRINT A(1)\n") == " 0\nREADY.\n", "same-shape DIM again");
+  {
+    const std::string out = run("10 R,M=4\n20 PRINT R;M\n");
+    check(out == " 4 4\nREADY.\n", "assign two at once", out);
+  }
+  check(run("10 A$=\"HI\"\n20 CHANGE A$ TO A\n30 PRINT A(0);A(1);A(2)\n40 A(1)=72:A(2)=79\n50 CHANGE A TO B$\n60 "
+            "PRINT B$\n") == " 2 72 73\nHO\nREADY.\n",
+        "CHANGE both ways");
+  check(run("10 MAT A=CON(2,2)\n20 PRINT A(1,1);A(2,2);A(0,0)\n30 MAT A=ZER\n40 PRINT A(1,1)\n") ==
+            " 1 1 0\n 0\nREADY.\n",
+        "MAT CON and ZER");
+  check(run("10 DIM B(3)\n20 MAT READ B\n30 PRINT B(1);B(3)\n40 DATA 5,6,7\n") == " 5 7\nREADY.\n", "MAT READ");
+
   std::printf("%d checks, %d failed\n", checks, failed);
   return failed == 0 ? 0 : 1;
 }

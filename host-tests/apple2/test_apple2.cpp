@@ -932,6 +932,25 @@ static void testLibrary() {
   CHECK(std::strcmp(lib->disks[0].name, "Aztec.DSK") == 0);
   CHECK(lib->disks[0].hasState);
   CHECK(std::strcmp(lib->disks[2].name, "zork.dsk") == 0);
+
+  // A collection copied in as a folder of its own keeps its folder in the path.
+  auto box = std::make_unique<Library>();
+  const int converted = addFolder(*box, "Apple - II (converted)");
+  CHECK_EQ(converted, 0);
+  CHECK(add(*box, "Zork I.dsk", false, converted));
+  CHECK(add(*box, "Aztec.dsk", false));
+  CHECK(!add(*box, "stray.dsk", false, 5));  // no such folder
+  sortByName(*box);
+  CHECK(pathFor(*box, 0, path, sizeof(path)));
+  CHECK(std::strcmp(path, "/Games/Apple2/Aztec.dsk") == 0);
+  CHECK(pathFor(*box, 1, path, sizeof(path)));
+  CHECK(std::strcmp(path, "/Games/Apple2/Apple - II (converted)/Zork I.dsk") == 0);
+  CHECK(!pathFor(*box, 1, path, 20));
+  CHECK(!pathFor(*box, 2, path, sizeof(path)));
+  for (int i = 1; i < kMaxFolders; ++i) CHECK(addFolder(*box, "more") == i);
+  CHECK_EQ(addFolder(*box, "one too many"), -1);
+  for (int i = box->count; i < kMaxDisks; ++i) CHECK(add(*box, "fill.dsk", false));
+  CHECK(!add(*box, "full.dsk", false));
 }
 
 int main() {

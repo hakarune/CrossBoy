@@ -20,18 +20,25 @@ namespace apple2 {
 namespace library {
 
 inline constexpr char kDir[] = "/Games/Apple2";
-constexpr int kMaxDisks = 64;
+// A whole collection fits: about 35 KB, which the app keeps in PSRAM.
+constexpr int kMaxDisks = 512;
 constexpr size_t kMaxName = 64;
 constexpr size_t kMaxPath = 160;
+// Folders one level inside kDir that are scanned too, so a collection copied
+// in as a folder of its own (/Games/Apple2/My Disks/) is found.
+constexpr int kMaxFolders = 16;
 
 struct Disk {
   char name[kMaxName + 1];
+  int8_t folder;  // index into Library::folders, or -1 for kDir itself
   bool hasState;
 };
 
 struct Library {
   Disk disks[kMaxDisks];
   int count = 0;
+  char folders[kMaxFolders][kMaxName + 1] = {};
+  int folderCount = 0;
 };
 
 enum class RomKind : uint8_t { None, Main, Disk };
@@ -55,8 +62,13 @@ DiskFormat formatFor(const char* name, size_t size);
 // not fit.
 bool statePathFor(const char* diskPath, char* out, size_t outSize);
 
-// Appends a disk (truncating nothing: a name too long is skipped).
-bool add(Library& library, const char* name, bool hasState);
+// Appends a disk (truncating nothing: a name too long is skipped). `folder`
+// is what addFolder returned, or -1 for a disk at the top of kDir.
+bool add(Library& library, const char* name, bool hasState, int folder = -1);
+// Records a subfolder of kDir; its index, or -1 when it cannot be kept.
+int addFolder(Library& library, const char* name);
+// The disk's full path on the card: kDir[/folder]/name. False if it does not fit.
+bool pathFor(const Library& library, int disk, char* out, size_t outSize);
 // Case-insensitive, so "aztec.dsk" sits beside "AZTEC2.DSK".
 void sortByName(Library& library);
 

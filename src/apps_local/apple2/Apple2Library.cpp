@@ -90,19 +90,37 @@ bool statePathFor(const char* diskPath, char* out, const size_t outSize) {
   return used > 0 && static_cast<size_t>(used) < outSize;
 }
 
-bool add(Library& library, const char* name, const bool hasState) {
+bool add(Library& library, const char* name, const bool hasState, const int folder) {
   if (name == nullptr || library.count >= kMaxDisks) return false;
+  if (folder < -1 || folder >= library.folderCount) return false;
   const size_t len = std::strlen(name);
   if (len == 0 || len > kMaxName) return false;
   Disk& d = library.disks[library.count];
   std::memcpy(d.name, name, len + 1);
+  d.folder = static_cast<int8_t>(folder);
   d.hasState = hasState;
   ++library.count;
   return true;
 }
 
+int addFolder(Library& library, const char* name) {
+  if (name == nullptr || library.folderCount >= kMaxFolders) return -1;
+  const size_t len = std::strlen(name);
+  if (len == 0 || len > kMaxName) return -1;
+  std::memcpy(library.folders[library.folderCount], name, len + 1);
+  return library.folderCount++;
+}
+
+bool pathFor(const Library& library, const int disk, char* out, const size_t outSize) {
+  if (disk < 0 || disk >= library.count) return false;
+  const Disk& d = library.disks[disk];
+  const int used = d.folder >= 0 ? std::snprintf(out, outSize, "%s/%s/%s", kDir, library.folders[d.folder], d.name)
+                                 : std::snprintf(out, outSize, "%s/%s", kDir, d.name);
+  return used > 0 && static_cast<size_t>(used) < outSize;
+}
+
 void sortByName(Library& library) {
-  // Insertion sort: at most 64 entries, and no allocation.
+  // Insertion sort, once per visit to the library, and no allocation.
   for (int i = 1; i < library.count; ++i) {
     Disk moving = library.disks[i];
     int j = i - 1;

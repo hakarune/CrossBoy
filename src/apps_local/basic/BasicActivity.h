@@ -33,15 +33,21 @@ class BasicActivity final : public Activity {
   enum class Screen : uint8_t { Picker, Run };
 
   struct Entry {
-    char name[64];
-    char path[160];  // empty for a demo
+    char name[48];
+    char path[128];  // empty for a demo
     bool demo;
     int demoIndex;
   };
 
-  static constexpr int kMaxEntries = 28;  // 24 card files plus the demos
+  // A whole collection fits (the 1973 101 BASIC Computer Games is 108 files),
+  // in PSRAM: 400 rows is about 70 KB, allocated when the app opens.
+  static constexpr int kMaxEntries = 400;
+  static constexpr int kMaxSubfolders = 16;  // /Games/BASIC/<folder>/*.bas, one level down
 
   void scanFiles();
+  void scanFolder(const char* folder);
+  int pickerRows() const;
+  int terminalRows() const;
   void openEntry(int index);
   void startRun();
   void stopRun();
@@ -56,7 +62,7 @@ class BasicActivity final : public Activity {
   int rowAt(int tapY) const;
 
   Screen screen = Screen::Picker;
-  Entry entries[kMaxEntries];
+  Entry* entries = nullptr;  // kMaxEntries rows, from basic::allocBytes
   int entryCount = 0;
   int selected = 0;
   int pickerTop = 0;  // first visible row

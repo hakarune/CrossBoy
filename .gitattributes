@@ -2,3 +2,5 @@
 licenses/*.txt -whitespace
 # PDFs are binary; CRLF conversion corrupts their xref table on Windows.
 *.pdf binary
+# git apply needs the patches byte for byte; a Windows checkout must not add CR.
+scripts/sdfat_patches/*.patch eol=lf

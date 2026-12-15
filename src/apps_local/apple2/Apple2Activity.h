@@ -99,7 +99,7 @@ class Apple2Activity final : public Activity {
 
   Screen screen = Screen::Library;
   int libraryTopRow = 0;
-  apple2::library::Library library;
+  apple2::library::Library* library = nullptr;  // in PSRAM, made on the first scan
   bool basicHasState = false;
   char romPath[apple2::library::kMaxPath] = {};
   char diskRomPath[apple2::library::kMaxPath] = {};

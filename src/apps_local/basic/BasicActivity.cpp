@@ -74,7 +74,10 @@ std::unique_ptr<Activity> BasicActivity::create(GfxRenderer& renderer, MappedInp
   return makeUniqueNoThrow<BasicActivity>(renderer, mappedInput);
 }
 
-BasicActivity::~BasicActivity() = default;
+BasicActivity::~BasicActivity() {
+  basic::freeBytes(entries);
+  entries = nullptr;
+}
 
 void BasicActivity::onEnter() {
   Activity::onEnter();
@@ -98,38 +101,71 @@ void BasicActivity::onEnter() {
   requestUpdate();
 }
 
+void BasicActivity::scanFolder(const char* folder) {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  auto dir = Storage.open(folder);
+  if (!dir || !dir.isDirectory()) return;
+  auto name = makeUniqueNoThrow<char[]>(96);
+  if (!name) {
+    LOG_ERR(kTag, "OOM: scan buffer");
+    return;
+  }
+  const bool top = std::strcmp(folder, kProgDir) == 0;
+  // Subfolder names, scanned after this folder closes: a collection copied in
+  // as a folder of its own (101-BASIC-Computer-Games-main/) shows up too.
+  char subs[kMaxSubfolders][48];
+  int subCount = 0;
+  for (auto entry = dir.openNextFile(); entry && entryCount < kMaxEntries - basic::demoCount();
+       entry = dir.openNextFile()) {
+    entry.getName(name.get(), 96);
+    if (name[0] == '.') continue;
+    if (entry.isDirectory()) {
+      if (top && subCount < kMaxSubfolders && std::strlen(name.get()) < sizeof(subs[0])) {
+        std::snprintf(subs[subCount++], sizeof(subs[0]), "%s", name.get());
+      }
+      continue;
+    }
+    if (!endsWithBas(name.get())) continue;
+    Entry& e = entries[entryCount];
+    const int n = std::snprintf(e.path, sizeof(e.path), "%s/%s", folder, name.get());
+    if (n < 0 || n >= static_cast<int>(sizeof(e.path))) continue;  // a path too long to open
+    rowName(name.get(), e.name, sizeof(e.name));
+    e.demo = false;
+    e.demoIndex = -1;
+    ++entryCount;
+  }
+  dir.close();
+  for (int i = 0; i < subCount; ++i) {
+    char path[128];
+    std::snprintf(path, sizeof(path), "%s/%s", kProgDir, subs[i]);
+    scanFolder(path);
+  }
+#else
+  (void)folder;
+#endif
+}
+
 void BasicActivity::scanFiles() {
   entryCount = 0;
   selected = 0;
   pickerTop = 0;
+  if (entries == nullptr) {
+    entries = static_cast<Entry*>(basic::allocBytes(sizeof(Entry) * kMaxEntries));
+    if (entries == nullptr) {
+      LOG_ERR(kTag, "OOM: program list");
+      return;
+    }
+  }
 
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   // Created if missing, so the folder is discoverable from the web portal's
   // file manager before anybody has put a program in it, the way the Game Boy
   // app's ROM folder is.
   Storage.mkdir(kProgDir);
-  auto dir = Storage.open(kProgDir);
-  if (dir && dir.isDirectory()) {
-    auto name = makeUniqueNoThrow<char[]>(96);
-    if (!name) {
-      LOG_ERR(kTag, "OOM: scan buffer");
-    } else {
-      for (auto entry = dir.openNextFile(); entry && entryCount < kMaxEntries; entry = dir.openNextFile()) {
-        if (entry.isDirectory()) continue;
-        entry.getName(name.get(), 96);
-        if (!endsWithBas(name.get())) continue;
-        Entry& e = entries[entryCount];
-        rowName(name.get(), e.name, sizeof(e.name));
-        std::snprintf(e.path, sizeof(e.path), "%s/%s", kProgDir, name.get());
-        e.demo = false;
-        e.demoIndex = -1;
-        ++entryCount;
-      }
-    }
-  }
 #endif
+  scanFolder(kProgDir);
 
-  // Alphabetical, card files first. A plain insertion sort: 24 rows, once.
+  // Alphabetical, card files first. An insertion sort: a few hundred rows, once.
   for (int i = 1; i < entryCount; ++i) {
     const Entry key = entries[i];
     int j = i - 1;
@@ -152,7 +188,7 @@ void BasicActivity::scanFiles() {
 }
 
 void BasicActivity::openEntry(const int index) {
-  if (index < 0 || index >= entryCount) return;
+  if (entries == nullptr || index < 0 || index >= entryCount) return;
   selected = index;
   terminal.clear();
   viewBack = 0;
@@ -262,11 +298,26 @@ void BasicActivity::bodyRect(int& top, int& bottom, int& left, int& right) const
   right = w - 4;
 }
 
+int BasicActivity::pickerRows() const {
+  int top = 0, bottom = 0, left = 0, right = 0;
+  bodyRect(top, bottom, left, right);
+  // the foot keeps a line for the "21-40 OF 112" counter
+  const int rows = (bottom - top - renderer.getTextHeight(kTerminalFont) - 4) / 46;
+  return rows > 0 ? rows : 1;
+}
+
+int BasicActivity::terminalRows() const {
+  int top = 0, bottom = 0, left = 0, right = 0;
+  bodyRect(top, bottom, left, right);
+  const int rows = (bottom - top) / (renderer.getTextHeight(kTerminalFont) + 3);
+  return rows > 1 ? rows : 1;
+}
+
 int BasicActivity::rowAt(const int tapY) const {
   int top = 0, bottom = 0, left = 0, right = 0;
   bodyRect(top, bottom, left, right);
   constexpr int kRowH = 46;
-  if (tapY < top) return -1;
+  if (tapY < top || (tapY - top) / kRowH >= pickerRows()) return -1;
   const int index = pickerTop + (tapY - top) / kRowH;
   if (index >= entryCount) return -1;
   return index;
@@ -300,12 +351,22 @@ void BasicActivity::drawPicker() {
   int top = 0, bottom = 0, left = 0, right = 0;
   bodyRect(top, bottom, left, right);
   constexpr int kRowH = 46;
-  const int visible = (bottom - top) / kRowH;
+  const int visible = pickerRows();
 
   // Keep the selection on screen.
   if (selected < pickerTop) pickerTop = selected;
   if (selected >= pickerTop + visible) pickerTop = selected - visible + 1;
   if (pickerTop < 0) pickerTop = 0;
+  if (entries == nullptr) return;
+
+  // Where the page sits in a long list, at the foot: "21-40 OF 112".
+  if (entryCount > visible) {
+    char where[32];
+    const int last = pickerTop + visible < entryCount ? pickerTop + visible : entryCount;
+    std::snprintf(where, sizeof(where), "%d-%d OF %d", pickerTop + 1, last, entryCount);
+    const int ww = renderer.getTextWidth(kTerminalFont, where);
+    renderer.drawText(kTerminalFont, right - ww - 6, bottom - renderer.getTextHeight(kTerminalFont), where, true);
+  }
 
   for (int row = 0; row < visible; ++row) {
     const int index = pickerTop + row;
@@ -324,6 +385,7 @@ void BasicActivity::drawPicker() {
 }
 
 void BasicActivity::drawTerminal() {
+  if (entries == nullptr) return;
   const Entry& e = entries[selected];
   drawChrome(e.demo ? basic::demoAt(e.demoIndex).title : e.name);
 
@@ -396,6 +458,21 @@ void BasicActivity::loop() {
       stopRun();
       return;
     }
+    // A vertical swipe moves the transcript a screen at a time: drag it down
+    // to read back, up to come forward again.
+    const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
+    if (swipe == MappedInputManager::SwipeDir::Down || swipe == MappedInputManager::SwipeDir::Up) {
+      const int page = terminalRows() - 1;
+      int to = viewBack + (swipe == MappedInputManager::SwipeDir::Down ? page : -page);
+      const int most = terminal.count() + 1 - terminalRows();
+      if (to > most) to = most;
+      if (to < 0) to = 0;
+      if (to != viewBack) {
+        viewBack = to;
+        requestUpdate();
+      }
+      return;
+    }
     if (mappedInput.wasReleased(B::Down)) {
       if (viewBack > 0) {
         --viewBack;
@@ -404,14 +481,30 @@ void BasicActivity::loop() {
       return;
     }
     if (mappedInput.wasReleased(B::Up)) {
-      ++viewBack;
-      requestUpdate();
+      if (viewBack < terminal.count() + 1 - terminalRows()) {
+        ++viewBack;
+        requestUpdate();
+      }
       return;
     }
     return;
   }
 
-  // Picker
+  // Picker. A vertical swipe pages the list, the way the shelf pages: up for
+  // the next page, down for the one before.
+  const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+    const int page = pickerRows();
+    int top = pickerTop + (swipe == MappedInputManager::SwipeDir::Up ? page : -page);
+    if (top > entryCount - page) top = entryCount - page;
+    if (top < 0) top = 0;
+    if (top != pickerTop) {
+      pickerTop = top;
+      selected = top;
+      requestUpdate();
+    }
+    return;
+  }
   if (mappedInput.wasReleased(B::Down)) {
     if (selected + 1 < entryCount) {
       ++selected;

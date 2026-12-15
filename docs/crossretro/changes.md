@@ -137,6 +137,20 @@ pins Train Tracks'). The art download screen draws its own chevron, as BASIC
 and the Calculator do. Wavelength, which has no header, still exits by swipe
 or Back only; Text Adventure keeps its tappable `<`.
 
+### BASIC and Apple II libraries that hold a collection (2026-12-15)
+
+The BASIC list held 24 card files and moved only with the side keys, a row a
+press, and the Apple II library read only the top of `/Games/Apple2/`, 64
+disks at most. Both now look one folder deep, so a collection copied in as its
+own folder is found: BASIC lists up to 400 programs, the Apple II up to 512
+disks (16 folders), each list kept in PSRAM. A vertical swipe pages the BASIC
+list and the run transcript, and the list's foot shows `21-40 OF 112`. The
+interpreter learned the DEC dialect of the 1973 *101 BASIC Computer Games*
+(see `docs/apps/basic.md`): of that book's 108 listings, 35 ran before and 53
+run now; most of the rest need files, HP's string INPUT, statement modifiers
+or a fix to a misprint in the scan. `host-tests/basic` (165 checks) and
+`host-tests/apple2` cover the new rules and the folder paths.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

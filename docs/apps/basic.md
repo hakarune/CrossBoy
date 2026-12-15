@@ -18,7 +18,20 @@ between statements on a line, and AND/OR/NOT with Microsoft's bitwise
 the way MS BASIC did: a leading space for positives, at most six significant
 digits, and scientific notation past the fixed range.
 
-Programs are plain text `.bas` files in `/Games/BASIC/` on the card. The
+It also reads the DEC dialect of the 1973 *101 BASIC Computer Games*: keywords
+crunched together (`FORI=1TO9STEP2`, `IFM<7THEN130`), `IF X GOTO 100` without
+THEN, `!` and REMARK comments, RANDOM, `[ ]` subscripts, `#` for not-equal, a
+`%` on a number, a full stop after the line number, line numbers to 99999,
+`GO SUB`, a DEF FN below the line that calls it, `R,M=0` assigning several at
+once, a DIM run a second time with the same shape, CHANGE between a string and
+an array of codes, and MAT READ, MAT ZER and MAT CON. A GOTO to a line that is
+not there runs on from the next line, the way DEC BASIC did. Listings that need
+files (OPEN ... AS FILE), HP's `INPUT $A`, statement modifiers (`X=0 FOR I=1 TO
+9`) or `ON ERROR` still stop with an error, and so do the misprints the scanned
+listings carry (`FOR K=1 TO ?`).
+
+Programs are plain text `.bas` files in `/Games/BASIC/` on the card, or in a
+folder one level inside it (`/Games/BASIC/101 Games/`), up to 400 in all. The
 interpreter tokenises every line at load, so a run executes from tokens, and it
 keeps the program, the tokens and every variable in PSRAM through an allocator
 hook. Four small demo programs (a number guess, a dice game, a times-table
@@ -32,7 +45,9 @@ E-ink refresh is slow, so the terminal is repainted only when the program
 waits for INPUT, ends, errors, or is broken; a loop printing forever never
 repaints, and the BREAK button (Confirm while running) is what stops it.
 Errors print as `?SYNTAX ERROR IN 120` and land back on the picker rather than
-stopping the device. The side keys scroll the transcript back after a run.
+stopping the device. The side keys scroll the transcript back after a run, a
+line a press, and a vertical swipe moves it a screen at a time. On the list a
+vertical swipe turns a page, and the foot shows where you are (`21-40 OF 112`).
 
 ## Testing
 
