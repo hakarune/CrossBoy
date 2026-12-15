@@ -187,6 +187,22 @@ place of the five copies of `bigAlloc`.
    X4 Pro image over the air (and the reverse), the README, the site, and the
    button census in `docs/buttons.md`.
 
+### Phase 2 recommendation (from phase 1 sizes)
+
+- Flash headroom is small: `x4_both` has 184,688 bytes free (2.2% of the
+  8,323,072-byte slot), `x4_pet` 386,064 (4.6%), `x4_quest` 490,320 (5.9%) and
+  `x4_plain` 702,208 (8.4%). Keep the shared allocation helper, BASIC's 16KB
+  cap, Text Adventure's paging and Quest's chunked card reading small; avoid
+  adding new large tables to the X4 edition, and revisit whether `x4_both`
+  should be kept or trimmed.
+- Measure on a real X4 first: collect the boot and app-start `MEM` lines with
+  Wi-Fi off, Wi-Fi on and Bluetooth on, and record free heap, largest free
+  block, low-water mark and fragmentation per app. Do not size the limits from
+  estimates.
+- Then land the shared allocator, BASIC caps, Text Adventure paged access and
+  Quest streaming, with host tests running internal-RAM-only. Rebuild all four
+  X4 envs after each change to track the remaining slot headroom.
+
 ## Testing
 
 - Host tests: everything above that is not device glue, run with the PSRAM
