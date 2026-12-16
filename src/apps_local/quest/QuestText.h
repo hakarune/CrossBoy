@@ -24,8 +24,12 @@ bool load();
 void release();
 bool loaded();
 
-// The string, or "" before load().
+// The string, or "" before load(). The pointer refers to a shared per-call
+// buffer: use it before the next get() call.
 const char* get(QStr id);
+// True when the last load attempt failed on allocation rather than a missing
+// or invalid file.
+bool memoryError();
 
 struct Facade {
   const char* get(QStr id) const { return questtext::get(id); }

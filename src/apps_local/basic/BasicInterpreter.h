@@ -7,16 +7,25 @@
 
 namespace basic {
 
-// The interpreter's allocation hook. On the device the Activity points it at
-// PSRAM (heap_caps_malloc with MALLOC_CAP_SPIRAM); the host tests leave it at
-// plain malloc/free. Everything the interpreter keeps -- the program text
-// pool, the token array, every variable and string -- goes through it, so a
-// 64KB program plus its variables never touches the internal DRAM the rest
-// of the firmware is fighting over.
+// The interpreter's allocation hook. The Activity points it at
+// appmem::alloc/appmem::release (PSRAM where present, internal RAM with the
+// smaller Internal profile on the X4); the host tests leave it at plain
+// malloc/free. Everything the interpreter keeps -- the program text pool, the
+// token array, every variable and string -- goes through it.
 void setAllocator(void* (*allocFn)(size_t), void (*freeFn)(void*));
 void* allocBytes(size_t n);
 void freeBytes(void* p);
 char* dupBytes(const char* s, size_t n);
+
+// On the X4 the interpreter's memory comes from internal RAM. Full is the
+// PSRAM-sized profile; Internal caps the program at 16KB and shrinks the
+// variable, array, DATA and literal-pool limits to match.
+enum class MemoryProfile : uint8_t { Full, Internal };
+void setMemoryProfile(MemoryProfile profile);
+MemoryProfile memoryProfile();
+size_t maxProgramBytes();
+int maxArrayElements();
+size_t maxPoolBytes();
 
 // How a pump() call ended. Running means the statement budget ran out with
 // the program still going: call pump() again. NeedInput means an INPUT
@@ -36,6 +45,7 @@ constexpr int kMaxDims = 4;
 constexpr int kMaxGosub = 24;
 constexpr int kMaxFor = 8;
 constexpr size_t kMaxProgramBytes = 64 * 1024;
+constexpr size_t kMaxProgramBytesInternal = 16 * 1024;
 constexpr int kMaxLines = 4096;
 constexpr int kMaxExpressionDepth = 32;
 
@@ -298,6 +308,9 @@ class Interpreter {
   static bool valueAssign(Value& dst, const Value& src);  // deep-copies strings
   static void copyValue(Value& dst, const Value& src);
   bool typeOk(const char* name, const Value& v) const;
+
+  bool pushPool(char c);
+  bool pushToken(const Token& t);
 
   // token readers
   const Token& tok(int pos) const { return toks_.p[pos]; }

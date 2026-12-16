@@ -1,7 +1,9 @@
 #pragma once
 
-// TEXT ADVENTURE on the device. The thin layer: PSRAM, the SD card, the
+// TEXT ADVENTURE on the device. The thin layer: memory, the SD card, the
 // renderer, input and the shelf. The interpreter itself is ZMachine.{h,cpp}.
+
+#include <HalStorage.h>
 
 #include <memory>
 #include <string>
@@ -10,7 +12,7 @@
 #include "ZMachine.h"
 #include "ZMachineLibrary.h"
 
-class ZMachineActivity final : public Activity {
+class ZMachineActivity final : public Activity, public zmachine::StorySource {
  public:
   ZMachineActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("ZMachine", renderer, mappedInput) {}
@@ -23,6 +25,8 @@ class ZMachineActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   void prepareForSleep() override;
+  uint32_t size() const override;
+  bool read(uint32_t offset, uint8_t* out, size_t length) override;
 
  private:
   class SaveHostImpl final : public zmachine::SaveHost {
@@ -93,6 +97,12 @@ class ZMachineActivity final : public Activity {
   size_t pristineSize = 0;
   uint8_t* scratchBuffer = nullptr;
   size_t scratchSize = 0;
+  HalFile storyFile;
+  bool storyFileOpen = false;
+  uint32_t storyFileSize = 0;
+  uint8_t* dynamicBuffer = nullptr;
+  size_t dynamicSize = 0;
+  zmachine::StoryPageCache* storyCache = nullptr;
   zmachine::Machine* machine = nullptr;
   SaveHostImpl host;
   bool storyLoaded = false;

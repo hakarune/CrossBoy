@@ -23,11 +23,20 @@ namespace {
 void* (*gAlloc)(size_t) = [](size_t n) { return std::malloc(n); };
 void (*gFree)(void*) = [](void* p) { std::free(p); };
 
-constexpr int kMaxVars = 8192;
-constexpr int kMaxArrays = 256;
-constexpr int kMaxArrayElements = 200000;  // ~4.8MB of Value in PSRAM
-constexpr int kMaxDataValues = 16384;
-constexpr int kMaxFns = 64;
+struct Limits {
+  size_t programBytes;
+  size_t poolBytes;
+  int vars;
+  int arrays;
+  int arrayElements;
+  int dataValues;
+  int fns;
+  int tokens;
+};
+constexpr Limits kFullLimits{64 * 1024, 128 * 1024, 8192, 256, 200000, 16384, 64, 65536 - 4};
+constexpr Limits kInternalLimits{16 * 1024, 16 * 1024, 512, 64, 2048, 512, 16, 2048};
+Limits gLimits = kFullLimits;
+MemoryProfile gProfile = MemoryProfile::Full;
 
 // punct codes above the ASCII range
 constexpr uint8_t kPLe = 200;
@@ -243,6 +252,36 @@ bool compatRewrite(const char* const src, char* const out, const size_t cap) {
 
 }  // namespace
 
+void setMemoryProfile(const MemoryProfile profile) {
+  gProfile = profile;
+  gLimits = profile == MemoryProfile::Internal ? kInternalLimits : kFullLimits;
+}
+
+MemoryProfile memoryProfile() { return gProfile; }
+size_t maxProgramBytes() { return gLimits.programBytes; }
+int maxArrayElements() { return gLimits.arrayElements; }
+size_t maxPoolBytes() { return gLimits.poolBytes; }
+
+bool Interpreter::pushPool(const char c) {
+  if (pool_.n >= static_cast<int>(gLimits.poolBytes)) {
+    std::snprintf(errorMessage_, sizeof(errorMessage_), "OUT OF MEMORY");
+    return false;
+  }
+  if (!pool_.push(c)) {
+    std::snprintf(errorMessage_, sizeof(errorMessage_), "OUT OF MEMORY");
+    return false;
+  }
+  return true;
+}
+
+bool Interpreter::pushToken(const Token& t) {
+  if (toks_.n >= gLimits.tokens || !toks_.push(t)) {
+    std::snprintf(errorMessage_, sizeof(errorMessage_), "OUT OF MEMORY");
+    return false;
+  }
+  return true;
+}
+
 void setAllocator(void* (*allocFn)(size_t), void (*freeFn)(void*)) {
   if (allocFn != nullptr) gAlloc = allocFn;
   if (freeFn != nullptr) gFree = freeFn;
@@ -391,7 +430,7 @@ bool Interpreter::tokenizeSource(const char* text) {
       }
       ++p;
     }
-    if (lines_.n >= kMaxLines || toks_.n >= 65536 - 4) {
+    if (lines_.n >= kMaxLines || toks_.n >= gLimits.tokens) {
       std::snprintf(errorMessage_, sizeof(errorMessage_), "OUT OF MEMORY");
       return false;
     }
@@ -447,22 +486,22 @@ bool Interpreter::tokenizeSource(const char* text) {
         while (*p != '\0' && *p != '\n' && *p != '\r') {
           if (*p == '"') {
             if (p[1] == '"') {
-              pool_.push('"');
+              if (!pushPool('"')) return false;
               p += 2;
               continue;
             }
             ++p;
             break;
           }
-          pool_.push(*p);
+          if (!pushPool(*p)) return false;
           ++p;
         }
-        pool_.push('\0');
+        if (!pushPool('\0')) return false;
         Token t;
         t.type = static_cast<uint8_t>(Tok::Str);
         t.off = begin;
         t.len = static_cast<uint16_t>(pool_.n - 1 - begin);
-        toks_.push(t);
+        if (!pushToken(t)) return false;
         continue;
       }
 
@@ -481,7 +520,7 @@ bool Interpreter::tokenizeSource(const char* text) {
         Token t;
         t.type = static_cast<uint8_t>(Tok::Num);
         t.num = std::strtod(num, nullptr);
-        toks_.push(t);
+        if (!pushToken(t)) return false;
         continue;
       }
 
@@ -496,7 +535,7 @@ bool Interpreter::tokenizeSource(const char* text) {
           Token t;
           t.type = static_cast<uint8_t>(Tok::Kw);
           t.kw = static_cast<uint8_t>(name[1] == 'A' ? Kw::Tab : Kw::Spc);
-          toks_.push(t);
+          if (!pushToken(t)) return false;
           continue;
         }
         Kw kw = keywordFor(name);
@@ -565,7 +604,7 @@ bool Interpreter::tokenizeSource(const char* text) {
             Token t;
             t.type = static_cast<uint8_t>(Tok::Kw);
             t.kw = static_cast<uint8_t>(hk);
-            toks_.push(t);
+            if (!pushToken(t)) return false;
             p -= static_cast<long>(n - cut);
             if (hk == Kw::Data) {
               // the glue split bypassed the keyword dispatch below, so the
@@ -586,7 +625,7 @@ bool Interpreter::tokenizeSource(const char* text) {
           // stop tokenising the line.
           t.type = static_cast<uint8_t>(Tok::Kw);
           t.kw = static_cast<uint8_t>(Kw::Data);
-          toks_.push(t);
+          if (!pushToken(t)) return false;
           if (!tokenizeDataRest(p)) return false;
           break;
         }
@@ -595,23 +634,25 @@ bool Interpreter::tokenizeSource(const char* text) {
           // inside a remark cannot fail the load.
           t.type = static_cast<uint8_t>(Tok::Kw);
           t.kw = static_cast<uint8_t>(Kw::Rem);
-          toks_.push(t);
+          if (!pushToken(t)) return false;
           while (*p != '\0' && *p != '\n' && *p != '\r') ++p;
           break;
         }
         if (kw != Kw::None) {
           t.type = static_cast<uint8_t>(Tok::Kw);
           t.kw = static_cast<uint8_t>(kw);
-          toks_.push(t);
+          if (!pushToken(t)) return false;
           continue;
         }
         const uint32_t begin = static_cast<uint32_t>(pool_.n);
-        for (size_t i = 0; i < n; ++i) pool_.push(name[i]);
-        pool_.push('\0');
+        for (size_t i = 0; i < n; ++i) {
+          if (!pushPool(name[i])) return false;
+        }
+        if (!pushPool('\0')) return false;
         t.type = static_cast<uint8_t>(Tok::Ident);
         t.off = begin;
         t.len = static_cast<uint16_t>(n);
-        toks_.push(t);
+        if (!pushToken(t)) return false;
         continue;
       }
 
@@ -644,7 +685,7 @@ bool Interpreter::tokenizeSource(const char* text) {
       } else if (c == '?') {
         t.type = static_cast<uint8_t>(Tok::Kw);
         t.kw = static_cast<uint8_t>(Kw::Print);
-        toks_.push(t);
+        if (!pushToken(t)) return false;
         ++p;
         continue;
       } else if (c == '#' && toks_.n > line.start &&
@@ -668,13 +709,16 @@ bool Interpreter::tokenizeSource(const char* text) {
         return false;
       }
       t.type = static_cast<uint8_t>(Tok::Punct);
-      toks_.push(t);
+      if (!pushToken(t)) return false;
     }
 
     const Token endTok;
-    toks_.push(endTok);
+    if (!pushToken(endTok)) return false;
     line.end = toks_.n - 1;
-    lines_.push(line);
+    if (!lines_.push(line)) {
+      std::snprintf(errorMessage_, sizeof(errorMessage_), "OUT OF MEMORY");
+      return false;
+    }
   }
   return true;
 }
@@ -697,28 +741,28 @@ bool Interpreter::tokenizeDataRest(const char*& p) {
       while (*p != '\0' && *p != '\n' && *p != '\r') {
         if (*p == '"') {
           if (p[1] == '"') {
-            pool_.push('"');
+            if (!pushPool('"')) return false;
             p += 2;
             continue;
           }
           ++p;
           break;
         }
-        pool_.push(*p);
+        if (!pushPool(*p)) return false;
         ++p;
       }
-      pool_.push('\0');
+      if (!pushPool('\0')) return false;
       t.type = static_cast<uint8_t>(Tok::Str);
       t.off = begin;
       t.len = static_cast<uint16_t>(pool_.n - 1 - begin);
-      toks_.push(t);
+      if (!pushToken(t)) return false;
     } else {
       const uint32_t begin = static_cast<uint32_t>(pool_.n);
       while (*p != '\0' && *p != '\n' && *p != '\r' && *p != ',' && *p != ':') {
-        pool_.push(*p);
+        if (!pushPool(*p)) return false;
         ++p;
       }
-      pool_.push('\0');
+      if (!pushPool('\0')) return false;
       const int rawLen = static_cast<int>(pool_.n - 1 - begin);
       // trim spaces for the numeric probe and for the stored string
       int b = 0;
@@ -745,13 +789,15 @@ bool Interpreter::tokenizeDataRest(const char*& p) {
       } else {
         // store the trimmed bare string
         const uint32_t strBegin = static_cast<uint32_t>(pool_.n);
-        for (int i = b; i < e; ++i) pool_.push(raw[i]);
-        pool_.push('\0');
+        for (int i = b; i < e; ++i) {
+          if (!pushPool(raw[i])) return false;
+        }
+        if (!pushPool('\0')) return false;
         t.type = static_cast<uint8_t>(Tok::Str);
         t.off = strBegin;
         t.len = static_cast<uint16_t>(e - b);
       }
-      toks_.push(t);
+      if (!pushToken(t)) return false;
     }
 
     while (*p == ' ' || *p == '\t') ++p;
@@ -768,7 +814,7 @@ bool Interpreter::load(const char* text) {
   resetState(true);
   if (text == nullptr) return false;
   size_t len = 0;
-  while (text[len] != '\0' && len < kMaxProgramBytes) ++len;
+  while (text[len] != '\0' && len < gLimits.programBytes) ++len;
   if (len == 0) return true;  // an empty program loads and runs to nothing
 
   // The OCR repair pass; standard sources come out unchanged apart from
@@ -845,7 +891,7 @@ void Interpreter::collectData() {
           errorAt(line.no, "OUT OF MEMORY");
           return;
         }
-        if (data_.n > kMaxDataValues) {
+        if (data_.n > gLimits.dataValues) {
           errorAt(line.no, "OUT OF MEMORY");
           return;
         }
@@ -1133,7 +1179,7 @@ bool Interpreter::growVars(const int newCap) {
 Interpreter::Var* Interpreter::findVar(const char* name, const bool create) {
   if (varCap_ == 0 && !growVars(64)) return nullptr;
   if (create && (varCount_ + 1) * 4 > varCap_ * 3) {
-    if (varCap_ >= kMaxVars) return nullptr;
+    if (varCap_ >= gLimits.vars) return nullptr;
     if (!growVars(varCap_ * 2)) return nullptr;
   }
   int idx = static_cast<int>(hashName(name) & static_cast<uint32_t>(varCap_ - 1));
@@ -1164,7 +1210,7 @@ Interpreter::Array* Interpreter::findArray(const char* name, const bool create) 
     if (std::strcmp(arrays_[i].name, name) == 0) return &arrays_[i];
   }
   if (!create) return nullptr;
-  if (arrayCount_ >= kMaxArrays) return nullptr;
+  if (arrayCount_ >= gLimits.arrays) return nullptr;
   if (arrayCount_ >= arrayCap_) {
     const int newCap = arrayCap_ > 0 ? arrayCap_ * 2 : 16;
     Array* fresh = static_cast<Array*>(allocBytes(sizeof(Array) * static_cast<size_t>(newCap)));
@@ -1201,7 +1247,7 @@ bool Interpreter::implicitShape(Interpreter::Array& a, const int count) {
     a.size[d] = 11;
     total *= 11;
   }
-  if (total > kMaxArrayElements) return false;
+  if (total > gLimits.arrayElements) return false;
   a.dims = static_cast<uint8_t>(count);
   a.total = total;
   return true;
@@ -1209,7 +1255,7 @@ bool Interpreter::implicitShape(Interpreter::Array& a, const int count) {
 
 bool Interpreter::arrayData(Interpreter::Array& a) {
   if (a.data != nullptr) return true;
-  if (a.total <= 0 || a.total > kMaxArrayElements) return false;
+  if (a.total <= 0 || a.total > gLimits.arrayElements) return false;
   a.data = static_cast<Value*>(allocBytes(sizeof(Value) * static_cast<size_t>(a.total)));
   if (a.data == nullptr) return false;
   for (int i = 0; i < a.total; ++i) a.data[i] = Value{};
@@ -2588,7 +2634,7 @@ void Interpreter::doDim(const int lineNo) {
       a->size[d] = subs[d] + 1;
       a->total *= a->size[d];
     }
-    if (a->total > kMaxArrayElements) {
+    if (a->total > gLimits.arrayElements) {
       errorAt(lineNo, "OUT OF MEMORY");
       return;
     }
@@ -2699,7 +2745,7 @@ void Interpreter::doDef(const int lineNo) {
   int end = pos;
   while (toks_.p[end].type != static_cast<uint8_t>(Tok::End) && !isPunct(end, ':')) ++end;
 
-  if (fns_.n >= kMaxFns) {
+  if (fns_.n >= gLimits.fns) {
     errorAt(lineNo, "OUT OF MEMORY");
     return;
   }

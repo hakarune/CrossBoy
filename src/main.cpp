@@ -1092,6 +1092,13 @@ void setup() {
 
   setupDisplayAndFonts(resume != BootResume::Splash);
 
+#if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
+  // FORK CHANGE (CrossRetro): phase 1 RAM measurements for the X4 edition.
+  LOG_INF("MEM", "boot: heap %u free, largest %u",
+          static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+#endif
+
   switch (resume) {
     case BootResume::Silent:
       // Splash skipped: the routing block below picks the target activity; the

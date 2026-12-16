@@ -12,9 +12,9 @@ on every pull request into it, and on every tag that starts with `v`. Each run:
    `zmachine`, `pet`, `quest`) and the repo-wide guards (`docsclaims`,
    `nodash`, `forkguard`, `backgesture`, `chromeguard`, `brand`, `checksh`,
    `homeshelf`, `release`).
-2. **The four X4 Pro images**, built in parallel. Each run keeps them as
-   artifacts for 14 days (the run's page on GitHub, Artifacts), so any commit
-   can be flashed without building it locally.
+2. **The eight images**, four X4 Pro and four X4, built in parallel. Each run
+   keeps them as artifacts for 14 days (the run's page on GitHub, Artifacts), so
+   any commit can be flashed without building it locally.
 3. **On a tag only: a GitHub release** with the images attached and notes listing
    the commits since the previous tag.
 
@@ -30,7 +30,9 @@ are CrossPlay's and kept for clean merges; their headers say whether they run
 here. **`scripts_local/ship.sh` is CrossPlay's maintainer script and publishes
 to `ma-r-s/crossplay`. Never run it from this checkout.**
 
-## The four images
+## The images
+
+The X4 Pro (ESP32-S3) has four images:
 
 | Image | Build (dev / release) | Shelf | Update file |
 | --- | --- | --- | --- |
@@ -39,20 +41,36 @@ to `ma-r-s/crossplay`. Never run it from this checkout.**
 | plain | `x4pro_plain` / `gh_release_x4pro_plain` | neither companion, Game Boy | `firmware-plain.bin` |
 | both | `x4pro_both` / `gh_release_x4pro_both` | Reading Quest and PET, no Game Boy | `firmware-both.bin` |
 
-Three flags in `src/apps_local/Shelf.cpp` make the difference:
-`CROSSRETRO_APP_QUEST` (default 1), `CROSSRETRO_APP_PET` (default 0) and
-`CROSSRETRO_APP_GAMEBOY` (default 1). `src/network/FirmwareBoardTag.h` turns the
-same flags into the update file each image asks for, so an over-the-air update
-keeps a device on the image it already runs. A new image needs all three
-places: the flags, a `[env:gh_release_x4pro_<name>]` in `platformio.ini`, and a
-row in the workflow's matrix.
+The X4 edition (ESP32-C3, no PSRAM, no touch) has four images of its own. It
+never has the Game Boy or the Apple II, and its update files are separate from
+the X4 Pro's so one device is never offered the other's image:
+
+| Image | Build (dev / release) | Shelf | Update file |
+| --- | --- | --- | --- |
+| quest | `x4_quest` / `gh_release_x4_quest` | Reading Quest | `firmware-x4.bin` |
+| pet | `x4_pet` / `gh_release_x4_pet` | PET | `firmware-x4-pet.bin` |
+| plain | `x4_plain` / `gh_release_x4_plain` | neither companion | `firmware-x4-plain.bin` |
+| both | `x4_both` / `gh_release_x4_both` | Reading Quest and PET | `firmware-x4-both.bin` |
+
+The four flags in `src/apps_local/Shelf.cpp` make the difference:
+`CROSSRETRO_APP_QUEST` (default 1), `CROSSRETRO_APP_PET` (default 0),
+`CROSSRETRO_APP_GAMEBOY` (default 1) and `CROSSRETRO_EDITION_X4` (default 0,
+which leaves out the Game Boy and Apple II). `src/network/FirmwareBoardTag.h`
+turns the same flags into the update file each image asks for, so an
+over-the-air update keeps a device on the image it already runs. A new image
+needs all three places: the flags, a `[env:gh_release_<name>]` in
+`platformio.ini`, and a row in the workflow's matrix.
 
 Every release also carries, per image, `crossretro-<version>-x4pro-<image>-full.bin`
+for the X4 Pro and `crossretro-<version>-x4-<image>-full.bin` for the X4
 (bootloader, partition table and app, written at `0x0` for a first install):
-eight files in all. The notes show, per image, the `firmware*.bin` the browser
-installer takes and the `-full.bin` esptool takes; the installer refuses a
-`-full.bin` ("declared size ... does not match file size"). The
+sixteen files in all. The notes show, per image, the `firmware*.bin` the
+browser installer takes and the `-full.bin` esptool takes; the installer
+refuses a `-full.bin` ("declared size ... does not match file size"). The
 `.elf` files for reading crash dumps stay in the run's artifacts.
+
+The X4 edition images are built since 2026-12-15 but have never been run on
+hardware.
 
 ## Versions
 
@@ -83,7 +101,7 @@ So:
      `v1.17.1-alpha.1`, then Push origin (Desktop pushes tags with the branch).
    - **Command line:** `git tag v1.17.1-alpha.1 && git push origin v1.17.1-alpha.1`
 4. Watch **CrossRetro build** run for the tag. When it finishes, the release is
-   on the Releases page with its eight files.
+   on the Releases page with its sixteen files.
 
 To redo a failed release: delete the release and the tag on GitHub, fix, and tag
 again.

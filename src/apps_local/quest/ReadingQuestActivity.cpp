@@ -1221,6 +1221,21 @@ void ReadingQuestActivity::render(RenderLock&&) {
 #ifdef __EMSCRIPTEN__
   simulatorPaints.fetch_add(1, std::memory_order_relaxed);
 #endif
+#if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
+  // FORK CHANGE (CrossRetro): the X4 streams card strings and pictures, but
+  // their index tables can still be too large for its internal heap. Show the
+  // memory message only for that case; a missing or bad pack falls through to
+  // the install notice.
+  if (!cardReady() && (questcard::memoryError() || questtext::memoryError())) {
+    renderer.clearScreen();
+    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, "Not enough memory on this device yet",
+                              true, EpdFontFamily::BOLD);
+    renderer.displayBuffer();
+    ready = true;
+    pendingTouch.painted();
+    return;
+  }
+#endif
   bool partial = focusRedraw && ready;
   focusRedraw = false;
   if (!partial) renderer.clearScreen();

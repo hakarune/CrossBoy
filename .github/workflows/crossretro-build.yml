@@ -235,14 +235,18 @@ jobs:
             echo
             echo "Pick the shelf you want, then the file for how you install:"
             echo
-            echo "| You want | Browser installer (most people) | esptool over USB |"
-            echo "| --- | --- | --- |"
-            echo "| Reading Quest and the Game Boy | \`firmware.bin\` | \`crossretro-$VERSION-x4pro-quest-full.bin\` |"
-            echo "| PET instead of Reading Quest | \`firmware-pet.bin\` | \`crossretro-$VERSION-x4pro-pet-full.bin\` |"
-            echo "| Neither reading companion | \`firmware-plain.bin\` | \`crossretro-$VERSION-x4pro-plain-full.bin\` |"
-            echo "| Reading Quest and PET, no Game Boy | \`firmware-both.bin\` | \`crossretro-$VERSION-x4pro-both-full.bin\` |"
+            echo "| Device | You want | Browser installer (most people) | esptool over USB |"
+            echo "| --- | --- | --- | --- |"
+            echo "| X4 Pro | Reading Quest and the Game Boy | \`firmware.bin\` | \`crossretro-$VERSION-x4pro-quest-full.bin\` |"
+            echo "| X4 Pro | PET instead of Reading Quest | \`firmware-pet.bin\` | \`crossretro-$VERSION-x4pro-pet-full.bin\` |"
+            echo "| X4 Pro | Neither reading companion | \`firmware-plain.bin\` | \`crossretro-$VERSION-x4pro-plain-full.bin\` |"
+            echo "| X4 Pro | Reading Quest and PET, no Game Boy | \`firmware-both.bin\` | \`crossretro-$VERSION-x4pro-both-full.bin\` |"
+            echo "| X4 | Reading Quest | \`firmware-x4.bin\` | \`crossretro-$VERSION-x4-quest-full.bin\` |"
+            echo "| X4 | PET instead of Reading Quest | \`firmware-x4-pet.bin\` | \`crossretro-$VERSION-x4-pet-full.bin\` |"
+            echo "| X4 | Neither reading companion | \`firmware-x4-plain.bin\` | \`crossretro-$VERSION-x4-plain-full.bin\` |"
+            echo "| X4 | Reading Quest and PET | \`firmware-x4-both.bin\` | \`crossretro-$VERSION-x4-both-full.bin\` |"
             echo
-            echo "**Browser installer:** open crosspointreader.com/install in Chrome or Edge, choose X4 Pro,"
+            echo "**Browser installer:** open crosspointreader.com/install in Chrome or Edge, choose X4 Pro or X4,"
             echo "Advanced options, Custom .bin, and pick the \`firmware*.bin\`. It refuses a \`-full.bin\`"
             echo "(\"declared size ... does not match file size\")."
             echo

@@ -1,6 +1,6 @@
 # A CrossRetro edition for the original X4: a plan
 
-Status: plan only, nothing built yet (2026-12-14; builds matrix and card games added the same day).
+Status: phase 2 memory implemented and host-tested (2026-12-15). The four X4 images build; none has been run on hardware. Sizes are measured below; RAM figures are to measure on device.
 
 ## What the X4 edition is for
 
@@ -45,6 +45,92 @@ Eight images need: a variant tag in the version string so OTA offers each
 device the same variant it runs, eight release envs, and a release job that
 builds them all (about ten minutes each).
 
+### Phase 1 built and measured (2026-12-15)
+
+Four X4 build envs exist: `x4_plain`, `x4_quest`, `x4_pet`, `x4_both` (dev)
+and their `gh_release_x4_*` counterparts. They extend CrossPlay's X4 envs
+(`default` and `gh_release`), set `CROSSRETRO_EDITION_X4=1`, and use the
+`[crossretro]` version. `CROSSRETRO_EDITION_X4` (default 0) removes the Game
+Boy and Apple II from `Shelf.cpp`, so neither is compiled into the image.
+`FirmwareBoardTag.h` gives the X4 its own update files (`firmware-x4.bin`,
+`firmware-x4-pet.bin`, `firmware-x4-plain.bin`, `firmware-x4-both.bin`).
+
+Phase 1 baseline `firmware.bin` size against the 8,323,072-byte slot (dev envs,
+built 2026-12-15; phase 2 numbers follow below; the ELF-reported flash is about
+14 KB smaller than the padded bin):
+
+| Env | Image size | Slot |
+| --- | ---: | ---: |
+| x4_plain | 7,620,864 | 91.56% |
+| x4_quest | 7,832,752 | 94.11% |
+| x4_pet | 7,937,008 | 95.36% |
+| x4_both | 8,138,384 | 97.78% |
+
+The X4 images are larger than the X4 Pro's even without the two emulators:
+RISC-V plus the rebuilt tuned C3 core costs about 200 KB more than the S3
+prebuilt profile in the X4 Pro tree. `x4_pet` is therefore at 95.4% of the
+slot, and `x4_both` is the tightest image at 97.8%, with 184,688 bytes spare.
+Flash is still not the blocker for phase 1, but it leaves little room for
+growth.
+
+The three apps that still needed PSRAM after phase 1 (Text Adventure, BASIC
+and Reading Quest's card loading) stayed on the shelf and showed "Not enough
+memory on this device yet" instead of crashing. Phase 2 replaces those
+notices with the memory work below. X4 builds log internal free heap and the
+largest free internal block at boot and whenever a shelf app opens. Those
+numbers are to measure on device; no device run has happened yet.
+
+### Phase 2 memory (2026-12-15)
+
+- **Shared allocation helper.** `src/apps_local/AppMemory.h` replaces the
+  separate `bigAlloc` wrappers and allocator lambdas in Apple II, Game Boy,
+  Text Adventure, BASIC and Reading Quest. It takes PSRAM where present and
+  internal RAM otherwise, with a per-device single-allocation ceiling (64KB on
+  no-PSRAM devices, 16MB with PSRAM). The host test profile has no PSRAM, so the
+  tests exercise the internal-RAM ceiling.
+- **BASIC.** The `Internal` profile caps programs at 16KB, variables at 512,
+  arrays at 64 definitions and 2048 elements, DATA at 512 values, the literal
+  pool at 16KB and the token array at 2048 tokens; the PSRAM profile keeps
+  the 64KB limits. `BasicActivity` selects it from `appmem::hasPsram()`, and
+  the picker allocates the program buffer to the active cap.
+- **Text Adventure.** When there is no PSRAM the story is loaded paged:
+  only dynamic memory (`0` to `staticBase`) sits in RAM, static and high
+  memory are read through an 8-page, 1KB LRU cache, and restart, checksum and
+  compressed Quetzal restores read original bytes back from the story file
+  instead of holding a pristine copy. Save scratch is `staticBase + 20KB`;
+  autosave writes the screen block when it fits and falls back to format 1
+  otherwise. The X4 build also uses an 8KB transcript ring and a 128-entry
+  evaluation stack so the interpreter fits internal RAM. Stories whose dynamic
+  memory cannot be allocated say so. The X4 Pro keeps the whole-story PSRAM
+  path.
+- **Reading Quest.** Card packs are streamed instead of read whole: the art
+  index (2.5KB) and text offset table (about 11KB) stay in RAM, covers and
+  icons are read into reused buffers on draw, and strings are fetched into
+  eight 1.5KB slots. Missing or invalid files still show the install notice;
+  only index allocation failure shows the memory message.
+- **PET.** `SdBitmapPack` already draws from piece buffers (a 512-byte read
+  buffer plus a row buffer) and only uses its optional sprite cache when
+  PSRAM exists, so PET needs no change and its own state remains small.
+- **Host tests.** BASIC covers the internal profile and allocation ceiling;
+  Z-machine covers paged run/cache reads, restart from source, Quetzal
+  restore (including CMem) and checksum verification; Quest covers the
+  streaming index parsers. All run with internal RAM only.
+
+Sizes after phase 2 (dev envs, 2026-12-15):
+
+| Env | Image size | Slot | Spare |
+| --- | ---: | ---: | ---: |
+| x4_plain | 7,627,120 | 91.64% | 695,952 |
+| x4_quest | 7,840,560 | 94.20% | 482,512 |
+| x4_pet | 7,943,264 | 95.44% | 379,808 |
+| x4_both | 8,146,176 | 97.87% | 176,896 |
+
+`sizeof(zmachine::Machine)` on the X4 build is 20,400 bytes (the paged-mode
+evaluation stack and transcript ring are smaller), leaving room for dynamic
+memory, the 8KB page cache and save scratch in internal RAM. The X4 Pro build
+keeps the 62,728-byte layout. Nothing has been run on hardware; the real free
+heap and the largest free block are still to measure on device.
+
 **One codebase, not X4 copies of apps.** Each app gets its button path once,
 switched on by the input that arrives, not by the build. The X4 Pro has only two
 side keys (Up/Down; no Back, Confirm, Left or Right keys: `docs/buttons.md`),
@@ -61,7 +147,7 @@ too. Builds differ only in which apps are on the shelf and in memory limits.
 | App slot (partitions.csv) | 7.94MB, two of them for OTA | the same table, the same 7.94MB |
 | Input | touch, two side keys | no touch: Back, Confirm, Left, Right and the side Up/Down |
 | Bluetooth | BLE | BLE (the SDK's `BleKeyboardHost` builds for both) |
-| Build env today | `x4pro`, `x4pro_pet`, `x4pro_plain` | `default`, `gh_release` (CrossPlay's, `-DFREEINK_DEVICE_X4`) |
+| Build env today | `x4pro`, `x4pro_pet`, `x4pro_plain`, `x4pro_both` with `gh_release_x4pro*` | `x4_plain`, `x4_quest`, `x4_pet`, `x4_both` with `gh_release_x4*` (phase 1) |
 
 ## Flash: not the problem
 
@@ -154,6 +240,22 @@ place of the five copies of `bigAlloc`.
    X4 Pro image over the air (and the reverse), the README, the site, and the
    button census in `docs/buttons.md`.
 
+### Phase 2 recommendation (from phase 1 sizes)
+
+- Flash headroom is small: `x4_both` has 184,688 bytes free (2.2% of the
+  8,323,072-byte slot), `x4_pet` 386,064 (4.6%), `x4_quest` 490,320 (5.9%) and
+  `x4_plain` 702,208 (8.4%). Keep the shared allocation helper, BASIC's 16KB
+  cap, Text Adventure's paging and Quest's chunked card reading small; avoid
+  adding new large tables to the X4 edition, and revisit whether `x4_both`
+  should be kept or trimmed.
+- Measure on a real X4 first: collect the boot and app-start `MEM` lines with
+  Wi-Fi off, Wi-Fi on and Bluetooth on, and record free heap, largest free
+  block, low-water mark and fragmentation per app. Do not size the limits from
+  estimates.
+- Then land the shared allocator, BASIC caps, Text Adventure paged access and
+  Quest streaming, with host tests running internal-RAM-only. Rebuild all four
+  X4 envs after each change to track the remaining slot headroom.
+
 ## Testing
 
 - Host tests: everything above that is not device glue, run with the PSRAM
@@ -166,8 +268,13 @@ place of the five copies of `bigAlloc`.
 
 ## Open questions
 
-- How much heap does an app really get on the X4 with Wi-Fi off? (Phase 1.)
+- How much heap does an app really get on the X4 with Wi-Fi off? Phase 1 adds
+  the boot and app-start `MEM` log line; still to measure on device, along with
+  Wi-Fi on and Bluetooth on.
 - Does CrossPlay's on-screen keyboard already work with buttons on the X4?
 - Does the chess engine's search fit the C3's stack and speed?
 - Is one X4 image with both companions what we want, or the same three-way
-  split as the X4 Pro for consistency?
+  split as the X4 Pro for consistency? Phase 1 built the four-way split to
+  mirror the X4 Pro; after phase 2 `x4_pet` uses 95.4% of the slot and
+  `x4_both` 97.9% (176,896 bytes spare). Later code additions need to fit that
+  headroom.

@@ -180,6 +180,66 @@ dropping it, which turned clear areas black in covers too. See
 `docs/apps/wallfind.md`; `host-tests/wallfind` (43 checks) covers each site's
 list reader.
 
+### The X4 edition, phase 1 (2026-12-15)
+
+The original X4 (ESP32-C3, no PSRAM, no touch) has its own edition.
+`CROSSRETRO_EDITION_X4` (default 0) in `src/apps_local/Shelf.cpp` leaves the
+Game Boy and Apple II off the shelf and out of the image. Four dev envs
+(`x4_plain`, `x4_quest`, `x4_pet`, `x4_both`) and four release envs
+(`gh_release_x4_plain`, `gh_release_x4_quest`, `gh_release_x4_pet`,
+`gh_release_x4_both`) extend CrossPlay's X4 envs, use `[crossretro] version`,
+and build in CI. `src/network/FirmwareBoardTag.h` gives them their own update
+files (`firmware-x4.bin`, `firmware-x4-pet.bin`, `firmware-x4-plain.bin`,
+`firmware-x4-both.bin`) so an X4 and an X4 Pro can never take each other's
+update.
+
+Text Adventure, BASIC and Reading Quest's card loading still need PSRAM; each
+stays on the shelf and shows "Not enough memory on this device yet" instead of
+crashing. X4 builds log internal free heap and the largest free internal block
+at boot and when a shelf app opens. Measured `firmware.bin` sizes against the
+8,323,072-byte slot:
+
+| Env | Image size | Slot |
+| --- | ---: | ---: |
+| x4_plain | 7,620,864 | 91.56% |
+| x4_quest | 7,832,752 | 94.11% |
+| x4_pet | 7,937,008 | 95.36% |
+| x4_both | 8,138,384 | 97.78% |
+
+All four envs build; none has been run on hardware.
+
+### The X4 edition, phase 2: memory (2026-12-15)
+
+`src/apps_local/AppMemory.h` is the shared allocation helper: PSRAM where a
+board has it, internal RAM otherwise, with a single-allocation ceiling (64KB
+on no-PSRAM devices, 16MB with PSRAM). It replaces the separate `bigAlloc`
+wrappers and allocator lambdas in Apple II, Game Boy, Text Adventure, BASIC
+and Reading Quest.
+
+BASIC gained an `Internal` memory profile selected automatically on the X4:
+programs are capped at 16KB, with matching smaller limits for variables,
+arrays, DATA, literal pool and tokens. `BasicActivity` allocates the program
+buffer from the active cap.
+
+Text Adventure's paged loader keeps only the story's dynamic memory in RAM and
+reads static and high memory through an 8-page, 1KB LRU cache over the card.
+Restart, checksum and compressed Quetzal restores read the original bytes from
+the story file instead of keeping a pristine copy. The X4 build also shrinks
+the transcript ring and evaluation stack so the interpreter fits internal
+RAM; autosave falls back to format 1 when its screen block does not fit the
+smaller scratch. The X4 Pro keeps the whole-story PSRAM path.
+
+Reading Quest streams its art and text packs from the card: only the art
+index (2.5KB) and text offset table (about 11KB) stay in RAM, and covers,
+icons and strings are read on demand into small reused buffers. PET needed no
+change: `SdBitmapPack` already draws in pieces and skips its PSRAM cache when
+there is no PSRAM.
+
+Host tests cover the allocation ceiling, BASIC's internal profile, paged
+Z-machine runs, restart from source, Quetzal restore including CMem, checksum
+verification and the Quest streaming index parsers. All four X4 envs and
+`x4pro` build; none has been run on hardware.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

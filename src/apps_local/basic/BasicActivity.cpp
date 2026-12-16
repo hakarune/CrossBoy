@@ -7,12 +7,9 @@
 #include <cstdio>
 #include <cstring>
 
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-#include <esp_heap_caps.h>
-#endif
-
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../../components/HeaderBackTapTarget.h"
+#include "../AppMemory.h"
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
@@ -82,19 +79,15 @@ BasicActivity::~BasicActivity() {
 void BasicActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
-  // Every interpreter allocation lands in PSRAM on the device, plain heap
-  // everywhere else. Set once; the hook outlives the activity, so the
-  // interpreter's destructor frees through the same route.
+  // X4 has no PSRAM: use the internal-RAM limits (16KB program, smaller
+  // variables, arrays, DATA and literal pool). Larger boards keep the PSRAM
+  // profile. The allocator hook outlives the activity, so the interpreter's
+  // destructor frees through the same route.
+  basic::setMemoryProfile(appmem::hasPsram() ? basic::MemoryProfile::Full : basic::MemoryProfile::Internal);
   static bool allocatorSet = false;
   if (!allocatorSet) {
     allocatorSet = true;
-    basic::setAllocator(
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-        [](size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); },
-        [](void* p) { heap_caps_free(p); });
-#else
-        [](size_t n) { return malloc(n); }, [](void* p) { free(p); });
-#endif
+    basic::setAllocator(appmem::alloc, appmem::release);
   }
   screen = Screen::Picker;
   scanFiles();
@@ -204,13 +197,14 @@ void BasicActivity::openEntry(const int index) {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
     // Read through the interpreter's own hook, so a 64KB program never
     // sits in internal DRAM. Freed through the same hook either way.
-    void* mem = basic::allocBytes(basic::kMaxProgramBytes + 1);
+    const size_t programLimit = basic::maxProgramBytes();
+    void* mem = basic::allocBytes(programLimit + 1);
     if (mem == nullptr) {
-      LOG_ERR(kTag, "OOM: %u program bytes", static_cast<unsigned>(basic::kMaxProgramBytes));
+      LOG_ERR(kTag, "OOM: %u program bytes", static_cast<unsigned>(programLimit));
       return;
     }
     char* text = static_cast<char*>(mem);
-    const size_t got = Storage.readFileToBuffer(e.path, text, basic::kMaxProgramBytes);
+    const size_t got = Storage.readFileToBuffer(e.path, text, programLimit);
     text[got] = '\0';
     if (got == 0) {
       LOG_ERR(kTag, "%s read as empty", e.path);

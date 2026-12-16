@@ -10,6 +10,7 @@
 #include "BasicInterpreter.h"
 #include "BasicPrograms.h"
 #include "BasicTerminal.h"
+#include "../../src/apps_local/AppMemory.h"
 
 static int checks = 0;
 static int failed = 0;
@@ -416,6 +417,41 @@ int main() {
     check(std::strcmp(buf, " 0") == 0, "formatNumber -0 has no sign", buf);
     basic::formatNumberBare(42.0, buf, sizeof(buf));
     check(std::strcmp(buf, "42") == 0, "formatNumberBare drops the sign column", buf);
+  }
+
+  // ---- shared app allocation helper, internal RAM only --------------------
+  {
+    check(!appmem::hasPsram(), "host tests exercise the no-PSRAM path");
+    check(appmem::deviceLimit() == appmem::kInternalLimit, "device limit is the internal ceiling");
+    check(appmem::limitFor(true) == appmem::kPsramLimit, "PSRAM ceiling is generous");
+    check(appmem::alloc(appmem::kInternalLimit + 1) == nullptr, "allocation above the ceiling is refused");
+    void* block = appmem::alloc(1024);
+    check(block != nullptr, "allocation under the ceiling succeeds");
+    appmem::release(block);
+    auto* zeroed = static_cast<uint8_t*>(appmem::calloc(64, 4));
+    check(zeroed != nullptr && zeroed[0] == 0 && zeroed[255] == 0, "calloc returns zeroed memory");
+    appmem::release(zeroed);
+    check(appmem::calloc(SIZE_MAX / 2, 4) == nullptr, "calloc refuses an overflowing size");
+  }
+
+  // ---- the internal-RAM profile (X4) --------------------------------------
+  {
+    basic::setMemoryProfile(basic::MemoryProfile::Internal);
+    check(basic::maxProgramBytes() == basic::kMaxProgramBytesInternal, "internal profile program cap");
+    check(basic::maxPoolBytes() == 16 * 1024, "internal profile pool cap");
+    check(basic::maxArrayElements() == 2048, "internal profile array cap");
+    check(run("10 PRINT \"OK\"\n") == "OK\nREADY.\n", "internal profile runs a program");
+    check(run("10 DIM A(100)\n20 A(100)=7\n30 PRINT A(100)\n") == " 7\nREADY.\n",
+          "internal profile keeps small arrays");
+    checkStatus("10 DIM A(2048)\n", Status::Error, 10, "OUT OF MEMORY");
+    for (int i = 0; i < basic::demoCount(); ++i) {
+      basic::Interpreter in;
+      basic::Terminal term;
+      in.setIo(&term);
+      check(in.load(basic::demoAt(i).source), "an internal-profile demo loads", basic::demoAt(i).name);
+    }
+    basic::setMemoryProfile(basic::MemoryProfile::Full);
+    check(basic::maxProgramBytes() == basic::kMaxProgramBytes, "full profile restored");
   }
 
   // ---- the built-in demos --------------------------------------------------

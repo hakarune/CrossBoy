@@ -11,6 +11,7 @@
 # test_save      Quetzal round trips, the V3 branch resume, the V5 store resume
 #                and the autosave wrapper that keeps a waiting read waiting
 # test_library   the shelf's filename filter, ordering and save stems
+# test_paged     paged story memory, cache reads, Quetzal restore from the source
 set -e
 cd "$(dirname "$0")"
 BUILD_DIR="${TMPDIR:-/tmp}/$(basename "${CXX:-c++}")-zmachine-tests-$(cd ../.. && pwd | cksum | cut -d" " -f1)"
@@ -25,8 +26,10 @@ FLAGS="-std=c++17 -O2 -Wall -Wextra -Werror -I$CORE -I."
 "$CC" $FLAGS test_opcodes.cpp "$CORE/ZMachine.cpp" -o "$BUILD_DIR/test_opcodes"
 "$CC" $FLAGS test_save.cpp "$CORE/ZMachine.cpp" -o "$BUILD_DIR/test_save"
 "$CC" $FLAGS test_library.cpp "$CORE/ZMachineLibrary.cpp" -o "$BUILD_DIR/test_library"
+"$CC" $FLAGS test_paged.cpp "$CORE/ZMachine.cpp" -o "$BUILD_DIR/test_paged"
 
 "$BUILD_DIR/test_text"
 "$BUILD_DIR/test_opcodes"
 "$BUILD_DIR/test_save"
 "$BUILD_DIR/test_library"
+"$BUILD_DIR/test_paged"

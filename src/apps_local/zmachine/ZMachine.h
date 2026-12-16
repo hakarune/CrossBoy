@@ -2,9 +2,10 @@
 
 // A Z-machine interpreter core for Infocom-style story files, versions 3, 5
 // and 8, written for CrossRetro from the Z-Machine Standards Document 1.1.
-// Freestanding: no Arduino, no renderer, no SD card. The Activity
-// supplies the story bytes, PSRAM scratch and a save file door; the host tests
-// supply the same things from memory.
+// Freestanding: no Arduino, no renderer, no SD card. The Activity supplies
+// either the whole story in memory or a paged story source plus a save scratch
+// block and a save file door; the host tests supply the same things from
+// memory.
 //
 // The core runs until it needs a line or a character, so one e-ink repaint
 // happens per turn rather than per character. The transcript, the upper window
@@ -34,17 +35,44 @@ struct SaveHost {
   virtual bool readSave(uint8_t* data, size_t capacity, size_t& size, bool automatic) = 0;
 };
 
+// Original story bytes for the paged mode: dynamic memory lives in RAM and the
+// rest is read through a small page cache. Restart and Quetzal restore read
+// the original bytes from this source instead of keeping a second copy.
+struct StorySource {
+  virtual ~StorySource() = default;
+  virtual uint32_t size() const = 0;
+  virtual bool read(uint32_t offset, uint8_t* out, size_t length) = 0;
+};
+
+struct StoryPageCache {
+  static constexpr size_t kPageSize = 1024;
+  static constexpr size_t kPageCount = 8;
+  uint32_t tags[kPageCount];
+  uint32_t stamps[kPageCount];
+  uint8_t data[kPageCount][kPageSize];
+};
+
 class Machine {
  public:
   // A Z-machine stack is bounded in practice; these are generous for story
   // files that are not deliberately pathological. The per-frame evaluation
   // stack is what push/pull uses.
   static constexpr int kMaxFrames = 32;
+#if defined(CROSSRETRO_EDITION_X4) && CROSSRETRO_EDITION_X4
+  // The X4 keeps the interpreter in internal RAM; the smaller evaluation stack
+  // and transcript ring leave room for dynamic memory and a save scratch block.
+  static constexpr int kMaxEval = 128;
+  static constexpr int kMaxLocals = 15;
+  static constexpr int kUpperRows = 24;
+  static constexpr int kUpperCols = 80;
+  static constexpr size_t kTranscriptCap = 8192;
+#else
   static constexpr int kMaxEval = 256;
   static constexpr int kMaxLocals = 15;
   static constexpr int kUpperRows = 24;
   static constexpr int kUpperCols = 80;
   static constexpr size_t kTranscriptCap = 24576;
+#endif
 
   Machine();
   ~Machine();
@@ -57,13 +85,18 @@ class Machine {
   // `saveScratch` is where SAVE writes its image before handing it to `host`.
   bool load(uint8_t* story, size_t size, uint8_t* pristine, size_t pristineCapacity, uint8_t* saveScratch,
             size_t saveScratchCapacity, SaveHost* host);
+  // Paged mode for devices without PSRAM: `dynamicMemory` holds only bytes
+  // [0, staticBase) and `source` supplies the rest plus the original bytes for
+  // restart/restore. The buffers stay owned by the caller.
+  bool loadPaged(StorySource* source, StoryPageCache* cache, uint8_t* dynamicMemory, size_t dynamicCapacity,
+                 uint8_t* saveScratch, size_t saveScratchCapacity, SaveHost* host);
   void unload();
 
   RunStatus run(uint32_t maxSteps = 300000);
   RunStatus submitLine(const char* line);
   RunStatus submitChar(char character);
 
-  bool loaded() const { return story_ != nullptr; }
+  bool loaded() const { return story_ != nullptr || source_ != nullptr; }
   int version() const { return version_; }
   RunStatus status() const { return status_; }
   const char* lastError() const { return error_; }
@@ -124,6 +157,11 @@ class Machine {
   uint16_t read16(uint32_t address) const;
   void write8(uint32_t address, uint8_t value);
   void write16(uint32_t address, uint16_t value);
+  uint8_t readSourceByte(uint32_t address) const;
+  uint8_t originalByte(uint32_t address) const;
+  bool matchesBytes(uint32_t address, const uint8_t* bytes, size_t length) const;
+  const uint8_t* dynamicBytes() const;
+  uint8_t* dynamicBytesMutable();
   bool inDynamic(uint32_t address) const;
   void storeVar(int variable, uint16_t value);
   uint16_t loadVariable(int variable);
@@ -191,6 +229,11 @@ class Machine {
 
   // --- story ---------------------------------------------------------------
   uint8_t* story_ = nullptr;
+  StorySource* source_ = nullptr;
+  StoryPageCache* pageCache_ = nullptr;
+  uint8_t* dynamic_ = nullptr;
+  size_t dynamicCapacity_ = 0;
+  mutable uint32_t cacheClock_ = 0;
   size_t storySize_ = 0;
   uint8_t* pristine_ = nullptr;
   size_t pristineCapacity_ = 0;
@@ -207,7 +250,6 @@ class Machine {
   uint32_t abbreviationsAddress_ = 0;
 
   Frame frames_[kMaxFrames];
-  Frame restoreFrames_[kMaxFrames];
   int frameCount_ = 0;
   Window window_ = Window::Lower;
   int upperHeight_ = 0;
