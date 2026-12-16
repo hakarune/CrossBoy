@@ -521,3 +521,7 @@ wallfind = image
 
 # ARTILLERY, 2026-12-16. A wheeled cannon, hand-spliced into ToyboxIcons.h as
 # icon_artillery_32 (drawn for CrossRetro, no SVG source).
+
+# SHOGI, 2026-12-16. A shogi piece, the pentagon with the king's mark,
+# hand-spliced into ToyboxIcons.h as icon_shogi_32 (drawn for CrossRetro, no
+# SVG source).

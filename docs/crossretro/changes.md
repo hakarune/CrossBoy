@@ -151,6 +151,17 @@ run now; most of the rest need files, HP's string INPUT, statement modifiers
 or a fix to a misprint in the scan. `host-tests/basic` (165 checks) and
 `host-tests/apple2` cover the new rules and the folder paths.
 
+### Shogi (2026-12-16)
+
+A new game: **Shogi**, Japanese chess on the 9x9 board, with drops, promotion
+and every standard restriction (nifu, uchifuzume, dead squares). Against the
+device at EASY, NORMAL or HARD, or two players passing it, with the board turned
+to whoever moves. Pieces are pentagons with a Latin letter. See
+[docs/apps/shogi.md](../apps/shogi.md). `host-tests/shogi` checks the rules
+against the published move counts from the opening (719,731 at four plies), the
+drop rules, the save, and that each level beats the one below; the UI suite
+checks the board's taps in both orientations. It costs about 22 KB of flash.
+
 ### Page buttons on the emulator lists, and BASIC removed (2026-12-16)
 
 The Game Boy, Apple II and Text Adventure lists show **< PREV** and **NEXT >**

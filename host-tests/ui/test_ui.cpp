@@ -48,6 +48,7 @@
 #include "../../src/apps_local/murdle/MurdleText.h"
 #include "../../src/apps_local/notes/NotesScreens.h"
 #include "../../src/apps_local/othello/OthelloScreens.h"
+#include "../../src/apps_local/shogi/ShogiScreens.h"
 #include "../../src/apps_local/picross/PicrossScreens.h"
 #include "../../src/apps_local/player/PlayerAvatar.h"
 #include "../../src/apps_local/player/PlayerScreen.h"
@@ -19284,6 +19285,197 @@ void interceptChoicesCarryTheirIndex() {
   }
 }
 
+// --- Shogi ------------------------------------------------------------------
+
+bool shogiRectInside(const fui::Rect& r, const fui::DeviceContext& ctx) {
+  return r.x >= 0 && r.y >= 0 && r.right() <= ctx.width && r.bottom() <= ctx.height;
+}
+
+fui::Rect shogiFramed(const fui::Rect& board) {
+  return fui::makeRect(static_cast<int16_t>(board.x - toybox::kFrame), static_cast<int16_t>(board.y - toybox::kFrame),
+                       static_cast<int16_t>(board.width + toybox::kFrame * 2),
+                       static_cast<int16_t>(board.height + toybox::kFrame * 2));
+}
+
+bool shogiApart(const fui::Rect& a, const fui::Rect& b) {
+  return !(a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom());
+}
+
+void shogiEveryScreenHasItsChevron() {
+  shogi::State state;
+  shogi::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const shogiui::View views[] = {shogiui::View::Menu, shogiui::View::Board, shogiui::View::HowTo,
+                                 shogiui::View::Result};
+  for (const auto& ctx : devices) {
+    for (const auto view : views) {
+      for (int page = 0; page < (view == shogiui::View::HowTo ? shogiui::kHowToPages : 1); ++page) {
+        Rendered out;
+        shogiui::Model model;
+        model.state = &state;
+        model.view = view;
+        model.howToPage = page;
+        model.awaitingTap = view == shogiui::View::Board;
+        buildOn<shogiui::Model, shogiui::build>(out, ctx, model);
+        CHECK(chevronRoutes(out, shogiui::ActionBack));
+        CHECK(!out.interactions.overflowed());
+      }
+    }
+  }
+}
+
+// The board, the two hands and the pill each have their own ground, on the
+// panel, in both orientations, and the squares are big enough for a finger.
+void shogiTheBoardScreenFitsBothWays() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    const shogiui::Layout l = shogiui::layoutFor(ctx);
+    const fui::Rect framed = shogiFramed(l.board);
+    CHECK(l.board.width == l.board.height && l.board.width % shogi::kSide == 0);
+    // 48px squares in portrait; landscape trades some for the column beside.
+    CHECK(l.board.width / shogi::kSide >= (ctx.width > ctx.height ? 36 : 46));
+    CHECK(framed.y >= toybox::kBodyTop - toybox::kFrame);
+    for (const fui::Rect& r : {framed, l.theirHand, l.yourHand, l.bar}) CHECK(shogiRectInside(r, ctx));
+    CHECK(shogiApart(framed, l.theirHand) && shogiApart(framed, l.yourHand) && shogiApart(framed, l.bar));
+    CHECK(shogiApart(l.theirHand, l.yourHand) && shogiApart(l.yourHand, l.bar) && shogiApart(l.theirHand, l.bar));
+    CHECK(l.theirHand.width / shogi::kHandKinds >= 48);
+  }
+}
+
+// Eighty-one squares ride on one registered rect, from either seat: the square
+// a tap means must be the square drawn there.
+void shogiTheSquareYouTapIsTheSquareDrawn() {
+  shogi::State state;
+  shogi::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    for (const uint8_t viewer : {shogi::kBlack, shogi::kWhite}) {
+      Rendered out;
+      shogiui::Model model;
+      model.state = &state;
+      model.view = shogiui::View::Board;
+      model.viewer = viewer;
+      model.awaitingTap = true;
+      buildOn<shogiui::Model, shogiui::build>(out, ctx, model);
+      for (int square = 0; square < shogi::kSquares; ++square) {
+        const fui::Rect r = shogiui::squareRect(ctx, square, viewer);
+        const int probes[5][2] = {{r.x, r.y},
+                                  {r.x + r.width - 1, r.y},
+                                  {r.x, r.y + r.height - 1},
+                                  {r.x + r.width - 1, r.y + r.height - 1},
+                                  {r.x + r.width / 2, r.y + r.height / 2}};
+        for (const auto& p : probes) {
+          CHECK(shogiui::squareAt(ctx, p[0], p[1], viewer) == square);
+          CHECK(out.tap(p[0], p[1]).action == shogiui::ActionBoard);
+        }
+      }
+      // Your own king is nearest you.
+      const fui::Rect king = shogiui::squareRect(ctx, shogi::kingSquare(state.game, viewer), viewer);
+      CHECK(king.y > shogiui::boardRect(ctx).y + shogiui::boardRect(ctx).height / 2);
+      const fui::Rect board = shogiui::boardRect(ctx);
+      CHECK(shogiui::squareAt(ctx, board.x - 1, board.y, viewer) == shogi::kNoSquare);
+      CHECK(shogiui::squareAt(ctx, board.right(), board.bottom(), viewer) == shogi::kNoSquare);
+    }
+  }
+}
+
+// Only your own hand takes taps, one slot per kind you hold, and only on your
+// turn; the device's turn takes nothing and says THINKING.
+void shogiOnlyYourHandIsTappable() {
+  shogi::State state;
+  shogi::start(state.game);
+  state.game.hand[shogi::kBlack][shogi::kPawn] = 2;
+  state.game.hand[shogi::kBlack][shogi::kRook] = 1;
+  state.game.hand[shogi::kWhite][shogi::kGold] = 1;
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    Rendered out;
+    shogiui::Model model;
+    model.state = &state;
+    model.view = shogiui::View::Board;
+    model.viewer = shogi::kBlack;
+    model.awaitingTap = true;
+    buildOn<shogiui::Model, shogiui::build>(out, ctx, model);
+    const shogiui::Layout l = shogiui::layoutFor(ctx);
+    int slots = 0;
+    bool pawn = false;
+    bool rook = false;
+    for (size_t i = 0; i < out.interactions.count(); ++i) {
+      const auto& hit = out.interactions.data()[i];
+      if (hit.action != shogiui::ActionHand) continue;
+      ++slots;
+      pawn = pawn || hit.value == shogi::kPawn;
+      rook = rook || hit.value == shogi::kRook;
+      CHECK(hit.rect.y >= l.yourHand.y && hit.rect.bottom() <= l.yourHand.bottom());
+      CHECK(out.tap(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2).value == hit.value);
+    }
+    CHECK(slots == 2 && pawn && rook);
+
+    Rendered waiting;
+    model.awaitingTap = false;
+    buildOn<shogiui::Model, shogiui::build>(waiting, ctx, model);
+    CHECK(!waiting.has(shogiui::ActionBoard));
+    CHECK(!waiting.has(shogiui::ActionHand));
+    CHECK(drewText(waiting, "THINKING"));
+  }
+}
+
+void shogiPromotionAsksBothWays() {
+  shogi::State state;
+  shogi::start(state.game);
+  Rendered out;
+  shogiui::Model model;
+  model.state = &state;
+  model.view = shogiui::View::Board;
+  model.askPromote = true;
+  buildOn<shogiui::Model, shogiui::build>(out, device(), model);
+  bool promote = false;
+  bool keep = false;
+  for (size_t i = 0; i < out.interactions.count(); ++i) {
+    const auto& hit = out.interactions.data()[i];
+    if (hit.action != shogiui::ActionPromote) continue;
+    promote = promote || hit.value == 1;
+    keep = keep || hit.value == 0;
+  }
+  CHECK(promote && keep);
+  CHECK(drewText(out, "PROMOTE") && drewText(out, "KEEP"));
+  CHECK(!out.has(shogiui::ActionBoard));
+}
+
+void shogiMenuRowsGoWhereTheySay() {
+  shogi::State state;
+  shogi::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    Rendered out;
+    shogiui::Model model;
+    model.state = &state;
+    buildOn<shogiui::Model, shogiui::build>(out, ctx, model);
+    int rows = 0;
+    for (size_t i = 0; i < out.interactions.count(); ++i) {
+      const auto& hit = out.interactions.data()[i];
+      if (hit.action != shogiui::ActionMenuRow) continue;
+      CHECK(out.tap(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2).value == hit.value);
+      ++rows;
+    }
+    CHECK(rows == static_cast<int>(shogiui::MenuRow::Count));
+  }
+}
+
+void shogiHeadlineIsFromThePlayersSide() {
+  shogi::State state;
+  shogi::start(state.game);
+  state.game.outcome = shogi::Outcome::WhiteWins;
+  state.human = shogi::kWhite;
+  CHECK(std::strcmp(shogiui::headline(state, false), "YOU WIN") == 0);
+  state.human = shogi::kBlack;
+  CHECK(std::strcmp(shogiui::headline(state, false), "THE DEVICE WINS") == 0);
+  state.twoPlayers = true;
+  CHECK(std::strcmp(shogiui::headline(state, false), "WHITE WINS") == 0);
+  state.game.outcome = shogi::Outcome::Draw;
+  CHECK(std::strcmp(shogiui::headline(state, true), "A DRAW") == 0);
+}
+
 }  // namespace crossnexttest
 #include "flashcards_ui.inc"
 #include "freecell_ui.inc"
@@ -20114,6 +20306,13 @@ int main() {
   crossnexttest::othelloTheSquareYouTapIsTheSquareDrawn();
   crossnexttest::othelloTheBoardIsDeadOnTheDevicesTurn();
   crossnexttest::othelloHeadlineIsFromThePlayersSide();
+  crossnexttest::shogiEveryScreenHasItsChevron();
+  crossnexttest::shogiTheBoardScreenFitsBothWays();
+  crossnexttest::shogiTheSquareYouTapIsTheSquareDrawn();
+  crossnexttest::shogiOnlyYourHandIsTappable();
+  crossnexttest::shogiPromotionAsksBothWays();
+  crossnexttest::shogiMenuRowsGoWhereTheySay();
+  crossnexttest::shogiHeadlineIsFromThePlayersSide();
   crossnexttest::interceptEveryScreenHasItsChevron();
   crossnexttest::interceptChoicesCarryTheirIndex();
 
