@@ -258,6 +258,34 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Artillery (2026-12-16)
+
+A clean-room standalone cannon duel on the games shelf, appended last so no row
+above it moved. It is landscape on both X4 panels (800x480, 56px band), with
+the battlefield above a control strip holding the turn, angle, powder, a wind
+arrow with its numeric strength, and five large buttons: ANGLE -, ANGLE +,
+POWDER -, POWDER + and FIRE.
+
+- **Controls:** touch taps work on every button. The X4 buttons map Up/Down to
+  angle, Left/Right to powder and Confirm to fire; Back leaves the screen or
+  menu. The menu and HOW TO PLAY pages also move with the physical Up/Down and
+  Confirm keys, so the X4 needs no touch. X4 Pro side keys step angle and its
+  touch screen carries the rest.
+- **Rules:** angle moves 5 to 85 degrees and powder 5 to 100 in steps of 5.
+  Wind is signed -8 to +8, drawn as an arrow whose head points the way the
+  shot is pushed, with the number beside it. Wind is rolled when a turn starts
+  and never changes in flight. Every shot's arc is kept, newest twelve shots,
+  and castles need three hits to be destroyed. One-player faces EASY, NORMAL
+  or HARD; TWO PLAYERS is pass and play on the same device.
+- **Clean room:** the app follows the description of the 1989 Mac shareware
+  game (turn-based duel, angle and powder controls, wind by turn, persistent
+  shot arcs, three difficulties, two players, multi-hit castles). No binary,
+  art, text or code from the original is included.
+- **Code:** `src/apps_local/artillery/` (`ArtilleryCore` freestanding rules,
+  `ArtilleryScreens` freestanding builders, thin `ArtilleryActivity`),
+  `host-tests/artillery/` for the rules and CPU aim, and screen renders in
+  `host-tests/ui/`. Not yet run on hardware.
+
 ### The Controllers screen (2026-12-08)
 
 PLAN.md item 5's app side, closed. What it does and the three decisions in it:

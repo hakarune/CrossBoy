@@ -25,7 +25,7 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
 | **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **36 games and 13 apps**, nine of the games
+Between them the shelf holds **37 games and 13 apps**, ten of the games
 CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
@@ -290,6 +290,7 @@ leaving this page.
 | **Mahjong Solitaire** | Match free pairs off a stacked layout. Every deal can be cleared.       |
 | **FreeCell**     | The Windows patience, with its numbered deals: deal 1 is deal 1.             |
 | **Train Tracks** | Connect the two stations with a single continuous set of train tracks that matches every edge count. |
+| **Artillery** | A turn-based cannon duel: set angle and powder, mind the wind, and take three hits to topple the enemy castle. |
 | **Text Adventure** | Infocom-style Z-machine stories from `/Games/ZMachine/`: .z3, .z5, .z8 and .dat, with saves beside them. |
 | **BASIC** | A 1970s-style BASIC interpreter: line numbers, GOSUB, FOR/NEXT and the rest, running your own .bas programs from `/Games/BASIC/` or the built-in demos, on a 40-column terminal. |
 

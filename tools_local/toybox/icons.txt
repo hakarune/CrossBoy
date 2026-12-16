@@ -524,3 +524,6 @@ basic       = ../../../../../../tools_local/toybox/custom/basic
 # into ToyboxIcons.h by hand at 32px (ImageMagick, gen_icons.py's packing), like
 # readingstats; a straight regeneration from this line makes the same shape.
 wallfind = image
+
+# ARTILLERY, 2026-12-16. A wheeled cannon, hand-spliced into ToyboxIcons.h as
+# icon_artillery_32 (drawn for CrossRetro, no SVG source).
