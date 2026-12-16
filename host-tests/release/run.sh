@@ -1009,8 +1009,16 @@ EOF
   # going out together, so by the time CI runs, the newest tag IS this version
   # -- and comparing the notes against themselves skipped the gate in the only
   # run that could have caught anything.
+  # And OLDER than it. CrossRetro (FORK CHANGE) tags its own releases from
+  # v1.17 up in the same tree, and these are CrossPlay's notes at 1.16.3: the
+  # newest tag of all became v1.18.0, whose copy of these notes is these notes,
+  # and the gate failed the v1.18.0 tag's own run. A later tag is never the
+  # previous release.
   PREV_TAG="$(git -C "$ROOT" tag --list --sort=-v:refname |
-    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "v$NOTES_VERSION" | head -1)"
+    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "v$NOTES_VERSION" |
+    while read -r t; do
+      [ "$(printf '%s\n' "$t" "v$NOTES_VERSION" | sort -V | head -1)" = "$t" ] && { echo "$t"; break; }
+    done)"
   if [ -z "$PREV_TAG" ]; then
     skip "no previous tag to compare the notes against"
   elif ! git -C "$ROOT" cat-file -e "$PREV_TAG:docs/release-body.md" 2>/dev/null &&
