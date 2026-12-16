@@ -39,6 +39,7 @@
 #if !CROSSRETRO_EDITION_X4
 #include "apple2/Apple2Activity.h"
 #endif
+#include "artillery/ArtilleryActivity.h"
 #include "battleship/BattleshipActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
@@ -165,6 +166,8 @@ constexpr shelf::Item kGames[] = {
     {"MAHJONG SOLITAIRE", &icon_mahjongsol_32, &MahjongSolitaireActivity::create},
     {"FREECELL", &icon_freecell_32, &FreeCellActivity::create},
     {"TRAIN TRACKS", &icon_traintracks_32, &TrainTracksActivity::create},
+    // CrossRetro's own. Appended.
+    {"ARTILLERY", &icon_artillery_32, &ArtilleryActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

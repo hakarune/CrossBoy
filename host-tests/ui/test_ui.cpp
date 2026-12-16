@@ -21,6 +21,7 @@
 #include "../../src/apps_local/ShelfScreen.h"
 #include "../../src/apps_local/ShelfView.h"
 #include "../../src/apps_local/article/ArticleScreens.h"
+#include "../../src/apps_local/artillery/ArtilleryScreens.h"
 #include "../../src/apps_local/battleship/BattleshipScreens.h"
 #include "../../src/apps_local/checkers/CheckersScreens.h"
 #include "../../src/apps_local/chess/ChessScreens.h"
@@ -19408,7 +19409,226 @@ void theCardFollowsTheSelection() {
 
 }  // namespace homestylestest
 
+
+// --- Artillery -------------------------------------------------------------
+//
+// The cannon duel is landscape on both X4 panels. These renders cover all four
+// screens, the five game buttons and the disabled state on the computer's turn.
+
+fui::DeviceContext artilleryDevice() {
+  fui::DeviceContext ctx;
+  ctx.width = 800;
+  ctx.height = 480;
+  ctx.hasTouch = true;
+  ctx.hasButtons = true;
+  return ctx;
+}
+
+toybox::Screen artilleryScreen(toybox::Frame& frame, fui::ThemeTokens& tokens) {
+  tokens = toybox::themeTokens();
+  tokens.headerHeight = artilleryui::kHeaderBand;
+  return toybox::Screen(frame, tokens);
+}
+
+int actionCount(const Rendered& out, const fui::ActionId action) {
+  int n = 0;
+  for (size_t i = 0; i < out.interactions.count(); ++i) {
+    if (out.interactions.data()[i].action == action) ++n;
+  }
+  return n;
+}
+
+void artilleryScreens() {
+  const fui::DeviceContext ctx = artilleryDevice();
+  const fui::InputSnapshot noInput{};
+
+  {
+    Rendered menu;
+    {
+      toybox::Frame frame(menu.target, ctx, noInput, menu.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::MenuModel model;
+      model.selected = 1;
+      model.difficulty = artillery::Difficulty::Hard;
+      artilleryui::buildMenu(screen, model);
+    }
+    CHECK(menu.target.drew("ARTILLERY"));
+    CHECK(menu.target.drew("PLAY COMPUTER"));
+    CHECK(menu.target.drew("DIFFICULTY"));
+    CHECK(menu.target.drew("HARD"));
+    CHECK(menu.target.drew("TWO PLAYERS"));
+    CHECK(menu.target.drew("HOW TO PLAY"));
+    CHECK(menu.target.drew("THREE HITS DESTROY A CASTLE. MIND THE WIND."));
+    CHECK(actionCount(menu, artilleryui::ActionMenuRow) == 4);
+    CHECK(bandRectOf(menu.target).height == artilleryui::kHeaderBand);
+  }
+
+  {
+    Rendered howto;
+    for (int page = 0; page < artilleryui::howToPages(); ++page) {
+      toybox::Frame frame(howto.target, ctx, noInput, howto.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::HowToModel model;
+      model.page = page;
+      artilleryui::buildHowTo(screen, model);
+    }
+    CHECK(howto.target.drew("HOW TO PLAY"));
+    CHECK(howto.target.drew("GOT IT"));
+    CHECK(howto.target.drew("3/3"));
+    CHECK(actionCount(howto, artilleryui::ActionHowToNext) == 1);
+  }
+
+  artillery::Game game{};
+  artillery::start(game, artillery::Mode::Solo, artillery::Difficulty::Normal, 1234);
+  game.wind = 0;
+  {
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &game;
+      artilleryui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("ARTILLERY"));
+    CHECK(board.target.drew("CPU NORMAL"));
+    CHECK(board.target.drew("YOUR TURN"));
+    CHECK(board.target.drew("ANGLE 45"));
+    CHECK(board.target.drew("POWDER 60"));
+    CHECK(board.target.drew("WIND"));
+    CHECK(board.target.drew("0"));
+    CHECK(board.target.drew("ANGLE -"));
+    CHECK(board.target.drew("ANGLE +"));
+    CHECK(board.target.drew("POWDER -"));
+    CHECK(board.target.drew("POWDER +"));
+    CHECK(board.target.drew("FIRE"));
+    CHECK(actionCount(board, artilleryui::ActionGame) == 5);
+    CHECK(bandRectOf(board.target).height == artilleryui::kHeaderBand);
+    for (int i = 0; i < static_cast<int>(artilleryui::GameButton::Count); ++i) {
+      const fui::Rect r = artilleryui::gameButtonRect(ctx, i);
+      const fui::ActionEvent event = board.tap(r.x + r.width / 2, r.y + r.height / 2);
+      CHECK(event.action == artilleryui::ActionGame);
+      CHECK(event.value == i);
+    }
+  }
+
+  // The angle-down button is disabled at the minimum, and so registers no hit.
+  {
+    game.angle[0] = artillery::kMinAngle;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &game;
+      artilleryui::buildBoard(screen, model);
+    }
+    CHECK(actionCount(board, artilleryui::ActionGame) == 4);
+    const fui::Rect r = artilleryui::gameButtonRect(ctx, static_cast<int>(artilleryui::GameButton::AngleDown));
+    CHECK(!board.tap(r.x + r.width / 2, r.y + r.height / 2));
+    game.angle[0] = artillery::kDefaultAngle;
+  }
+
+  // On the computer's turn every game button is off, and the status says so.
+  {
+    game.turn = artillery::Side::Right;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &game;
+      artilleryui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("CPU THINKING"));
+    CHECK(actionCount(board, artilleryui::ActionGame) == 0);
+    game.turn = artillery::Side::Left;
+  }
+
+  // A hit banner, the three-hit castle, and a wind arrow that points the way
+  // the wind blows.
+  {
+    game.wind = 0;
+    CHECK(artillery::fire(game));
+    CHECK(game.hp[1] == artillery::kCastleHp - 1);
+    game.wind = 5;
+    Rendered positive;
+    {
+      toybox::Frame frame(positive.target, ctx, noInput, positive.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &game;
+      artilleryui::buildBoard(screen, model);
+    }
+    CHECK(positive.target.drew("YOU HIT! CASTLE 2/3"));
+    CHECK(positive.target.drew("CPU THINKING"));
+    CHECK(positive.target.drew("5"));
+    CHECK(!positive.target.triangles.empty());
+    bool rightward = false;
+    for (const auto& tri : positive.target.triangles) {
+      if (tri.a.x > tri.b.x && tri.a.x > tri.c.x) rightward = true;
+    }
+    CHECK(rightward);
+  }
+  {
+    game.wind = -5;
+    Rendered negative;
+    {
+      toybox::Frame frame(negative.target, ctx, noInput, negative.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &game;
+      artilleryui::buildBoard(screen, model);
+    }
+    bool leftward = false;
+    for (const auto& tri : negative.target.triangles) {
+      if (tri.a.x < tri.b.x && tri.a.x < tri.c.x) leftward = true;
+    }
+    CHECK(leftward);
+  }
+
+  // Build a finished two-player game: player 1 hits three times and wins.
+  artillery::Game done{};
+  artillery::start(done, artillery::Mode::TwoPlayer, artillery::Difficulty::Normal, 77);
+  done.angle[0] = done.angle[1] = 45;
+  done.powder[0] = done.powder[1] = 60;
+  for (int shot = 0; shot < 5; ++shot) {
+    done.wind = 0;
+    CHECK(artillery::fire(done));
+  }
+  CHECK(done.over);
+  CHECK(done.winner == artillery::Side::Left);
+  {
+    Rendered result;
+    {
+      toybox::Frame frame(result.target, ctx, noInput, result.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::ResultModel model;
+      model.game = &done;
+      artilleryui::buildResult(screen, model);
+    }
+    CHECK(result.target.drew("PLAYER 1 WINS"));
+    CHECK(result.target.drew("CASTLE DESTROYED"));
+    CHECK(result.target.drew("TWO PLAYERS"));
+    CHECK(result.target.drew("PLAYER 1: 3 SHOTS, 3 HITS"));
+    CHECK(result.target.drew("PLAYER 2: 2 SHOTS, 2 HITS"));
+    CHECK(result.target.drew("PLAY AGAIN"));
+    CHECK(result.target.drew("DONE"));
+    CHECK(actionCount(result, artilleryui::ActionAgain) == 1);
+    CHECK(actionCount(result, artilleryui::ActionDone) == 1);
+  }
+}
+
 int main() {
+  artilleryScreens();
   homestylestest::everyDockItemOpensItsMenuIndexInEveryStyle();
   homestylestest::theCardOpensTheBookOnItAndTheArrowsStep();
   homestylestest::theBookshelfShowsSixCoversWithTheirProgress();
