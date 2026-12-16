@@ -37,10 +37,24 @@ class Terminal final : public BasicIo {
   // Cursor column, 0-based, within the current line.
   int col() const { return curLen_; }
 
+  // CHAIN: the host reads the named program off storage; null means it is
+  // not there. A plain function pointer plus context, per the interpreter's
+  // no-std::function rule. The returned buffer belongs to the interpreter.
+  using ChainFn = const char* (*)(void* ctx, const char* name);
+  void setChainSource(ChainFn fn, void* ctx) {
+    chainFn_ = fn;
+    chainCtx_ = ctx;
+  }
+  const char* chainProgram(const char* name) override {
+    return chainFn_ != nullptr ? chainFn_(chainCtx_, name) : nullptr;
+  }
+
  private:
   void commit();
   void put(char c);
 
+  ChainFn chainFn_ = nullptr;
+  void* chainCtx_ = nullptr;
   char lines_[kLines][kCols + 1];
   int head_ = 0;  // ring index of the oldest retained line
   int lineCount_ = 0;

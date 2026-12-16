@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Memory.h>
+#include <esp_random.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -738,6 +739,25 @@ void ChessActivity::playEngineMove() {
   // task. The repaint it asks for is still in flight when the search starts,
   // so deferring by a pass moved the race rather than closing it.
   chess::Position scratch = position;
+  // FORK CHANGE (CrossRetro): EASY mostly plays a random legal move. Searching
+  // one ply, which is all EASY used to do, still never misses a free piece,
+  // and a six-year-old lost every game to it. One move in four it still looks,
+  // so leaving the queen hanging is punished sometimes, not always.
+  // legalMoves is already this position's: applyMove refreshes it under the
+  // render lock, and regenerating it here would race the render task.
+  if (level == 0 && esp_random() % 4 != 0) {
+    if (legalMoves.count > 0) {
+      const chess::Move pick = legalMoves.moves[esp_random() % static_cast<uint32_t>(legalMoves.count)];
+      applyMove(pick);
+      if (gameOver) {
+        Storage.remove(kSavePath);
+      } else {
+        saveGame();
+      }
+      requestUpdate();
+      return;
+    }
+  }
   const chess::SearchResult result = chess::search(scratch, kDepthForLevel[level], searchBuffers, kNodeBudget);
   LOG_DBG("CHESS", "engine: %u nodes, score %d%s", static_cast<unsigned>(result.nodes), result.score,
           result.budgetExhausted ? " (budget hit)" : "");

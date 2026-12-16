@@ -79,4 +79,84 @@ inline bool chooseMove(const Game& game, Move& out) {
   return true;
 }
 
+// FORK CHANGE (CrossRetro): three strengths. NORMAL is chooseMove above, with
+// its ties broken by the die so it does not play one game forever. EASY plays
+// any legal move: the rules still make it take when it must, so it captures,
+// but it walks into every capture of yours. HARD looks four plies ahead.
+// The die is the caller's, so a seeded replay reproduces a game.
+enum class Level : uint8_t { Easy = 0, Normal, Hard, Count_ };
+
+inline const char* levelLabel(const Level level) {
+  switch (level) {
+    case Level::Easy:
+      return "EASY";
+    case Level::Normal:
+      return "NORMAL";
+    default:
+      return "HARD";
+  }
+}
+
+inline uint32_t rollDie(uint32_t& state) {
+  if (state == 0) state = 0x9E3779B9u;
+  state ^= state << 13;
+  state ^= state >> 17;
+  state ^= state << 5;
+  return state;
+}
+
+constexpr int kHardDepth = 4;
+constexpr int kDecided = 1000;
+
+// Minimax on material from `seat`'s side, `depth` plies down.
+inline int searchScore(const Game& game, const uint8_t seat, const int depth) {
+  const Outcome result = outcome(game);
+  if (result != Outcome::Running) {
+    if (result == Outcome::Draw) return 0;
+    const bool lightWon = result == Outcome::LightWins;
+    return (lightWon == (seat == kLight)) ? kDecided + depth : -kDecided - depth;
+  }
+  Move list[kMaxMoves];
+  const int count = moves(game, list);
+  if (count == 0) return game.turn == seat ? -kDecided - depth : kDecided + depth;
+  if (depth == 0) return material(game, seat);
+  const bool mine = game.turn == seat;
+  int best = mine ? -kDecided * 4 : kDecided * 4;
+  for (int i = 0; i < count; ++i) {
+    Game trial = game;
+    if (!play(trial, list[i])) continue;
+    const int score = searchScore(trial, seat, depth - 1);
+    if (mine ? score > best : score < best) best = score;
+  }
+  return best;
+}
+
+inline bool chooseMove(const Game& game, const Level level, uint32_t& dice, Move& out) {
+  Move list[kMaxMoves];
+  const int count = moves(game, list);
+  if (count == 0) return false;
+  if (level == Level::Easy) {
+    out = list[rollDie(dice) % static_cast<uint32_t>(count)];
+    return true;
+  }
+
+  const uint8_t seat = game.turn;
+  int tied[kMaxMoves];
+  int tiedCount = 0;
+  int bestScore = 0;
+  for (int i = 0; i < count; ++i) {
+    Game trial = game;
+    if (!play(trial, list[i])) continue;
+    const int score = level == Level::Hard ? searchScore(trial, seat, kHardDepth - 1) : worstReply(trial, seat);
+    if (tiedCount == 0 || score > bestScore) {
+      bestScore = score;
+      tiedCount = 0;
+    }
+    if (score == bestScore) tied[tiedCount++] = i;
+  }
+  if (tiedCount == 0) return false;
+  out = list[tied[rollDie(dice) % static_cast<uint32_t>(tiedCount)]];
+  return true;
+}
+
 }  // namespace checkers

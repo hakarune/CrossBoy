@@ -3,6 +3,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <esp_random.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -25,7 +26,10 @@ void ConnectFourActivity::onEnter() {
   toybox::ensureFonts(renderer);
   screen = c4::Screen::Menu;
   menuSelected = -1;
+  passAndPlay = false;
+  dice = esp_random();
   loadHistory();
+  loadLevel();
   requestUpdate();
 }
 
@@ -39,6 +43,28 @@ constexpr char kHistoryPath[] = "/.crosspoint/connectfour.sav";
 // draw), then the 42 cells column-major bottom-up -- colours normalised so
 // light is always the seat this device played.
 constexpr int kHistoryValues = 4 + c4::kLine + c4::kCells;
+
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+constexpr char kLevelPath[] = "/.crosspoint/connectfour.lvl";
+#endif
+
+// The level in a file of its own: the history line is written only when a game
+// ends, and a level chosen and then left would otherwise be forgotten.
+void ConnectFourActivity::loadLevel() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  char buffer[8] = {};
+  if (!Storage.exists(kLevelPath) || Storage.readFileToBuffer(kLevelPath, buffer, sizeof(buffer)) == 0) return;
+  const int value = buffer[0] - '0';
+  if (value >= 0 && value < static_cast<int>(c4::Level::Count_)) level = static_cast<c4::Level>(value);
+#endif
+}
+
+void ConnectFourActivity::saveLevel() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  char line[4] = {static_cast<char>('0' + static_cast<int>(level)), '\n', '\0'};
+  Storage.writeFile(kLevelPath, String(line));
+#endif
+}
 
 void ConnectFourActivity::loadHistory() {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
@@ -73,6 +99,9 @@ void ConnectFourActivity::loadHistory() {
 void ConnectFourActivity::recordResult() {
   if (resultRecorded) return;
   resultRecorded = true;
+  // Two people on one device: neither is "you", so the record and the last-game
+  // ornament stay the device player's.
+  if (passAndPlay) return;
 
   const bool won = (seat == c4::kLight && game.outcome == c4::Outcome::LightWins) ||
                    (seat == c4::kDark && game.outcome == c4::Outcome::DarkWins);
@@ -125,6 +154,15 @@ void ConnectFourActivity::goTo(const c4::Screen next) {
 
 void ConnectFourActivity::beginSoloGame() {
   c4::start(game);
+  passAndPlay = false;
+  seat = c4::kLight;
+  resultRecorded = false;
+  goTo(c4::Screen::Board);
+}
+
+void ConnectFourActivity::beginPassGame() {
+  c4::start(game);
+  passAndPlay = true;
   seat = c4::kLight;
   resultRecorded = false;
   goTo(c4::Screen::Board);
@@ -135,7 +173,7 @@ void ConnectFourActivity::takeOpponentTurn() {
   // repaint, so playing several of their moves before showing anything would
   // look like a freeze followed by a skip.
   if (c4::over(game) || game.turn == seat) return;
-  const int column = c4::chooseColumn(game);
+  const int column = c4::chooseColumn(game, level, dice);
   if (column == c4::kNoColumn) return;
   c4::drop(game, column);
   requestUpdate();
@@ -151,6 +189,7 @@ const char* ConnectFourActivity::linkHeadline() const {
 }
 
 void ConnectFourActivity::onMatchStart(const bool goesFirst) {
+  passAndPlay = false;
   // start() puts light to move, so whoever goes first IS light.
   seat = goesFirst ? c4::kLight : c4::kDark;
   resultRecorded = false;
@@ -239,6 +278,12 @@ void ConnectFourActivity::gameLoop() {
         if (takeOpponentState()) requestUpdate();
         return;
       }
+    } else if (passAndPlay) {
+      if (c4::over(game)) {
+        recordResult();
+        goTo(c4::Screen::Result);
+        return;
+      }
     } else if (!c4::over(game) && game.turn != seat) {
       takeOpponentTurn();
       return;
@@ -266,7 +311,7 @@ void ConnectFourActivity::gameLoop() {
     const fui::DeviceContext device = toybox::makeTarget(renderer).deviceContext();
     const int column = c4ui::columnAt(device, tapX, tapY);
     if (column != c4::kNoColumn) {
-      const bool mine = inMatch() ? linkYourTurn() : game.turn == seat;
+      const bool mine = inMatch() ? linkYourTurn() : (passAndPlay || game.turn == seat);
       if (!mine || c4::over(game)) return;
       // A full column changes nothing, so it must not repaint. A refresh that
       // leaves the screen identical is worse than doing nothing: the panel
@@ -284,6 +329,15 @@ void ConnectFourActivity::gameLoop() {
       switch (static_cast<c4ui::MenuRow>(event.value)) {
         case c4ui::MenuRow::Play:
           beginSoloGame();
+          return;
+        case c4ui::MenuRow::Level:
+          level = static_cast<c4::Level>((static_cast<int>(level) + 1) % static_cast<int>(c4::Level::Count_));
+          saveLevel();
+          menuSelected = static_cast<int>(c4ui::MenuRow::Level);
+          requestUpdate();
+          return;
+        case c4ui::MenuRow::TwoPlayers:
+          beginPassGame();
           return;
         case c4ui::MenuRow::PlayNearby:
           enterLink(linkplay::GameId::ConnectFour);
@@ -309,6 +363,10 @@ void ConnectFourActivity::gameLoop() {
     case c4ui::ActionAgain:
       if (inMatch()) {
         proposeRematch();
+        return;
+      }
+      if (passAndPlay) {
+        beginPassGame();
         return;
       }
       beginSoloGame();
@@ -346,6 +404,7 @@ void ConnectFourActivity::gameRender() {
     case c4::Screen::Menu: {
       c4ui::MenuModel model;
       model.selected = menuSelected;
+      model.level = c4::levelLabel(level);
       model.hasHistory = hasHistory;
       model.wins = wins;
       model.losses = losses;
@@ -366,8 +425,10 @@ void ConnectFourActivity::gameRender() {
       c4ui::BoardModel model;
       model.game = game;
       model.open = c4::openColumns(game);
-      model.seat = seat;
-      model.yourTurn = inMatch() ? linkYourTurn() : game.turn == seat;
+      // In pass and play the lip holds the colour whose turn it is.
+      model.seat = passAndPlay ? game.turn : seat;
+      model.passAndPlay = passAndPlay;
+      model.yourTurn = inMatch() ? linkYourTurn() : (passAndPlay || game.turn == seat);
       model.opponentName = inMatch() ? opponentName() : nullptr;
       c4ui::buildBoard(surface, model);
       break;
@@ -377,6 +438,7 @@ void ConnectFourActivity::gameRender() {
       model.game = game;
       model.outcome = game.outcome;
       model.seat = seat;
+      model.passAndPlay = passAndPlay;
       // The winning line comes from the rules' own search, so the cells marked
       // ARE the cells that won rather than a second opinion about where they
       // were.

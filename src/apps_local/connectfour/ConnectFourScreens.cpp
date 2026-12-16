@@ -195,7 +195,14 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
 
   fui::ListItem rows[static_cast<int>(MenuRow::Count)] = {};
   rows[static_cast<int>(MenuRow::Play)].label = "PLAY";
+  rows[static_cast<int>(MenuRow::Play)].subtitle = "AGAINST THE DEVICE";
   rows[static_cast<int>(MenuRow::Play)].actionValue = static_cast<int16_t>(MenuRow::Play);
+  rows[static_cast<int>(MenuRow::Level)].label = "LEVEL";
+  rows[static_cast<int>(MenuRow::Level)].value = model.level;
+  rows[static_cast<int>(MenuRow::Level)].actionValue = static_cast<int16_t>(MenuRow::Level);
+  rows[static_cast<int>(MenuRow::TwoPlayers)].label = "2 PLAYERS";
+  rows[static_cast<int>(MenuRow::TwoPlayers)].subtitle = "PASS AND PLAY";
+  rows[static_cast<int>(MenuRow::TwoPlayers)].actionValue = static_cast<int16_t>(MenuRow::TwoPlayers);
   rows[static_cast<int>(MenuRow::PlayNearby)].label = "PLAY NEARBY";
   rows[static_cast<int>(MenuRow::PlayNearby)].subtitle = model.nearbyName;
   rows[static_cast<int>(MenuRow::PlayNearby)].actionValue = static_cast<int16_t>(MenuRow::PlayNearby);
@@ -516,7 +523,11 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model) {
 
   // The capsule first, so the board can never grow into it.
   fui::ButtonProps status;
-  status.label = model.yourTurn ? "YOUR DROP" : "THEIR DROP";
+  if (model.passAndPlay) {
+    status.label = model.game.turn == c4::kLight ? "WHITE TO DROP" : "BLACK TO DROP";
+  } else {
+    status.label = model.yourTurn ? "YOUR DROP" : "THEIR DROP";
+  }
   status.action = fui::NO_ACTION;
   status.borderEdges = fui::EdgesNone;
   const fui::Rect capsule = screen.takeBottom(toybox::kPillHeight, toybox::kGutter);
@@ -592,7 +603,12 @@ void buildResult(toybox::Screen& screen, const ResultModel& model) {
   // for the whole game and became an anonymous "THEY" at the one moment it
   // mattered: opponentName was carried into this model and never read.
   char headline[40];
-  if (model.outcome != c4::Outcome::Draw && !won && model.opponentName != nullptr) {
+  if (model.passAndPlay) {
+    std::snprintf(headline, sizeof(headline), "%s",
+                  model.outcome == c4::Outcome::Draw
+                      ? "A DRAW"
+                      : (model.outcome == c4::Outcome::LightWins ? "WHITE WINS" : "BLACK WINS"));
+  } else if (model.outcome != c4::Outcome::Draw && !won && model.opponentName != nullptr) {
     std::snprintf(headline, sizeof(headline), "%s WINS", model.opponentName);
   } else {
     std::snprintf(headline, sizeof(headline), "%s",

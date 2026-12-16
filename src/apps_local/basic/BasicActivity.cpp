@@ -186,6 +186,8 @@ void BasicActivity::openEntry(const int index) {
   terminal.clear();
   viewBack = 0;
   dirty = true;
+  inputPending = false;
+  inputGate = false;
 
   const Entry& e = entries[index];
   if (e.demo) {
@@ -223,10 +225,33 @@ void BasicActivity::openEntry(const int index) {
   requestUpdate();
 }
 
-void BasicActivity::stopRun() {
-  screen = Screen::Picker;
+const char* BasicActivity::chainRead(void* ctx, const char* name) {
+  auto* self = static_cast<BasicActivity*>(ctx);
+  (void)self;  // the read needs no per-run state; the hook carries it for symmetry
+  if (name == nullptr || name[0] == '\0') return nullptr;
+  const size_t programLimit = basic::maxProgramBytes();
+  void* mem = basic::allocBytes(programLimit + 1);
+  if (mem == nullptr) {
+    LOG_ERR(kTag, "OOM: %u chain bytes", static_cast<unsigned>(programLimit));
+    return nullptr;
+  }
+  char* text = static_cast<char*>(mem);
+  char path[160];
+  static constexpr const char* kExts[] = {".BAS", ".bas", ""};
+  for (const char* ext : kExts) {
+    std::snprintf(path, sizeof(path), "%s/%s%s", kProgDir, name, ext);
+    const size_t got = Storage.readFileToBuffer(path, text, programLimit);
+    text[got] = '\0';
+    if (got > 0) return text;
+  }
+  basic::freeBytes(mem);
+  return nullptr;
+}
+
+void BasicActivity::stopRun() {  screen = Screen::Picker;
   viewBack = 0;
   inputPending = false;
+  inputGate = false;
   requestUpdate();
 }
 
@@ -239,7 +264,15 @@ void BasicActivity::pumpOnce() {
   if (grew) viewBack = 0;  // new output snaps the view back to the bottom
 
   if (st == basic::Status::NeedInput) {
-    if (!inputPending) askInput();
+    // Hold the keyboard until the reader confirms: the terminal with the
+    // program's prompt -- and usually its instructions -- is the screen to
+    // study first. Confirm opens the keyboard; the side keys scroll.
+    if (!inputPending && !inputGate) {
+      inputGate = true;
+      viewBack = 0;
+      dirty = false;
+      requestUpdate();
+    }
     return;
   }
   if (st != basic::Status::Running && (dirty || grew)) {
@@ -249,6 +282,16 @@ void BasicActivity::pumpOnce() {
     dirty = false;
     requestUpdate();
   }
+}
+
+void BasicActivity::scrollTranscript(const int delta) {
+  int to = viewBack + delta;
+  const int most = terminal.count() + 1 - terminalRows();
+  if (to > most) to = most;
+  if (to < 0) to = 0;
+  if (to == viewBack) return;
+  viewBack = to;
+  requestUpdate();
 }
 
 void BasicActivity::askInput() {
@@ -264,6 +307,7 @@ void BasicActivity::askInput() {
   }
   startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
     inputPending = false;
+    inputGate = false;
     if (result.isCancelled) {
       // Cancelling the keyboard breaks the program, the way Ctrl-C got you
       // out of a stuck INPUT on a real MS BASIC.
@@ -278,8 +322,9 @@ void BasicActivity::askInput() {
     std::memcpy(line, text.c_str(), n);
     line[n] = '\0';
     interpreter.provideInput(line);
-    // The echo, and any re-prompt a bad value caused, are on the terminal.
-    requestUpdate();
+    // The echo is on the terminal. A re-prompt (a bad value) repaints once
+    // through the gate branch in pumpOnce, not twice.
+    if (interpreter.status() != basic::Status::NeedInput) requestUpdate();
   });
 }
 
@@ -387,10 +432,12 @@ void BasicActivity::drawTerminal() {
   bodyRect(top, bottom, left, right);
   drawTerminalBody(top, bottom, left, right - left);
 
-  // The hint row doubles as the status line.
-  const char* confirm =
-      (interpreter.status() == basic::Status::Running || interpreter.status() == basic::Status::NeedInput) ? "BREAK"
-                                                                                                           : "OK";
+  // The hint row doubles as the status line. Confirm opens the keyboard in
+  // every reachable INPUT state, so the label is TYPE throughout.
+  const basic::Status st = interpreter.status();
+  const char* confirm = st == basic::Status::Running ? "BREAK"
+                        : st == basic::Status::NeedInput ? "TYPE"
+                                                         : "OK";
   const auto labels = mappedInput.mapLabels("Back", confirm, "SCROLL", "SCROLL");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
@@ -435,14 +482,28 @@ void BasicActivity::loop() {
   if (screen == Screen::Run) {
     const basic::Status st = interpreter.status();
     if (st == basic::Status::Running || st == basic::Status::NeedInput) {
-      if (mappedInput.wasReleased(B::Confirm)) interpreter.requestBreak();
       if (st == basic::Status::Running) {
+        if (mappedInput.wasReleased(B::Confirm)) interpreter.requestBreak();
         pumpOnce();
-      } else if (!inputPending) {
-        // INPUT is waiting and the keyboard is not open: draw the terminal
-        // as it stands, then ask.
-        askInput();
+        return;
       }
+      // INPUT: the keyboard owns the screen once open; before that the
+      // terminal stands readable and Confirm opens the keyboard.
+      if (inputPending) return;
+      if (mappedInput.wasReleased(B::Down)) {
+        scrollTranscript(-1);
+        return;
+      }
+      if (mappedInput.wasReleased(B::Up)) {
+        scrollTranscript(1);
+        return;
+      }
+      if (mappedInput.wasReleased(B::Confirm)) {
+        inputGate = false;
+        askInput();
+        return;
+      }
+      if (!inputGate) pumpOnce();  // first sight of the prompt: paint and gate
       return;
     }
 
@@ -456,29 +517,15 @@ void BasicActivity::loop() {
     // to read back, up to come forward again.
     const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Down || swipe == MappedInputManager::SwipeDir::Up) {
-      const int page = terminalRows() - 1;
-      int to = viewBack + (swipe == MappedInputManager::SwipeDir::Down ? page : -page);
-      const int most = terminal.count() + 1 - terminalRows();
-      if (to > most) to = most;
-      if (to < 0) to = 0;
-      if (to != viewBack) {
-        viewBack = to;
-        requestUpdate();
-      }
+      scrollTranscript(swipe == MappedInputManager::SwipeDir::Down ? terminalRows() - 1 : -(terminalRows() - 1));
       return;
     }
     if (mappedInput.wasReleased(B::Down)) {
-      if (viewBack > 0) {
-        --viewBack;
-        requestUpdate();
-      }
+      scrollTranscript(-1);
       return;
     }
     if (mappedInput.wasReleased(B::Up)) {
-      if (viewBack < terminal.count() + 1 - terminalRows()) {
-        ++viewBack;
-        requestUpdate();
-      }
+      scrollTranscript(1);
       return;
     }
     return;

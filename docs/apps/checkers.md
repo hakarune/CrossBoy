@@ -167,6 +167,24 @@ random to 0-195 with every other assertion still passing. Legal and
 deterministic are not the same as competent, and only one of the three was being
 checked.
 
+### Three levels, and two players **[fork]**
+
+That brain is **NORMAL** now, with its ties broken by a die so it does not play
+one game forever. The menu has a **LEVEL** row (kept in
+`/.crosspoint/checkers.lvl`):
+
+- **EASY** plays any legal move. The rules still make it take when it must, so
+  it captures, but it walks into every capture of yours.
+- **NORMAL** is the brain above.
+- **HARD** looks four plies ahead on material.
+
+`testTheLevelsAreOrdered`: HARD beat NORMAL 12 of 16, NORMAL beat EASY 16 of
+16. The die is the caller's, so a seeded replay reproduces a game.
+
+**2 PLAYERS** is pass and play. The board turns to whoever moves next, so each
+player's men are nearest them; the status names the colour ("WHITE TO MOVE",
+"BLACK MUST TAKE") and so does the result. Nobody's record moves.
+
 ---
 
 ## 5. The menu state machine

@@ -89,6 +89,10 @@ struct Settings {
   // visited one's visits.
   float softmaxZ = 0.0f;
   float ratio = 0.1f;
+  // FORK CHANGE (CrossRetro): whether the cell that stops their win is played
+  // before any search. EASY turns it off: a child's one path across was
+  // blocked every time, however few simulations EASY spent.
+  bool blocks = true;
 };
 
 Settings settingsFor(hex::Level level);
@@ -109,7 +113,8 @@ class Search {
   Search(Node* pool, uint32_t capacity) : pool_(pool), capacity_(capacity) {}
 
   // The move for `game.toMove`: always legal, kNoCell only when there is none.
-  // A win on the board is taken and a win for them blocked before any search.
+  // A win on the board is taken, and (when settings.blocks) a win for them
+  // blocked, before any search.
   // With no pool, the empty cell nearest the centre.
   int choose(const hex::Game& game, const Settings& settings, uint32_t& seed, Clock clock = nullptr);
 

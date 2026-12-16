@@ -17,10 +17,12 @@ enum : fui::ActionId {
   ActionDone = 4,
 };
 
-enum class MenuRow : int { Play = 0, PlayNearby, HowTo, Count };
+// FORK CHANGE (CrossRetro): LEVEL and 2 PLAYERS (pass and play) added.
+enum class MenuRow : int { Play = 0, Level, TwoPlayers, PlayNearby, HowTo, Count };
 
 struct MenuModel {
   const char* nearbyName = nullptr;
+  const char* level = "NORMAL";
   int selected = -1;
   // The record and the last game's final position, for the front door's
   // ornament. Cells are always light-perspective; null until a game has been
@@ -64,6 +66,7 @@ struct BoardModel {
   bool yourTurn = true;
   // A capture is available, so every legal move is one.
   bool mustTake = false;
+  bool passAndPlay = false;  // two people, one device: the turn is named by colour
   const char* opponentName = nullptr;
 };
 
@@ -72,6 +75,7 @@ struct ResultModel {
   uint8_t seat = checkers::kLight;
   int yourPieces = 0;
   int theirPieces = 0;
+  bool passAndPlay = false;
   const char* opponentName = nullptr;
 };
 

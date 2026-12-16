@@ -225,9 +225,16 @@ itself, 40 games a link (100 simulations = 0; about +/-65 Elo a link):
 
 | Level  | Search                                   | Where it sits |
 | ------ | ---------------------------------------- | ------------- |
-| EASY   | 100 simulations, softmax z = 1           | a little above the first version's EASY |
+| EASY   | 30 simulations, softmax z = 1, no forced block **[fork]** | below the first version's EASY |
 | NORMAL | 200 simulations, best move               | a little below the first version's HARD |
 | HARD   | up to 10,000 simulations in 2 s, best move | about +920 when the chip reaches 10,000 in time |
+
+**[fork]** EASY was 100 simulations and blocked a winning cell on sight, and
+a six-year-old lost every game to it: a child plays one path straight across,
+and the block met it every time. It is now 30 simulations, chooses among any
+cell with a fiftieth of the best one's visits, and does not block before
+searching (`Settings::blocks`). NORMAL still beat it 8 of 8. Not re-measured on
+the ladder above.
 
 About 650 Elo apart. EASY and NORMAL take a fraction of a second: they are
 weaker because they see less and choose more loosely, not because they burn the

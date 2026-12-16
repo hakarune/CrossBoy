@@ -9,6 +9,7 @@
 
 #include "../link/LinkActivity.h"
 #include "../ui/ToyboxScreen.h"
+#include "CheckersBrain.h"
 #include "CheckersCore.h"
 #include "CheckersFlow.h"
 
@@ -42,6 +43,9 @@ class CheckersActivity final : public linkplay::LinkActivity {
 
  private:
   void beginSoloGame();
+  void beginPassGame();
+  void loadLevel();
+  void saveLevel();
   void takeOpponentTurn();
   void goTo(checkers::Screen next);
   void clearPick();
@@ -73,6 +77,10 @@ class CheckersActivity final : public linkplay::LinkActivity {
   // Which seat this device plays. Light in a solo game; the coin toss decides
   // it in a match, and nothing else in the app has to learn seats exist.
   uint8_t seat = checkers::kLight;
+  // FORK CHANGE (CrossRetro): pass and play, and the computer's strength.
+  bool passAndPlay = false;
+  checkers::Level level = checkers::Level::Normal;
+  uint32_t dice = 0;
 
   // The square in hand and where it may land. Owned here because it is the one
   // piece of state between two taps, but computed by the flow from the rules'

@@ -512,6 +512,40 @@ int main() {
         "MAT CON and ZER");
   check(run("10 DIM B(3)\n20 MAT READ B\n30 PRINT B(1);B(3)\n40 DATA 5,6,7\n") == " 5 7\nREADY.\n", "MAT READ");
 
+  // ---- PRINT USING (1973: 1CHECK, BLKJAC, SPCWAR) ---------------------------
+  check(run("10 PRINT USING \"##.##\"; 3.14159\n") == " 3.14\nREADY.\n", "USING a numeric field");
+  check(run("10 PRINT USING \"TOTAL: ###\"; 42\n") == "TOTAL:  42\nREADY.\n", "USING literals around a field");
+  check(run("10 PRINT USING \"$**##,.##\"; 1234.5\n") == "$1,234.50\nREADY.\n", "USING dollar and star fill");
+  check(run("10 PRINT USING \"-##.##\"; -2.5\n") == "- 2.50\nREADY.\n", "USING a negative value");
+  check(run("10 PRINT USING \"-----\"\n") == "-----\nREADY.\n", "USING with no arguments");
+  check(run("10 PRINT USING \"\  \"; \"ABCDE\"\n") == "AB  \nREADY.\n", "USING a string field");
+  check(run("10 PRINT USING \"!\"; \"XY\"\n") == "X\nREADY.\n", "USING the ! first-char field");
+  check(run("10 PRINT USING \"##\";1;:PRINT 2\n") == " 1 2\nREADY.\n", "USING trailing semicolon joins");
+  {
+    // two values against a two-field format, then the format repeats
+    const std::string out = run("10 PRINT USING \"## ##\"; 1, 2, 3, 4\n");
+    check(out == " 1  2\n 3  4\nREADY.\n", "USING repeats for extra arguments", out);
+  }
+
+  // ---- no-$ LEFT/MID/RIGHT (DEC spelling, SPCWAR) ---------------------------
+  check(run("10 PRINT MID(\"ABCDE\",2,3)\n") == "BCD\nREADY.\n", "MID without the dollar");
+  check(run("10 A$=\"ABCDEF\"\n20 PRINT LEFT(A$,3)\n") == "ABC\nREADY.\n", "LEFT without the dollar");
+
+  // ---- MAT PRINT / TRN / IDN / INPUT (1973: BATTLE, CANAM) ------------------
+  check(run("10 DIM A(2,2)\n20 MAT A=CON\n30 MAT PRINT A;\n") == " 1 1\n 1 1\nREADY.\n", "MAT PRINT");
+  check(run("10 DIM B(2,3)\n20 B(1,2)=5:B(2,3)=7\n30 MAT C=TRN(B)\n40 PRINT C(2,1);C(3,2)\n") == " 5 7\nREADY.\n",
+        "MAT TRN");
+  check(run("10 MAT I=IDN(3,3)\n20 PRINT I(1,1);I(2,2);I(1,2)\n") == " 1 1 0\nREADY.\n", "MAT IDN");
+  {
+    const std::string out = runWithInput("10 MAT INPUT A\n20 PRINT A(1);A(2);A(3)\n", "3,4,5");
+    check(out == "? 3,4,5\n 3 4 5\nREADY.\n", "MAT INPUT reshapes and fills", out);
+  }
+
+  // ---- CHAIN ----------------------------------------------------------------
+  // No host file source: a chain to a program that is not there ends the run
+  // cleanly, the way the RSTS menu returns.
+  check(run("10 PRINT \"BYE\"\n20 CHAIN \"NOSUCH \"\n") == "BYE\nREADY.\n", "CHAIN to a missing program ends");
+
   std::printf("%d checks, %d failed\n", checks, failed);
   return failed == 0 ? 0 : 1;
 }

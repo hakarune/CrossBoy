@@ -44,9 +44,15 @@ A 40-column terminal over a ring of 120 committed lines, drawn a glyph a cell.
 E-ink refresh is slow, so the terminal is repainted only when the program
 waits for INPUT, ends, errors, or is broken; a loop printing forever never
 repaints, and the BREAK button (Confirm while running) is what stops it.
+When the program does wait for INPUT, the keyboard does not open straight
+away: the terminal -- with the instructions the program just printed -- stays
+readable, and Confirm opens the keyboard to type the answer; the side keys
+scroll the transcript while you wait. Cancelling the keyboard breaks the
+program, which is the only way to BREAK out of a waiting INPUT.
 Errors print as `?SYNTAX ERROR IN 120` and land back on the picker rather than
-stopping the device. The side keys scroll the transcript back after a run, a
-line a press, and a vertical swipe moves it a screen at a time. On the list a
+stopping the device. The side keys also scroll the transcript back after a
+run, a line a press, and a vertical swipe moves it a screen at a time. On the
+list a
 vertical swipe turns a page, and the foot shows where you are (`21-40 OF 112`).
 
 ## Testing

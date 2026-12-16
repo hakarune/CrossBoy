@@ -75,8 +75,10 @@ constexpr KwName kKeywords[] = {
     {"REM", Kw::Rem},
     {"RANDOMIZE", Kw::Randomize},
     {"RANDOM", Kw::Randomize},  // DEC BASIC-PLUS spelling (101 BASIC Computer Games)
+    {"CHAIN", Kw::Chain},
     {"CHANGE", Kw::Change},
     {"MAT", Kw::Mat},
+    {"USING", Kw::Using},  // only consumed right after PRINT
     {"AND", Kw::And},
     {"OR", Kw::Or},
     {"NOT", Kw::Not},
@@ -368,6 +370,7 @@ void Interpreter::resetState(const bool clearProgram) {
   forDepth_ = 0;
   gosubDepth_ = 0;
   inputCount_ = 0;
+  inputIsMat_ = false;
   breakRequested_ = false;
   errorLine_ = 0;
   errorMessage_[0] = '\0';
@@ -535,6 +538,17 @@ bool Interpreter::tokenizeSource(const char* text) {
           Token t;
           t.type = static_cast<uint8_t>(Tok::Kw);
           t.kw = static_cast<uint8_t>(name[1] == 'A' ? Kw::Tab : Kw::Spc);
+          if (!pushToken(t)) return false;
+          continue;
+        }
+        // DEC writes the string functions without the dollar (MID(Q$,1,3),
+        // LEFT(X$,2)); as functions only, in front of their parenthesis, so
+        // a variable named MID stays a variable.
+        if (*p == '(' && (std::strcmp(name, "LEFT") == 0 || std::strcmp(name, "MID") == 0 ||
+                          std::strcmp(name, "RIGHT") == 0)) {
+          Token t;
+          t.type = static_cast<uint8_t>(Tok::Kw);
+          t.kw = static_cast<uint8_t>(name[0] == 'L' ? Kw::Left : (name[0] == 'M' ? Kw::Mid : Kw::Right));
           if (!pushToken(t)) return false;
           continue;
         }
@@ -902,9 +916,108 @@ void Interpreter::collectData() {
   }
 }
 
-void Interpreter::run() {
-  resetState(false);
+// CHAIN "PROG": swap this program for another, keeping the variables — what
+// the 1973 RSTS games use to reach a second listing (BASBAL to BASBL1) and to
+// come back from a chained one. The host supplies the source through
+// chainProgram(); a missing program ends the run cleanly, which is how the
+// RSTS menu behaves when DEMON is not on disk.
+void Interpreter::doChain(const int lineNo) {
+  int pos = pcTok_ + 1;
+  Value v;
+  if (!evalExpression(pos, v)) return;
+  char name[64];
+  name[0] = '\0';
+  if (v.isStr && v.str != nullptr) {
+    std::snprintf(name, sizeof(name), "%s", v.str);
+  } else {
+    clearValue(v);
+    errorAt(lineNo, "TYPE MISMATCH");
+    return;
+  }
+  clearValue(v);
+  int n = static_cast<int>(std::strlen(name));
+  while (n > 0 && name[n - 1] == ' ') name[--n] = '\0';  // "DEMON " is on file
+  const char* source = io_ != nullptr ? io_->chainProgram(name) : nullptr;
+  if (source == nullptr) {
+    finishReady(Status::Finished);
+    return;
+  }
+  // The host buffer is the interpreter's allocator's; chainTo copies the
+  // program into the token stream, so the source is spent either way.
+  char* owned = const_cast<char*>(source);
+  const bool ok = chainTo(owned);
+  freeBytes(owned);
+  if (!ok) {
+    errorAt(lineNo, "OUT OF MEMORY");
+  }
+}
+
+// The CHAIN target: replace the program, keep the variables. Like load() but
+// with resetState(false), and the new program's DATA replaces the old's.
+bool Interpreter::chainTo(const char* source) {
+  if (source == nullptr) return false;
+  size_t len = 0;
+  while (source[len] != '\0' && len < gLimits.programBytes) ++len;
+  if (len == 0) return false;
+
+  char* rw = static_cast<char*>(allocBytes(len * 2 + 64));
+  if (rw == nullptr || !compatRewrite(source, rw, len * 2 + 64)) {
+    freeBytes(rw);
+    return false;
+  }
+
+  // The old program's DATA values own their strings; free them with the
+  // program, before the new token stream replaces the pool they came from.
+  for (int i = 0; i < data_.n; ++i) clearValue(data_.p[i]);
+  data_.clear();
+  dataLine_.clear();
+  dataPtr_ = 0;
+  toks_.clear();
+  lines_.clear();
+  lineCount_ = 0;
+  pool_.clear();
+
+  if (!tokenizeSource(rw)) {
+    char msg[sizeof(errorMessage_)];
+    std::snprintf(msg, sizeof(msg), "%s", errorMessage_);
+    resetState(true);
+    freeBytes(rw);
+    std::snprintf(errorMessage_, sizeof(errorMessage_), "%s", msg);
+    return false;
+  }
+  freeBytes(rw);
+
+  const int cnt = lines_.n;
+  for (int i = 1; i < cnt; ++i) {
+    const Line key = lines_.p[i];
+    int j = i - 1;
+    while (j >= 0 && lines_.p[j].no > key.no) {
+      lines_.p[j + 1] = lines_.p[j];
+      --j;
+    }
+    lines_.p[j + 1] = key;
+  }
+  int w = 0;
+  for (int i = 0; i < cnt; ++i) {
+    if (i + 1 < cnt && lines_.p[i + 1].no == lines_.p[i].no) continue;
+    lines_.p[w++] = lines_.p[i];
+  }
+  lineCount_ = w;
+
+  fns_.clear();
+  forDepth_ = 0;
+  gosubDepth_ = 0;
+  breakRequested_ = false;
+  collectData();
   pcLine_ = 0;
+  pcTok_ = lineCount_ > 0 ? lines_.p[0].start : 0;
+  status_ = lineCount_ > 0 ? Status::Running : Status::Idle;
+  if (lineCount_ > 0) predefineFunctions();
+  return true;
+}
+
+void Interpreter::run() {
+  resetState(false);  pcLine_ = 0;
   pcTok_ = lineCount_ > 0 ? lines_.p[0].start : 0;
   breakRequested_ = false;
   status_ = lineCount_ > 0 ? Status::Running : Status::Idle;
@@ -2232,6 +2345,9 @@ void Interpreter::execKw(const int lineNo) {
     case Kw::Change:
       doChange(lineNo);
       return;
+    case Kw::Chain:
+      doChain(lineNo);
+      return;
     case Kw::Mat:
       doMat(lineNo);
       return;
@@ -2797,8 +2913,285 @@ void Interpreter::printZone() {
   io_->tab(target);  // tab() pads to the 1-based column count
 }
 
+// ---- PRINT USING ----------------------------------------------------------
+//
+// The 1973 games format money and columns with it: "$**##,.##" in BLKJAC,
+// "## ##  ##  ##" checker rows in 1CHECK, "\ \" string fields in SPCWAR.
+// The spec chars are # . , * $ + - ! \ and everything else is a literal,
+// which is what MS BASIC does; DEC's %-before-a-literal is not needed by
+// any game here (a bare % would print literally).
+
+// True when the field starting at f is a numeric spec (a # field with its
+// ,$*+- prefixes). *outLen gets its length in the format string.
+static bool usingNumericField(const char* f, int* outLen) {
+  const char* start = f;
+  while (*f == '+' || *f == '-' || *f == '$' || *f == '*' || *f == '#' || *f == ',' || *f == '.') ++f;
+  bool hasDigit = false;
+  for (const char* p = start; p < f; ++p) {
+    if (*p == '#' || *p == '*' || *p == '.') hasDigit = true;
+  }
+  if (!hasDigit) return false;
+  *outLen = static_cast<int>(f - start);
+  return true;
+}
+
+// Render one numeric field against value. The field's width is its #'s plus
+// the decimal point and decimals, plus one for a $; unused leading positions
+// fill with the field's character (** fills with asterisks). A comma inside
+// the digit run groups by threes and prints only between digits. A value
+// whose digits outrun the field prints in full.
+static void usingRenderNumber(const char* field, int len, double value, char* out, size_t cap) {
+  size_t i = 0;
+  char signSpec = 0;
+  while (i < static_cast<size_t>(len) && (field[i] == '+' || field[i] == '-')) {
+    if (signSpec == 0) signSpec = field[i];
+    ++i;
+  }
+  bool fillStar = false;
+  bool dollar = false;
+  while (i < static_cast<size_t>(len) && (field[i] == '$' || field[i] == '*')) {
+    if (field[i] == '$') dollar = true;
+    if (field[i] == '*') fillStar = true;
+    ++i;
+  }
+  // "$**" prints the dollar before the fill; "**$" after it
+  const bool dollarFirst = len > 0 && field[0] == '$';
+  int intDigits = 0;
+  int decimals = 0;
+  bool grouping = false;
+  for (; i < static_cast<size_t>(len); ++i) {
+    const char c = field[i];
+    if (c == '#') {
+      ++intDigits;
+    } else if (c == '.') {
+      for (size_t j = i + 1; j < static_cast<size_t>(len); ++j) {
+        if (field[j] == '#') ++decimals;
+      }
+      break;
+    } else if (c == ',') {
+      grouping = true;
+    }
+  }
+  if (!dollar) {
+    for (int k = 0; k < len; ++k) {
+      if (field[k] == '$') dollar = true;
+    }
+  }
+
+  char rounded[64];
+  std::snprintf(rounded, sizeof(rounded), "%.*f", decimals, value);
+  const bool neg = rounded[0] == '-';
+  const char* digits = neg ? rounded + 1 : rounded;
+  const char* dot = std::strchr(digits, '.');
+  const int ipartLen = dot ? static_cast<int>(dot - digits) : static_cast<int>(std::strlen(digits));
+  const int numericWidth = intDigits + (decimals > 0 ? 1 + decimals : 0);
+  const int width = numericWidth + (dollar ? 1 : 0);
+  (void)width;
+
+  size_t o = 0;
+  const auto put = [&](char c) {
+    if (o + 1 < cap) out[o++] = c;
+  };
+  if (signSpec == '+') {
+    put(neg ? '-' : '+');
+  } else if (neg) {
+    put('-');
+  }
+  if (dollar && (!fillStar || dollarFirst)) put('$');
+  int pad = numericWidth - ipartLen;
+  if (pad < 0) pad = 0;
+  for (int k = 0; k < pad; ++k) put(fillStar ? '*' : ' ');
+  if (dollar && fillStar && !dollarFirst) put('$');
+  for (int k = 0; k < ipartLen; ++k) {
+    if (grouping && k > 0 && (ipartLen - k) % 3 == 0) put(',');
+    put(digits[k]);
+  }
+  if (decimals > 0) {
+    put('.');
+    for (int k = 0; k < decimals; ++k) {
+      put(dot != nullptr && dot[1 + k] != '\0' ? dot[1 + k] : '0');
+    }
+  }
+  if (signSpec == '-' && neg) put('-');
+  out[o] = '\0';
+}
+
+// Render the whole format against the argument list, fields consuming the
+// arguments in order; when the fields run out and arguments remain, the
+// format repeats on a fresh line, as MS BASIC does. Leftover fields print
+// their fill with the digits blanked.
+static void usingRender(const char* fmt, const Value* args, int argCount, BasicIo* io) {
+  int argAt = 0;
+  for (;;) {
+    const char* f = fmt;
+    while (*f != '\0') {
+      if (*f == '\' && f[1] != '\0') {
+        // \ \ string field: width 2 plus the spaces between the slashes
+        const char* end = f + 1;
+        while (*end != '\0' && *end != '\') ++end;
+        if (*end == '\0') {
+          io->write(f);  // a lone backslash prints itself
+          break;
+        }
+        const int width = static_cast<int>(end - f) + 1;
+        char text[96];
+        text[0] = '\0';
+        if (argAt < argCount) {
+          const Value& v = args[argAt++];
+          if (v.isStr) {
+            std::snprintf(text, sizeof(text), "%s", v.str != nullptr ? v.str : "");
+          } else {
+            formatNumber(v.num, text, sizeof(text));
+          }
+        }
+        char padded[112];
+        const int t = static_cast<int>(std::strlen(text));
+        const int w = width < static_cast<int>(sizeof(padded)) - 1 ? width : static_cast<int>(sizeof(padded)) - 1;
+        for (int k = 0; k < w; ++k) padded[k] = k < t ? text[k] : ' ';
+        padded[w] = '\0';
+        io->write(padded);
+        f = end + 1;
+        continue;
+      }
+      if (*f == '!') {
+        char one[2] = {' ', '\0'};
+        if (argAt < argCount) {
+          const Value& v = args[argAt++];
+          if (v.isStr && v.str != nullptr && v.str[0] != '\0') one[0] = v.str[0];
+        }
+        io->write(one);
+        ++f;
+        continue;
+      }
+      int flen = 0;
+      if (usingNumericField(f, &flen)) {
+        char num[80];
+        double d = 0.0;
+        bool have = false;
+        if (argAt < argCount) {
+          const Value& v = args[argAt++];
+          if (v.isStr) {
+            d = std::strtod(v.str != nullptr ? v.str : "", nullptr);
+          } else {
+            d = v.num;
+          }
+          have = true;
+        }
+        usingRenderNumber(f, flen, have ? d : 0.0, num, sizeof(num));
+        if (!have) {
+          // fields outlast the arguments: keep the fill, blank the digits
+          for (size_t k = 0; k < std::strlen(num); ++k) {
+            if (num[k] >= '1' && num[k] <= '9') num[k] = ' ';
+          }
+        }
+        io->write(num);
+        f += flen;
+        continue;
+      }
+      // a literal run up to the next spec character
+      const char* lit = f;
+      while (*f != '\0' && *f != '\' && *f != '!' && *f != '#' && *f != '$' && *f != '*') ++f;
+      if (*f == '$' || *f == '*') {
+        // only spec when digits follow; otherwise literal
+        const char* q = f;
+        while (*q == '$' || *q == '*' || *q == ',' || *q == '.' || *q == '#' || *q == '+' || *q == '-') ++q;
+        bool digit = false;
+        for (const char* r = f; r < q; ++r) {
+          if (*r == '#' || *r == '*' || *r == '.') digit = true;
+        }
+        if (!digit) f = q;  // the whole run is literal
+      }
+      if (f > lit) {
+        char buf[80];
+        size_t n = static_cast<size_t>(f - lit);
+        if (n >= sizeof(buf)) n = sizeof(buf) - 1;
+        std::memcpy(buf, lit, n);
+        buf[n] = '\0';
+        io->write(buf);
+      }
+    }
+    if (argAt >= argCount) break;
+    io->newline();  // more arguments than fields: repeat the format
+  }
+}
+
+// PRINT USING fmt[;|,]arg[;|,arg...]; a trailing separator suppresses the
+// newline. The format must be a string; numeric and string arguments mix.
+// Ends at the statement end (End, ':' or ELSE).
+void Interpreter::doPrintUsing(const int lineNo, int pos) {
+  Value fmt;
+  if (!evalExpression(pos, fmt)) return;
+  char fmtBuf[160];
+  if (!fmt.isStr || fmt.str == nullptr) {
+    clearValue(fmt);
+    errorAt(lineNo, "TYPE MISMATCH");
+    return;
+  }
+  std::snprintf(fmtBuf, sizeof(fmtBuf), "%s", fmt.str);
+  clearValue(fmt);
+
+  bool suppressNl = false;
+  if (isPunct(pos, ';') || isPunct(pos, ',')) {
+    ++pos;
+  } else {
+    // no arguments at all: the format itself is the output
+    if (io_ != nullptr) io_->write(fmtBuf);
+    if (io_ != nullptr) io_->newline();
+    pcTok_ = pos;
+    nextStatement();
+    return;
+  }
+
+  Value args[24];
+  int argCount = 0;
+  for (;;) {
+    const Token& t = toks_.p[pos];
+    if (t.type == static_cast<uint8_t>(Tok::End)) break;
+    if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == static_cast<uint8_t>(':')) break;
+    if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::Else)) break;
+    if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == static_cast<uint8_t>(';')) {
+      suppressNl = true;
+      ++pos;
+      continue;
+    }
+    if (t.type == static_cast<uint8_t>(Tok::Punct) && t.kw == static_cast<uint8_t>(',')) {
+      suppressNl = true;
+      ++pos;
+      continue;
+    }
+    suppressNl = false;
+    if (argCount < 24) {
+      if (!evalExpression(pos, args[argCount])) {
+        for (int k = 0; k < argCount; ++k) clearValue(args[k]);
+        return;
+      }
+      ++argCount;
+    } else {
+      Value extra;
+      if (!evalExpression(pos, extra)) {
+        for (int k = 0; k < argCount; ++k) clearValue(args[k]);
+        return;
+      }
+      clearValue(extra);
+    }
+  }
+  if (io_ != nullptr) usingRender(fmtBuf, args, argCount, io_);
+  for (int k = 0; k < argCount; ++k) clearValue(args[k]);
+  if (!suppressNl && io_ != nullptr) io_->newline();
+  pcTok_ = pos;
+  nextStatement();
+}
+
 void Interpreter::doPrint(const int lineNo) {
   int pos = pcTok_ + 1;
+  // PRINT USING fmt; args — dispatch to the formatted renderer
+  {
+    const Token& t = toks_.p[pos];
+    if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::Using)) {
+      doPrintUsing(lineNo, pos + 1);
+      return;
+    }
+  }
   bool suppressNl = false;
   for (;;) {
     const Token& t = toks_.p[pos];
@@ -2925,6 +3318,96 @@ void Interpreter::provideInput(const char* line) {
   if (io_ != nullptr) {
     io_->write(line);
     io_->newline();  // the echo, as MS BASIC shows what was typed
+  }
+
+  if (inputIsMat_) {
+    // MAT INPUT: split on commas, reshape a one-dimensional array to the
+    // value count (DEC's rule) and fill it; an error aborts into the handler.
+    inputIsMat_ = false;
+    Array* a = findArray(inputMatName_, false);
+    if (a == nullptr || a->dims < 1 || a->dims > 2) {
+      errorAt(inputLine_, "TYPE MISMATCH");
+      return;
+    }
+    // pieces = comma separators + 1, counting only non-blank pieces
+    int n = 0;
+    {
+      const char* q = line;
+      bool inPiece = false;
+      for (; *q != '\0'; ++q) {
+        if (*q != ' ' && *q != ',') inPiece = true;
+        if (*q == ',') {
+          ++n;
+          inPiece = false;
+        }
+      }
+      if (inPiece) ++n;
+    }
+    if (n <= 0) {
+      printLine("?REDO FROM START");
+      if (io_ != nullptr) io_->write("? ");
+      status_ = Status::NeedInput;
+      inputIsMat_ = true;
+      return;
+    }
+    if (a->dims == 1 && n != a->size[0] - 1 && n <= maxArrayElements()) {
+      const int subs[1] = {n};
+      a = shapeArray(inputMatName_, subs, 1, inputLine_);
+      if (a == nullptr) return;
+    }
+    if (!arrayData(*a)) {
+      errorAt(inputLine_, "OUT OF MEMORY");
+      return;
+    }
+    const int total1 = a->size[0] - 1;
+    const int total2 = a->dims > 1 ? a->size[1] - 1 : 1;
+    if (n > total1 * total2) {
+      printLine("?REDO FROM START");
+      if (io_ != nullptr) io_->write("? ");
+      status_ = Status::NeedInput;
+      inputIsMat_ = true;
+      return;
+    }
+    const char* start = line;
+    int at = 0;
+    for (const char* q = line;; ++q) {
+      if (*q == ',' || *q == '\0') {
+        int b = 0;
+        int e = static_cast<int>(q - start);
+        while (b < e && start[b] == ' ') ++b;
+        while (e > b && start[e - 1] == ' ') --e;
+        char num[48];
+        const int len = e - b;
+        if (len <= 0 || len >= static_cast<int>(sizeof(num))) {
+          printLine("?REDO FROM START");
+          if (io_ != nullptr) io_->write("? ");
+          status_ = Status::NeedInput;
+          inputIsMat_ = true;
+          return;
+        }
+        std::memcpy(num, start + b, static_cast<size_t>(len));
+        num[len] = '\0';
+        char* stop = nullptr;
+        const double d = std::strtod(num, &stop);
+        if (stop == nullptr || *stop != '\0') {
+          printLine("?REDO FROM START");
+          if (io_ != nullptr) io_->write("? ");
+          status_ = Status::NeedInput;
+          inputIsMat_ = true;
+          return;
+        }
+        // row-major fill of the 1-based elements
+        const int r = at / total2 + 1;
+        const int c = at % total2 + 1;
+        const int idx = a->dims > 1 ? r * a->size[1] + c : r;
+        if (idx < a->total) a->data[idx].num = d;
+        ++at;
+        if (*q == '\0') break;
+        start = q + 1;
+      }
+    }
+    status_ = Status::Running;
+    return;
   }
 
   const char* piece[kMaxInputVars];
@@ -3165,11 +3648,96 @@ void Interpreter::doChange(const int lineNo) {
 // The DEC matrix statements the 1973 games use: MAT READ A, B(3,4) fills each
 // array from DATA row by row, and MAT A=ZER or MAT A=CON, with an optional new
 // shape, sets every element to 0 or 1. Like DEC, rows and columns start at 1;
-// element 0 is left alone.
+// element 0 is left alone. MAT PRINT A;B, MAT INPUT A, MAT A=TRN(B) and
+// MAT A=IDN cover the rest of the games' matrix use.
 void Interpreter::doMat(const int lineNo) {
   int pos = pcTok_ + 1;
   const bool read = kwIs(pos, Kw::Read);
   if (read) ++pos;
+
+  // MAT PRINT A[;|,B...]: ';' separates elements with a space, ',' with the
+  // 14-column print zones; every row ends in a newline.
+  if (kwIs(pos, Kw::Print)) {
+    ++pos;
+    bool semi = true;
+    for (;;) {
+      char name[kMaxName + 1];
+      if (!nameAt(pos, name)) {
+        errorAt(lineNo, "SYNTAX ERROR");
+        return;
+      }
+      ++pos;
+      if (isPunct(pos, ';')) {
+        semi = true;
+        ++pos;
+      } else if (isPunct(pos, ',')) {
+        semi = false;
+        ++pos;
+      }
+      Array* a = findArray(name, false);
+      if (a == nullptr || a->dims < 1 || a->dims > 2 || !arrayData(*a)) {
+        errorAt(lineNo, "TYPE MISMATCH");
+        return;
+      }
+      const int rows = a->size[0] - 1;
+      const int cols = a->dims > 1 ? a->size[1] - 1 : 1;
+      for (int r = 1; r <= rows; ++r) {
+        for (int c = 1; c <= cols; ++c) {
+          const int at = a->dims > 1 ? r * a->size[1] + c : r;
+          if (at >= a->total) continue;
+          const Value& v = a->data[at];
+          if (io_ == nullptr) continue;
+          if (v.isStr) {
+            io_->write(v.str != nullptr ? v.str : "");
+          } else {
+            char buf[48];
+            formatNumber(v.num, buf, sizeof(buf));
+            io_->write(buf);
+          }
+          if (c < cols) {
+            if (semi) {
+              io_->write(" ");
+            } else {
+              printZone();
+            }
+          }
+        }
+        io_->newline();
+      }
+      if (isPunct(pos, ',') || isPunct(pos, ';')) {
+        ++pos;
+        continue;
+      }
+      break;
+    }
+    pcTok_ = pos;
+    nextStatement();
+    return;
+  }
+
+  // MAT INPUT A: the terminal's answer fills the array; DEC reshapes a
+  // one-dimensional array to the value count, which provideInput does.
+  if (kwIs(pos, Kw::Input)) {
+    ++pos;
+    char name[kMaxName + 1];
+    if (!nameAt(pos, name)) {
+      errorAt(lineNo, "SYNTAX ERROR");
+      return;
+    }
+    ++pos;
+    std::snprintf(inputMatName_, sizeof(inputMatName_), "%s", name);
+    inputIsMat_ = true;
+    pcTok_ = pos;
+    nextStatement();
+    inputLine_ = lineNo;
+    if (io_ != nullptr) {
+      if (io_->col() > 0) io_->newline();
+      io_->write("? ");
+    }
+    status_ = Status::NeedInput;
+    return;
+  }
+
   for (;;) {
     char name[kMaxName + 1];
     if (!nameAt(pos, name)) {
@@ -3183,8 +3751,101 @@ void Interpreter::doMat(const int lineNo) {
     double fill = 0;
     if (!read) {
       char what[kMaxName + 1];
-      if (!isPunct(pos, '=') || !nameAt(pos + 1, what) ||
-          (std::strcmp(what, "ZER") != 0 && std::strcmp(what, "CON") != 0)) {
+      if (!isPunct(pos, '=') || !nameAt(pos + 1, what)) {
+        errorAt(lineNo, "SYNTAX ERROR");
+        return;
+      }
+      if (std::strcmp(what, "IDN") == 0) {
+        // MAT A=IDN: the identity, ones down the diagonal
+        pos += 2;
+        int isubs[kMaxDims];
+        int icount = 0;
+        if (isPunct(pos, '(') && !parseSubscripts(pos, isubs, icount)) return;
+        Array* a = nullptr;
+        if (icount > 0) {
+          a = shapeArray(name, isubs, icount, lineNo);
+        } else {
+          a = findArray(name, true);
+          if (a != nullptr && !implicitShape(*a, 1)) a = nullptr;
+          if (a != nullptr && !arrayData(*a)) a = nullptr;
+          if (a == nullptr) errorAt(lineNo, "OUT OF MEMORY");
+        }
+        if (a == nullptr) return;
+        for (int i = 0; i < a->total; ++i) a->data[i].num = 0;
+        const int rows = a->size[0] - 1;
+        const int cols = a->dims > 1 ? a->size[1] - 1 : rows;
+        for (int r = 1; r <= rows && r <= cols; ++r) {
+          const int at = a->dims > 1 ? r * a->size[1] + r : r;
+          if (at < a->total) a->data[at].num = 1;
+        }
+        if (isPunct(pos, ',')) {
+          ++pos;
+          continue;
+        }
+        break;
+      }
+      if (std::strcmp(what, "TRN") == 0) {
+        // MAT A=TRN(B): the transpose; an unshaped target takes B's shape
+        pos += 2;
+        if (!isPunct(pos, '(')) {
+          errorAt(lineNo, "SYNTAX ERROR");
+          return;
+        }
+        ++pos;
+        char src[kMaxName + 1];
+        if (!nameAt(pos, src)) {
+          errorAt(lineNo, "SYNTAX ERROR");
+          return;
+        }
+        ++pos;
+        if (!isPunct(pos, ')')) {
+          errorAt(lineNo, "SYNTAX ERROR");
+          return;
+        }
+        ++pos;
+        Array* b = findArray(src, false);
+        if (b == nullptr || b->dims != 2 || !arrayData(*b)) {
+          errorAt(lineNo, "TYPE MISMATCH");
+          return;
+        }
+        const int sr = b->size[0] - 1;
+        const int sc = b->size[1] - 1;
+        Array* a = findArray(name, false);
+        if (a == nullptr || a->dims != 2) {
+          const int tsubs[kMaxDims] = {sc, sr, 0, 0};
+          a = shapeArray(name, tsubs, 2, lineNo);
+          if (a == nullptr) return;
+        }
+        if (!arrayData(*a)) {
+          errorAt(lineNo, "OUT OF MEMORY");
+          return;
+        }
+        Value* srcData = b->data;
+        Value* tmp = nullptr;
+        if (a == b) {
+          tmp = static_cast<Value*>(allocBytes(sizeof(Value) * static_cast<size_t>(b->total)));
+          if (tmp == nullptr) {
+            errorAt(lineNo, "OUT OF MEMORY");
+            return;
+          }
+          std::memcpy(tmp, b->data, sizeof(Value) * static_cast<size_t>(b->total));
+          srcData = tmp;
+        }
+        for (int r = 1; r <= sc; ++r) {
+          for (int c = 1; c <= sr; ++c) {
+            const int at = r * a->size[1] + c;
+            const int from = c * b->size[1] + r;
+            if (at < a->total && from < b->total) a->data[at].num = srcData[from].num;
+          }
+        }
+        if (tmp != nullptr) freeBytes(tmp);
+        if (isPunct(pos, ',')) {
+          ++pos;
+          continue;
+        }
+        break;
+      }
+      if (std::strcmp(what, "ZER") != 0 && std::strcmp(what, "CON") != 0) {
         errorAt(lineNo, "SYNTAX ERROR");
         return;
       }
@@ -3228,7 +3889,7 @@ void Interpreter::doMat(const int lineNo) {
         }
       }
     }
-    if (read && isPunct(pos, ',')) {
+    if (isPunct(pos, ',')) {
       ++pos;
       continue;
     }

@@ -168,4 +168,98 @@ inline int chooseColumn(const Game& game) {
   return bestColumn;
 }
 
+// FORK CHANGE (CrossRetro): three strengths. HARD is chooseColumn above,
+// unchanged. The other two exist because a six-year-old could not win a single
+// game against it, and neither could most adults.
+//
+// They roll a die, which chooseColumn refuses to do. The die is injected (the
+// caller owns `state`, as Tic Tac Toe's EASY does), so a seeded replay still
+// reproduces a game exactly, and HARD stays deterministic.
+enum class Level : uint8_t { Easy = 0, Normal, Hard, Count_ };
+
+inline const char* levelLabel(const Level level) {
+  switch (level) {
+    case Level::Easy:
+      return "EASY";
+    case Level::Normal:
+      return "NORMAL";
+    default:
+      return "HARD";
+  }
+}
+
+inline uint32_t rollDie(uint32_t& state) {
+  if (state == 0) state = 0x9E3779B9u;
+  state ^= state << 13;
+  state ^= state >> 17;
+  state ^= state << 5;
+  return state;
+}
+
+// The column that wins on the spot for `side`, or kNoColumn.
+inline int winningColumn(const Game& game, const uint8_t side) {
+  if (over(game)) return kNoColumn;
+  for (const int column : kSearchOrder) {
+    if (!canDrop(game, column)) continue;
+    Game next = game;
+    next.turn = side;
+    drop(next, column);
+    const Outcome wins = side == kLight ? Outcome::LightWins : Outcome::DarkWins;
+    if (next.outcome == wins) return column;
+  }
+  return kNoColumn;
+}
+
+inline int randomColumn(const Game& game, uint32_t& state) {
+  int open[kColumns];
+  int count = 0;
+  for (int column = 0; column < kColumns; ++column) {
+    if (canDrop(game, column)) open[count++] = column;
+  }
+  if (count == 0) return kNoColumn;
+  return open[rollDie(state) % static_cast<uint32_t>(count)];
+}
+
+// How far NORMAL looks: its own drop and the reply. It sees a
+// threat being made but not a trap being laid, which is beatable by anyone
+// who plans two moves ahead.
+constexpr int kNormalDepth = 2;
+
+inline int chooseColumn(const Game& game, const Level level, uint32_t& state) {
+  if (over(game)) return kNoColumn;
+  if (level == Level::Hard) return chooseColumn(game);
+
+  // Both lower levels finish a four they can see: a computer that refuses an
+  // open win reads as broken, and spotting the one it left is half the lesson.
+  const int win = winningColumn(game, game.turn);
+  if (win != kNoColumn) return win;
+
+  // EASY stops there. It never blocks and plays anywhere, so a child who lines
+  // up three and waits gets the fourth.
+  if (level == Level::Easy) return randomColumn(game, state);
+
+  const int block = winningColumn(game, other(game.turn));
+  if (block != kNoColumn) return block;
+
+  // The best by a shallow search, with ties broken by the die so it does not
+  // play the same game every time.
+  const uint8_t side = game.turn;
+  int best[kColumns];
+  int count = 0;
+  int bestScore = 0;
+  for (const int column : kSearchOrder) {
+    if (!canDrop(game, column)) continue;
+    Game next = game;
+    drop(next, column);
+    const int score = -negamax(next, other(side), kNormalDepth - 1, -kWinScore * 2, kWinScore * 2);
+    if (count == 0 || score > bestScore) {
+      bestScore = score;
+      count = 0;
+    }
+    if (score == bestScore) best[count++] = column;
+  }
+  if (count == 0) return kNoColumn;
+  return best[rollDie(state) % static_cast<uint32_t>(count)];
+}
+
 }  // namespace connectfour

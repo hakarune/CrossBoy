@@ -64,7 +64,7 @@ void OthelloActivity::onExit() {
 }
 
 bool OthelloActivity::awaitingTap() const {
-  return view == othelloui::View::Board && !state.game.over && state.game.turn == state.human;
+  return view == othelloui::View::Board && !state.game.over && (state.twoPlayers || state.game.turn == state.human);
 }
 
 void OthelloActivity::goTo(const othelloui::View next) {
@@ -83,6 +83,7 @@ void OthelloActivity::goBack() {
 
 void OthelloActivity::newGame() {
   o::start(state.game);
+  state.twoPlayers = false;
   state.human = state.nextHuman;
   turnStartedAt = millis();
   goTo(othelloui::View::Board);
@@ -108,8 +109,8 @@ void OthelloActivity::loop() {
 
   // The device's move: one per pass, after a beat, so the panel never freezes
   // on a half-drawn turn.
-  if (view == othelloui::View::Board && !state.game.over && state.game.turn != state.human && interactionsReady &&
-      millis() - turnStartedAt >= kDeviceDelayMs) {
+  if (view == othelloui::View::Board && !state.game.over && !state.twoPlayers && state.game.turn != state.human &&
+      interactionsReady && millis() - turnStartedAt >= kDeviceDelayMs) {
     const int square = o::chooseMove(state.game, state.level);
     if (square != o::kNoSquare && o::play(state.game, square)) {
       afterMove();
@@ -154,12 +155,18 @@ void OthelloActivity::loop() {
         case othelloui::MenuRow::NewGame:
           newGame();
           return;
+        case othelloui::MenuRow::TwoPlayers:
+          newGame();
+          state.twoPlayers = true;
+          requestUpdate();
+          return;
         case othelloui::MenuRow::Colour:
           state.nextHuman = o::other(state.nextHuman);
           requestUpdate();
           return;
         case othelloui::MenuRow::Level:
           state.level = static_cast<o::Level>((static_cast<int>(state.level) + 1) % 3);
+          save();
           requestUpdate();
           return;
         case othelloui::MenuRow::HowTo:
@@ -169,9 +176,13 @@ void OthelloActivity::loop() {
           return;
       }
       return;
-    case othelloui::ActionAgain:
+    case othelloui::ActionAgain: {
+      const bool two = state.twoPlayers;
       newGame();
+      state.twoPlayers = two;
+      requestUpdate();
       return;
+    }
     case othelloui::ActionDone:
       goTo(othelloui::View::Menu);
       return;

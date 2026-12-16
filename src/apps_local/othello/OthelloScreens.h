@@ -22,7 +22,8 @@ enum : fui::ActionId {
 };
 
 enum class View : uint8_t { Menu, Board, HowTo, Result };
-enum class MenuRow : int { Play = 0, NewGame, Colour, Level, HowTo, Count };
+// FORK CHANGE (CrossRetro): 2 PLAYERS (pass and play) added.
+enum class MenuRow : int { Play = 0, NewGame, TwoPlayers, Colour, Level, HowTo, Count };
 
 struct Model {
   const othello::State* state = nullptr;

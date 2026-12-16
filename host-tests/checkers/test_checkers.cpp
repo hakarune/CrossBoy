@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 #include "CheckersBrain.h"
 #include "CheckersCore.h"
@@ -649,6 +650,78 @@ void testTheDrawRuleUsesFortyMovesEach() {
 
 }  // namespace
 
+// FORK CHANGE (CrossRetro): the EASY, NORMAL and HARD levels.
+bool sameMove(const Move& a, const Move& b) { return a.taken == b.taken && a.from == b.from && a.to == b.to; }
+
+int playOut(const Level light, const Level dark, uint32_t& dice) {
+  Game game{};
+  start(game);
+  for (int ply = 0; ply < 400 && !over(game); ++ply) {
+    Move chosen{};
+    if (!chooseMove(game, game.turn == kLight ? light : dark, dice, chosen)) break;
+    CHECK(play(game, chosen));
+  }
+  const Outcome result = outcome(game);
+  return result == Outcome::LightWins ? 1 : (result == Outcome::DarkWins ? -1 : 0);
+}
+
+void testEveryLevelPlaysOnlyLegalMoves() {
+  uint32_t dice = 0xABCDEF01u;
+  for (const Level level : {Level::Easy, Level::Normal, Level::Hard}) {
+    for (int trial = 0; trial < 6; ++trial) {
+      Game game{};
+      start(game);
+      for (int ply = 0; ply < 300 && !over(game); ++ply) {
+        Move chosen{};
+        CHECK(chooseMove(game, level, dice, chosen));
+        Move list[kMaxMoves];
+        const int count = moves(game, list);
+        bool listed = false;
+        for (int i = 0; i < count; ++i) listed = listed || sameMove(list[i], chosen);
+        CHECK(listed);
+        CHECK(play(game, chosen));
+      }
+    }
+  }
+}
+
+void testASeededLevelReplaysTheSameGame() {
+  for (const Level level : {Level::Easy, Level::Normal}) {
+    uint32_t a = 0x777u;
+    uint32_t b = 0x777u;
+    Game one{};
+    Game two{};
+    start(one);
+    start(two);
+    for (int ply = 0; ply < 200 && !over(one); ++ply) {
+      Move x{};
+      Move y{};
+      CHECK(chooseMove(one, level, a, x));
+      CHECK(chooseMove(two, level, b, y));
+      CHECK(sameMove(x, y));
+      play(one, x);
+      play(two, x);
+    }
+  }
+}
+
+void testTheLevelsAreOrdered() {
+  uint32_t dice = 0x13579BDFu;
+  int hardOverNormal = 0;
+  int normalOverEasy = 0;
+  constexpr int kGames = 8;
+  for (int i = 0; i < kGames; ++i) {
+    hardOverNormal += playOut(Level::Hard, Level::Normal, dice) > 0 ? 1 : 0;
+    hardOverNormal += playOut(Level::Normal, Level::Hard, dice) < 0 ? 1 : 0;
+    normalOverEasy += playOut(Level::Normal, Level::Easy, dice) > 0 ? 1 : 0;
+    normalOverEasy += playOut(Level::Easy, Level::Normal, dice) < 0 ? 1 : 0;
+  }
+  std::printf("  HARD beat NORMAL %d of %d, NORMAL beat EASY %d of %d\n", hardOverNormal, kGames * 2, normalOverEasy,
+              kGames * 2);
+  CHECK(hardOverNormal >= kGames * 2 * 6 / 10);
+  CHECK(normalOverEasy >= kGames * 2 * 8 / 10);
+}
+
 int main() {
   testTheOpeningPositionIsTheStandardOne();
   testACaptureIsMandatoryAndNothingElseIsOffered();
@@ -672,6 +745,9 @@ int main() {
   testTheOpponentBeatsARandomMoverConvincingly();
   testTheDrawRuleUsesFortyMovesEach();
 
+  testEveryLevelPlaysOnlyLegalMoves();
+  testASeededLevelReplaysTheSameGame();
+  testTheLevelsAreOrdered();
   std::printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

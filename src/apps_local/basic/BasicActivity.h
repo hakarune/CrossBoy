@@ -25,6 +25,8 @@ class BasicActivity final : public Activity {
     // can reach it with the sink unset: a null io_ makes every PRINT a
     // silent no-op and the terminal stays blank.
     interpreter.setIo(&terminal);
+    // CHAIN: the interpreter asks the host for the named program's source.
+    terminal.setChainSource(&BasicActivity::chainRead, this);
   }
   ~BasicActivity() override;
 
@@ -52,6 +54,10 @@ class BasicActivity final : public Activity {
 
   void scanFiles();
   void scanFolder(const char* folder);
+  // CHAIN: read /Games/BASIC/<name>.BAS (either case, or the name as-is)
+  // into the interpreter's allocator; null when no such file. The buffer
+  // belongs to the interpreter, which frees it after chaining.
+  static const char* chainRead(void* ctx, const char* name);
   int pickerRows() const;
   int terminalRows() const;
   void openEntry(int index);
@@ -63,6 +69,9 @@ class BasicActivity final : public Activity {
   void drawPicker();
   void drawTerminal();
   void drawTerminalBody(int top, int bottom, int left, int width);
+  // Scroll the transcript by delta lines (up is positive), clamped to what
+  // there is to see; repaints only when the view moves.
+  void scrollTranscript(int delta);
   // Body rect between the chrome and the button hints, in panel coordinates.
   void bodyRect(int& top, int& bottom, int& left, int& right) const;
   int rowAt(int tapY) const;
@@ -78,4 +87,7 @@ class BasicActivity final : public Activity {
   bool dirty = false;         // the terminal grew since the last paint
   int viewBack = 0;           // how many lines the view is scrolled back
   bool inputPending = false;  // the keyboard is open for INPUT
+  // An INPUT is waiting, the terminal (with whatever instructions the
+  // program just printed) is on screen, and the keyboard opens on Confirm.
+  bool inputGate = false;
 };

@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 #include "ConnectFourBrain.h"
 #include "ConnectFourCore.h"
@@ -705,6 +706,98 @@ void testTheBrainBeatsARandomMoverConvincingly() {
 
 }  // namespace
 
+// FORK CHANGE (CrossRetro): the EASY and NORMAL levels.
+int playOut(Game game, const Level light, const Level dark, uint32_t& dice) {
+  while (!over(game)) {
+    const int column = chooseColumn(game, game.turn == kLight ? light : dark, dice);
+    CHECK(column != kNoColumn);
+    CHECK(drop(game, column));
+  }
+  return game.outcome == Outcome::LightWins ? 1 : (game.outcome == Outcome::DarkWins ? -1 : 0);
+}
+
+void testEveryLevelPlaysOnlyLegalColumns() {
+  uint32_t dice = 0x1234ABCDu;
+  for (const Level level : {Level::Easy, Level::Normal}) {
+    for (int trial = 0; trial < 30; ++trial) {
+      Game game{};
+      start(game);
+      while (!over(game)) {
+        const int column = chooseColumn(game, level, dice);
+        CHECK(column != kNoColumn && canDrop(game, column));
+        drop(game, column);
+      }
+      CHECK(chooseColumn(game, level, dice) == kNoColumn);
+    }
+  }
+}
+
+void testTheLowerLevelsStillTakeAWin() {
+  Game game{};
+  const char* rows[kRows] = {".......", ".......", ".......", ".......", ".DDD...", "LLL...."};
+  paint(game, rows);
+  game.turn = kLight;
+  for (int i = 0; i < 20; ++i) {
+    uint32_t dice = 0xC0FFEEu + static_cast<uint32_t>(i) * 7919u;
+    CHECK(chooseColumn(game, Level::Easy, dice) == 3);
+    CHECK(chooseColumn(game, Level::Normal, dice) == 3);
+  }
+}
+
+void testNormalBlocksAndEasyOftenDoesNot() {
+  Game game{};
+  const char* rows[kRows] = {".......", ".......", ".......", ".......", ".......", "LLL...D"};
+  paint(game, rows);
+  game.turn = kDark;
+  int easyBlocks = 0;
+  for (int i = 0; i < 200; ++i) {
+    uint32_t dice = 0xBEEFu + static_cast<uint32_t>(i) * 104729u;
+    CHECK(chooseColumn(game, Level::Normal, dice) == 3);
+    if (chooseColumn(game, Level::Easy, dice) == 3) ++easyBlocks;
+  }
+  // EASY plays anywhere, so it blocks about one time in six: a child who lines
+  // up three usually gets the fourth.
+  CHECK(easyBlocks < 80);
+}
+
+void testASeededLevelReplaysTheSameGame() {
+  for (const Level level : {Level::Easy, Level::Normal}) {
+    uint32_t a = 0x51515151u;
+    uint32_t b = 0x51515151u;
+    Game one{};
+    Game two{};
+    start(one);
+    start(two);
+    while (!over(one)) {
+      const int x = chooseColumn(one, level, a);
+      CHECK(x == chooseColumn(two, level, b));
+      drop(one, x);
+      drop(two, x);
+    }
+  }
+}
+
+void testTheLevelsAreOrdered() {
+  // HARD against NORMAL, and NORMAL against EASY, from both chairs. The
+  // stronger side has to win most of them, or the names are lies.
+  uint32_t dice = 0x2468ACE1u;
+  int hardOverNormal = 0;
+  int normalOverEasy = 0;
+  constexpr int kGames = 10;
+  for (int i = 0; i < kGames; ++i) {
+    Game game{};
+    start(game);
+    hardOverNormal += playOut(game, Level::Hard, Level::Normal, dice) > 0 ? 1 : 0;
+    hardOverNormal += playOut(game, Level::Normal, Level::Hard, dice) < 0 ? 1 : 0;
+    normalOverEasy += playOut(game, Level::Normal, Level::Easy, dice) > 0 ? 1 : 0;
+    normalOverEasy += playOut(game, Level::Easy, Level::Normal, dice) < 0 ? 1 : 0;
+  }
+  std::printf("  HARD beat NORMAL %d of %d, NORMAL beat EASY %d of %d\n", hardOverNormal, kGames * 2, normalOverEasy,
+              kGames * 2);
+  CHECK(hardOverNormal >= kGames * 2 * 7 / 10);
+  CHECK(normalOverEasy >= kGames * 2 * 8 / 10);
+}
+
 int main() {
   testTheOpeningBoardIsEmptyAndLightOpens();
   testDiscsStackAndAColumnFillsAtSix();
@@ -727,6 +820,11 @@ int main() {
   testTheBrainTakesAWinAndBlocksALoss();
   testTheBrainRefusesToHandOverAWin();
   testTheBrainBeatsARandomMoverConvincingly();
+  testEveryLevelPlaysOnlyLegalColumns();
+  testTheLowerLevelsStillTakeAWin();
+  testNormalBlocksAndEasyOftenDoesNot();
+  testASeededLevelReplaysTheSameGame();
+  testTheLevelsAreOrdered();
 
   std::printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

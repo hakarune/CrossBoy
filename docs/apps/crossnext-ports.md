@@ -28,6 +28,13 @@ hold them); `othelloui::squareAt` maps a tap with the same arithmetic
 `squareRect` draws with, and the screen test probes every square's corners.
 Saved to `/.crosspoint/othello.sav` on sleep, exit and game end.
 
+**[fork]** EASY now plays any legal square, picked by a hash of the position
+so the choice is still a pure function (taking the most discs still beat a
+six-year-old every game); NORMAL beat it 7 of 8. **2 PLAYERS** is pass and
+play: both colours tap, the device never moves, and the status, score and
+result name colours instead of YOU and THE DEVICE. It is saved in byte 75 of
+the save, which older saves hold as zero. LEVEL is saved when it changes.
+
 ## The Intercept (`src/apps_local/intercept/`)
 
 inkle's story (MIT), in CrossNext's 46-scene adaptation. See

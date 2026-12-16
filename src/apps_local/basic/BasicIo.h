@@ -20,6 +20,12 @@ class BasicIo {
   virtual void spc(int n) = 0;
   // The cursor's 0-based column, so errorAt can break a half-printed line.
   virtual int col() const = 0;
+  // CHAIN "NAME": the source of the named program, allocated through
+  // basic::allocBytes and freed by the interpreter, or nullptr when there is
+  // no such program (the interpreter then ends the run, the way returning to
+  // the RSTS demo menu ended a chained game). The device reads it from the
+  // BASIC folder on the card; the host tests leave it null.
+  virtual const char* chainProgram(const char* name) { return nullptr; }
 };
 
 }  // namespace basic

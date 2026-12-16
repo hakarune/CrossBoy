@@ -118,6 +118,31 @@ Three details worth keeping:
 - **`kSearchOrder` is middle-outward** purely so alpha-beta prunes more. It does
   not change which column is chosen, because ties are broken explicitly.
 
+### Three levels, and two players **[fork]**
+
+The opponent above is **HARD**, and it is unchanged: `chooseColumn(game)` with
+no level still answers the way it always did, and every test above still runs
+against it. It beat a six-year-old every game, and most adults, so the menu has
+a **LEVEL** row (EASY, NORMAL, HARD; tapping it steps round, and the choice is
+kept in `/.crosspoint/connectfour.lvl`) and the lower two are
+`chooseColumn(game, level, die)`:
+
+- **EASY** finishes a four it can see, and otherwise drops anywhere. It never
+  blocks, so a child who lines up three and waits gets the fourth.
+- **NORMAL** finishes a four, blocks yours, and otherwise searches two plies
+  with ties broken by the die.
+
+The die is the caller's (`esp_random()` seeds it on entry), so a seeded replay
+still reproduces a game, and HARD never rolls it. `testTheLevelsAreOrdered`
+plays them against each other from both chairs: HARD beat NORMAL 20 of 20 and
+NORMAL beat EASY 20 of 20. NORMAL searching three plies beat HARD half the time,
+which is why it searches two.
+
+**2 PLAYERS** is pass and play: both colours tap on one device, the lip holds
+the colour whose drop it is, and the status and result name colours ("WHITE TO
+DROP", "BLACK WINS") instead of YOU and THEY. Nobody's record moves, and the
+last-game slab stays the device player's.
+
 ---
 
 ## 5. The menu state machine

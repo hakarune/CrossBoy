@@ -702,6 +702,7 @@ void testEveryLevelIsADifferentPlayer() {
   CHECK(easy.ratio > 0.0f);
   CHECK(normal.softmaxZ == 0.0f);
   CHECK(hard.softmaxZ == 0.0f);
+  CHECK(!easy.blocks && normal.blocks && hard.blocks);
   // EASY and NORMAL are small enough to need no clock: nothing is spent that
   // does not change the move. HARD has one, and a player waits two seconds at
   // most for it.
@@ -861,6 +862,9 @@ void testEveryLevelTakesTheWinAndBlocksTheLoss() {
     // even at HARD's budget.
     CHECK(brain.search.stats().simulations == 0);
 
+    // EASY does not block on sight (a child's one path across has to be
+    // able to land); the others do.
+    if (level == hex::Level::Easy) continue;
     hex::Game blocking = position;
     blocking.toMove = hex::kWhite;
     CHECK(brain.search.choose(blocking, hexbrain::settingsFor(level), seed) == hex::cellAt(4, 5));

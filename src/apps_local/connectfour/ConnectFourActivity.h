@@ -9,6 +9,7 @@
 
 #include "../link/LinkActivity.h"
 #include "../ui/ToyboxScreen.h"
+#include "ConnectFourBrain.h"
 #include "ConnectFourCore.h"
 #include "ConnectFourFlow.h"
 
@@ -42,6 +43,9 @@ class ConnectFourActivity final : public linkplay::LinkActivity {
 
  private:
   void beginSoloGame();
+  void beginPassGame();
+  void loadLevel();
+  void saveLevel();
   void takeOpponentTurn();
   void goTo(connectfour::Screen next);
   // The last finished game and the running tally, for the menu's ornament.
@@ -72,6 +76,10 @@ class ConnectFourActivity final : public linkplay::LinkActivity {
   // Which colour this device plays. Light in a solo game; the coin toss decides
   // it in a match, and nothing else in the app has to learn seats exist.
   uint8_t seat = connectfour::kLight;
+  // FORK CHANGE (CrossRetro): pass and play, and the computer's strength.
+  bool passAndPlay = false;
+  connectfour::Level level = connectfour::Level::Normal;
+  uint32_t dice = 0;
 
   linkplay::Play<connectfour::Game> play;
 

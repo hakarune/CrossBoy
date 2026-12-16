@@ -77,6 +77,10 @@ void pill(toybox::Screen& screen, const fui::Rect& rect, const char* label, cons
 
 const char* statusLabel(const o::State& state, const bool awaitingTap) {
   const o::Game& game = state.game;
+  if (state.twoPlayers) {
+    if (game.turn == o::kWhite) return game.passed ? "BLACK HAS NO MOVE. WHITE AGAIN" : "WHITE TO PLAY";
+    return game.passed ? "WHITE HAS NO MOVE. BLACK AGAIN" : "BLACK TO PLAY";
+  }
   if (awaitingTap) return game.passed ? "THE DEVICE PASSED. YOUR TURN" : "YOUR TURN";
   return game.passed ? "YOU HAVE NO MOVE. THE DEVICE PLAYS" : "THINKING";
 }
@@ -87,8 +91,13 @@ void buildMenu(toybox::Screen& screen, const Model& model) {
   const bool resume = o::inProgress(state);
 
   char progress[48];
-  std::snprintf(progress, sizeof(progress), "YOU %d    DEVICE %d", o::discs(state.game, state.human),
-                o::discs(state.game, o::other(state.human)));
+  if (state.twoPlayers) {
+    std::snprintf(progress, sizeof(progress), "BLACK %d    WHITE %d", o::discs(state.game, o::kBlack),
+                  o::discs(state.game, o::kWhite));
+  } else {
+    std::snprintf(progress, sizeof(progress), "YOU %d    DEVICE %d", o::discs(state.game, state.human),
+                  o::discs(state.game, o::other(state.human)));
+  }
   char nextSide[24];
   std::snprintf(nextSide, sizeof(nextSide), "YOU PLAY %s", colourLabel(state.nextHuman));
 
@@ -97,11 +106,13 @@ void buildMenu(toybox::Screen& screen, const Model& model) {
   rows[0].subtitle = resume ? progress : nullptr;
   rows[1].label = "NEW GAME";
   rows[1].subtitle = nextSide;
-  rows[2].label = "YOUR COLOUR";
-  rows[2].value = colourLabel(state.nextHuman);
-  rows[3].label = "LEVEL";
-  rows[3].value = levelLabel(state.level);
-  rows[4].label = "HOW TO PLAY";
+  rows[2].label = "2 PLAYERS";
+  rows[2].subtitle = "PASS AND PLAY";
+  rows[3].label = "YOUR COLOUR";
+  rows[3].value = colourLabel(state.nextHuman);
+  rows[4].label = "LEVEL";
+  rows[4].value = levelLabel(state.level);
+  rows[5].label = "HOW TO PLAY";
   for (int i = 0; i < static_cast<int>(MenuRow::Count); ++i) rows[i].actionValue = static_cast<int16_t>(i);
 
   fui::ListProps list;
@@ -145,7 +156,7 @@ void buildHowTo(toybox::Screen& screen) {
 
 void buildBoard(toybox::Screen& screen, const Model& model) {
   const o::State& state = *model.state;
-  toybox::backChrome(screen, "OTHELLO", ActionBack, levelLabel(state.level));
+  toybox::backChrome(screen, "OTHELLO", ActionBack, state.twoPlayers ? "2 PLAYERS" : levelLabel(state.level));
   const fui::DeviceContext device = screen.device();
   const fui::Rect board = boardRect(device);
 
@@ -245,6 +256,11 @@ const char* levelLabel(const othello::Level level) {
 const char* colourLabel(const uint8_t colour) { return colour == othello::kWhite ? "WHITE" : "BLACK"; }
 
 const char* headline(const othello::State& state) {
+  if (state.twoPlayers) {
+    const int black = othello::discs(state.game, othello::kBlack);
+    const int white = othello::discs(state.game, othello::kWhite);
+    return black > white ? "BLACK WINS" : (white > black ? "WHITE WINS" : "A DRAW");
+  }
   const int mine = othello::discs(state.game, state.human);
   const int theirs = othello::discs(state.game, othello::other(state.human));
   if (mine > theirs) return "YOU WIN";

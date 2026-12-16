@@ -41,6 +41,9 @@ struct State {
   // Kept apart so changing the menu's colour never swaps sides mid-game.
   uint8_t human = kBlack;
   uint8_t nextHuman = kBlack;
+  // FORK CHANGE (CrossRetro): two people passing the device. Neither colour is
+  // the device's, so it never moves. Saved in byte 75, zero in older saves.
+  bool twoPlayers = false;
 };
 
 // Whether a game has been started and not finished: the menu's CONTINUE.

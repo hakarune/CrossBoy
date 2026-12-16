@@ -170,6 +170,50 @@ void testTheCodecRefusesDamageAndNonsense() {
   CHECK(!decode(bytes, back));
 }
 
+// FORK CHANGE (CrossRetro): pass and play survives a save, and EASY is easy.
+void testATwoPlayerGameSurvivesASave() {
+  State s;
+  start(s.game);
+  s.twoPlayers = true;
+  uint8_t bytes[kSaveBytes];
+  encode(s, bytes);
+  State back;
+  CHECK(decode(bytes, back));
+  CHECK(back.twoPlayers);
+  s.twoPlayers = false;
+  encode(s, bytes);
+  CHECK(decode(bytes, back));
+  CHECK(!back.twoPlayers);
+}
+
+void testEasyLosesToNormalNearlyEveryGame() {
+  // EASY plays a different square in different positions, so games differ
+  // once the openings do. NORMAL is deterministic, so vary who opens and
+  // start a few games from a random first move.
+  int normalWins = 0;
+  int games = 0;
+  for (int first = 0; first < kSquares; ++first) {
+    for (int easyIsBlack = 0; easyIsBlack < 2; ++easyIsBlack) {
+      Game g;
+      start(g);
+      if (flips(g, first, g.turn) == 0) continue;
+      play(g, first);
+      for (int ply = 0; ply < 80 && !g.over; ++ply) {
+        const bool easyMoves = (g.turn == kBlack) == (easyIsBlack == 1);
+        const int square = chooseMove(g, easyMoves ? Level::Easy : Level::Normal);
+        CHECK(square != kNoSquare && flips(g, square, g.turn) > 0);
+        play(g, square);
+      }
+      CHECK(g.over);
+      const uint8_t normal = easyIsBlack == 1 ? kWhite : kBlack;
+      normalWins += discs(g, normal) > discs(g, other(normal)) ? 1 : 0;
+      ++games;
+    }
+  }
+  std::printf("  NORMAL beat EASY %d of %d\n", normalWins, games);
+  CHECK(normalWins * 10 >= games * 8);
+}
+
 }  // namespace
 
 int main() {
@@ -180,6 +224,8 @@ int main() {
   testRandomGamesStayConsistent();
   testNormalTakesACornerWhenOffered();
   testTheCodecRefusesDamageAndNonsense();
+  testATwoPlayerGameSurvivesASave();
+  testEasyLosesToNormalNearlyEveryGame();
   std::printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -151,6 +151,24 @@ run now; most of the rest need files, HP's string INPUT, statement modifiers
 or a fix to a misprint in the scan. `host-tests/basic` (165 checks) and
 `host-tests/apple2` cover the new rules and the folder paths.
 
+### Two players on one device, and a computer a child can beat (2026-12-16)
+
+Connect Four, Checkers and Othello gain a **2 PLAYERS** row (pass and play),
+which Tic Tac Toe, Chess, Go and Hex already had. A six-year-old lost every game
+to every computer, so:
+
+- Connect Four and Checkers gain a **LEVEL** row (EASY, NORMAL, HARD). Connect
+  Four's HARD is the old opponent, unchanged; Checkers' NORMAL is.
+- Othello's EASY plays any legal square instead of taking the most discs.
+- Chess's EASY plays a random legal move three times in four instead of always
+  searching one ply.
+- Hex's EASY spends 30 simulations instead of 100 and no longer blocks a
+  winning cell on sight.
+
+Go is unchanged: its levels were measured against GNU Go, and its handicap
+setting is the better help for a beginner. Each game's tests now play its
+levels against each other and require the stronger to win most games.
+
 ### Back arrows on the last headerless apps, and a Game Boy list that swipes (2026-12-15)
 
 Wavelength draws no header band, so none of its twelve screens had the back

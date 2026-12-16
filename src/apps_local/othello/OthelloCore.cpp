@@ -109,6 +109,22 @@ bool play(Game& game, const int square) {
 
 int chooseMove(const Game& game, const Level level) {
   if (game.over) return kNoSquare;
+  // FORK CHANGE (CrossRetro): EASY plays any legal square. Taking the most
+  // discs, which EASY used to do, still beat a six-year-old every game. The
+  // pick comes from a hash of the position, so this stays a pure function and
+  // a replay of the same taps plays the same game.
+  if (level == Level::Easy) {
+    int legal[kSquares];
+    int count = 0;
+    for (int n = 0; n < kSquares; ++n) {
+      if (flips(game, n, game.turn) > 0) legal[count++] = n;
+    }
+    if (count == 0) return kNoSquare;
+    uint8_t key[kSquares + 1];
+    for (int n = 0; n < kSquares; ++n) key[n] = game.board[n];
+    key[kSquares] = game.turn;
+    return legal[hash(key, sizeof(key)) % static_cast<uint32_t>(count)];
+  }
   const int colour = game.turn;
   int best = kNoSquare;
   int score = -100000;
@@ -157,6 +173,7 @@ void encode(const State& state, uint8_t* out) {
   out[72] = static_cast<uint8_t>(state.level);
   out[73] = state.human;
   out[74] = state.nextHuman;
+  out[75] = state.twoPlayers ? 1 : 0;
   const uint32_t check = hash(out, kSaveBytes - 4);
   for (int n = 0; n < 4; ++n) out[kSaveBytes - 4 + n] = static_cast<uint8_t>(check >> (8 * n));
 }
@@ -172,7 +189,7 @@ bool decode(const uint8_t* in, State& state) {
     next.game.board[n] = in[4 + n];
   }
   if (in[68] < kBlack || in[68] > kWhite || in[69] > 1 || in[70] > 1 || in[71] > kSquares || in[72] > 2 ||
-      in[73] < kBlack || in[73] > kWhite || in[74] < kBlack || in[74] > kWhite) {
+      in[73] < kBlack || in[73] > kWhite || in[74] < kBlack || in[74] > kWhite || in[75] > 1) {
     return false;
   }
   next.game.turn = in[68];
@@ -182,6 +199,7 @@ bool decode(const uint8_t* in, State& state) {
   next.level = static_cast<Level>(in[72]);
   next.human = in[73];
   next.nextHuman = in[74];
+  next.twoPlayers = in[75] != 0;
   // A position the rules could not have reached is refused rather than played.
   if (discs(next.game, kBlack) + discs(next.game, kWhite) < 4) return false;
   if (next.game.over != (!hasMove(next.game, kBlack) && !hasMove(next.game, kWhite))) return false;

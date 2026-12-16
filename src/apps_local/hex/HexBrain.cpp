@@ -250,8 +250,12 @@ Settings settingsFor(const hex::Level level) {
   Settings s;
   switch (level) {
     case hex::Level::Easy:
-      s.simulations = 100;
+      // FORK CHANGE (CrossRetro): 30 simulations, not 100, and no forced
+      // block. A six-year-old lost every game to the old EASY.
+      s.simulations = 30;
       s.softmaxZ = 1.0f;
+      s.ratio = 0.02f;
+      s.blocks = false;
       return s;
     case hex::Level::Normal:
       s.simulations = 200;
@@ -278,7 +282,7 @@ int Search::choose(const hex::Game& game, const Settings& settings, uint32_t& se
       return cell;
     }
   }
-  for (int cell = 0; cell < hex::kCells; ++cell) {
+  for (int cell = 0; settings.blocks && cell < hex::kCells; ++cell) {
     if (game.at(cell) == hex::kEmpty && hex::winsImmediately(game, cell, them)) {
       reset();
       return cell;

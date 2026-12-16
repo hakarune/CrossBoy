@@ -40,7 +40,7 @@ enum class Status : uint8_t {
 };
 
 constexpr int kMaxName = 18;  // variable / array / FN name cap, $ or % included
-constexpr int kMaxInputVars = 8;
+constexpr int kMaxInputVars = 12;  // several 1973 games INPUT 9 or 10 at once
 constexpr int kMaxDims = 4;
 constexpr int kMaxGosub = 24;
 constexpr int kMaxFor = 8;
@@ -157,6 +157,7 @@ class Interpreter {
     Stop,
     Rem,
     Randomize,
+    Chain,
     Change,  // DEC: CHANGE A$ TO A, CHANGE A TO A$
     Mat,     // DEC: MAT READ, MAT A=ZER, MAT A=CON
     // operators
@@ -166,6 +167,7 @@ class Interpreter {
     // PRINT controls
     Tab,
     Spc,
+    Using,  // PRINT USING fmt; args
     // string functions
     Left,
     Mid,
@@ -250,6 +252,8 @@ class Interpreter {
   void execKw(int lineNo);
   void execAssign(int lineNo);  // implied LET
   void doPrint(int lineNo);
+  // PRINT USING: pos stands on the format expression, after the USING word.
+  void doPrintUsing(int lineNo, int pos);
   void doInput(int lineNo);
   void doGoto(int lineNo);
   void doGosub(int lineNo);
@@ -263,6 +267,11 @@ class Interpreter {
   void doRestore(int lineNo);
   void doDef(int lineNo);
   void doRandomize(int lineNo);
+  void doChain(int lineNo);
+  // CHAIN's program swap: tokenize the new source keeping every variable and
+  // array, restart the stacks and the DATA pointer, and continue from the
+  // first line. False (with the error set) when the source cannot load.
+  bool chainTo(const char* source);
   void printZone();
   bool nextStatement();  // advance pc past ':' / end of line
   void skipLine();       // pc to the next line (REM, false IF, DATA)
@@ -367,6 +376,9 @@ class Interpreter {
   int inputCount_ = 0;
   char inputPrompt_[8];
   int inputLine_ = 0;  // the line to report if the user BREAKs here
+  // MAT INPUT: one target array, reshaped to the number of values typed.
+  bool inputIsMat_ = false;
+  char inputMatName_[kMaxName + 1];
 
   bool breakRequested_ = false;
   int errorLine_ = 0;

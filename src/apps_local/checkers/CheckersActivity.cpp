@@ -3,6 +3,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <esp_random.h>
 
 #include <cstdlib>
 
@@ -24,7 +25,10 @@ void CheckersActivity::onEnter() {
   toybox::ensureFonts(renderer);
   screen = ck::Screen::Menu;
   menuSelected = -1;
+  passAndPlay = false;
+  dice = esp_random();
   loadHistory();
+  loadLevel();
   requestUpdate();
 }
 
@@ -70,9 +74,34 @@ void CheckersActivity::loadHistory() {
 #endif
 }
 
+// The level in a file of its own: the history line is written only when a game
+// ends, and a level chosen and then left would otherwise be forgotten.
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+constexpr char kLevelPath[] = "/.crosspoint/checkers.lvl";
+#endif
+
+void CheckersActivity::loadLevel() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  char buffer[8] = {};
+  if (!Storage.exists(kLevelPath) || Storage.readFileToBuffer(kLevelPath, buffer, sizeof(buffer)) == 0) return;
+  const int value = buffer[0] - '0';
+  if (value >= 0 && value < static_cast<int>(ck::Level::Count_)) level = static_cast<ck::Level>(value);
+#endif
+}
+
+void CheckersActivity::saveLevel() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  char line[4] = {static_cast<char>('0' + static_cast<int>(level)), '\n', '\0'};
+  Storage.writeFile(kLevelPath, String(line));
+#endif
+}
+
 void CheckersActivity::recordResult() {
   if (resultRecorded) return;
   resultRecorded = true;
+  // Two people on one device: neither is "you", so the record and the last-game
+  // ornament stay the device player's.
+  if (passAndPlay) return;
 
   const ck::Outcome result = ck::outcome(game);
   const bool won = (seat == ck::kLight && result == ck::Outcome::LightWins) ||
@@ -123,7 +152,17 @@ void CheckersActivity::clearPick() {
 
 void CheckersActivity::beginSoloGame() {
   ck::start(game);
+  passAndPlay = false;
   seat = ck::kLight;
+  resultRecorded = false;
+  clearPick();
+  goTo(ck::Screen::Board);
+}
+
+void CheckersActivity::beginPassGame() {
+  ck::start(game);
+  passAndPlay = true;
+  seat = game.turn;
   resultRecorded = false;
   clearPick();
   goTo(ck::Screen::Board);
@@ -135,7 +174,7 @@ void CheckersActivity::takeOpponentTurn() {
   // look like a freeze followed by a skip.
   if (ck::over(game) || game.turn == seat) return;
   ck::Move move{};
-  if (!ck::chooseMove(game, move)) return;
+  if (!ck::chooseMove(game, level, dice, move)) return;
   ck::play(game, move);
   requestUpdate();
 }
@@ -151,6 +190,7 @@ const char* CheckersActivity::linkHeadline() const {
 }
 
 void CheckersActivity::onMatchStart(const bool goesFirst) {
+  passAndPlay = false;
   // start() puts light to move, so whoever goes first IS light. The follower
   // does not deal: the whole board travels on every move, so its first delivery
   // is the real one.
@@ -253,6 +293,19 @@ void CheckersActivity::gameLoop() {
         if (takeOpponentState()) requestUpdate();
         return;
       }
+    } else if (passAndPlay) {
+      if (ck::over(game)) {
+        recordResult();
+        goTo(ck::Screen::Result);
+        return;
+      }
+      // The board turns to whoever moves next, so their men are nearest them.
+      if (seat != game.turn) {
+        seat = game.turn;
+        clearPick();
+        requestUpdate();
+        return;
+      }
     } else if (!ck::over(game) && game.turn != seat) {
       takeOpponentTurn();
       return;
@@ -327,6 +380,15 @@ void CheckersActivity::gameLoop() {
         case checkui::MenuRow::Play:
           beginSoloGame();
           return;
+        case checkui::MenuRow::Level:
+          level = static_cast<ck::Level>((static_cast<int>(level) + 1) % static_cast<int>(ck::Level::Count_));
+          saveLevel();
+          menuSelected = static_cast<int>(checkui::MenuRow::Level);
+          requestUpdate();
+          return;
+        case checkui::MenuRow::TwoPlayers:
+          beginPassGame();
+          return;
         case checkui::MenuRow::PlayNearby:
           enterLink(linkplay::GameId::Checkers);
           return;
@@ -351,6 +413,10 @@ void CheckersActivity::gameLoop() {
     case checkui::ActionAgain:
       if (inMatch()) {
         proposeRematch();
+        return;
+      }
+      if (passAndPlay) {
+        beginPassGame();
         return;
       }
       beginSoloGame();
@@ -388,6 +454,7 @@ void CheckersActivity::gameRender() {
     case ck::Screen::Menu: {
       checkui::MenuModel model;
       model.selected = menuSelected;
+      model.level = ck::levelLabel(level);
       model.hasHistory = hasHistory;
       model.wins = wins;
       model.losses = losses;
@@ -419,6 +486,7 @@ void CheckersActivity::gameRender() {
       model.yourPieces = ck::pieceCount(game, seat);
       model.theirPieces = ck::pieceCount(game, seat == ck::kLight ? ck::kDarkSeat : ck::kLight);
       model.seat = seat;
+      model.passAndPlay = passAndPlay;
       model.yourTurn = inMatch() ? linkYourTurn() : game.turn == seat;
       model.opponentName = inMatch() ? opponentName() : nullptr;
       checkui::buildBoard(surface, model);
@@ -430,6 +498,7 @@ void CheckersActivity::gameRender() {
       model.seat = seat;
       model.yourPieces = ck::pieceCount(game, seat);
       model.theirPieces = ck::pieceCount(game, seat == ck::kLight ? ck::kDarkSeat : ck::kLight);
+      model.passAndPlay = passAndPlay;
       model.opponentName = inMatch() ? opponentName() : nullptr;
       checkui::buildResult(surface, model);
       break;
