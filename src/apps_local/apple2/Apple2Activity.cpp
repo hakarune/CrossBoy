@@ -68,7 +68,7 @@ Apple2Activity::~Apple2Activity() {
   }
   if (library != nullptr) {
     library->~Library();
-    bigFree(library);
+    appmem::release(library);
     library = nullptr;
   }
 }
@@ -105,7 +105,7 @@ void Apple2Activity::scanLibrary() {
   diskRom13Path[0] = '\0';
   basicHasState = false;
   if (library == nullptr) {
-    void* mem = bigAlloc(sizeof(lib::Library));
+    void* mem = appmem::alloc(sizeof(lib::Library));
     if (mem == nullptr) {
       LOG_ERR(TAG, "OOM: library");
       return;
