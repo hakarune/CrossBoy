@@ -514,12 +514,6 @@ traintracks = train-track
 # ZMACHINE: a compass rose drawn for CrossRetro, spliced into ToyboxIcons.h by hand per the warning at the top.
 zmachine = compass
 
-# BASIC: a terminal window with a prompt, because the app is a terminal that
-# runs programs. Committed in tools_local/toybox/custom/basic.svg and spliced
-# into ToyboxIcons.h by hand per the warning at the top of this file (rendered
-# with ImageMagick), like the custom shapes above.
-basic       = ../../../../../../tools_local/toybox/custom/basic
-
 # WALLPAPER FINDER, 2026-12-15. A framed picture, which is what it finds. Spliced
 # into ToyboxIcons.h by hand at 32px (ImageMagick, gen_icons.py's packing), like
 # readingstats; a straight regeneration from this line makes the same shape.

@@ -98,8 +98,6 @@
 #include "wordle/WordleActivity.h"
 #include "yahtzee/YahtzeeActivity.h"
 #include "zmachine/ZMachineActivity.h"
-// FORK CHANGE (CrossRetro): the BASIC interpreter app.
-#include "basic/BasicActivity.h"
 
 namespace {
 
@@ -120,8 +118,6 @@ constexpr shelf::Item kGames[] = {
 #endif
     // FORK CHANGE (CrossRetro): the Z-machine, for Infocom-style stories.
     {"TEXT ADVENTURE", &icon_zmachine_32, &ZMachineActivity::create},
-    // FORK CHANGE (CrossRetro): the BASIC interpreter, moved here from Apps by request.
-    {"BASIC", &icon_basic_32, &BasicActivity::create},
     {"CHESS", &icon_chess_32, &ChessActivity::create},
     {"BATTLESHIP", &icon_battleship_32, &BattleshipActivity::create},
     {"CONNECTIONS", &icon_connections_32, &ConnectionsActivity::create},

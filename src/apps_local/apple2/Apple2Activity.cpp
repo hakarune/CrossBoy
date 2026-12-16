@@ -19,6 +19,7 @@
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxPageBar.h"
 #include "../ui/ToyboxTheme.h"
 #include "Apple2Video.h"
 #include "fontIds.h"
@@ -645,6 +646,18 @@ void Apple2Activity::handlePlayingInput() {
   delay(2);
 }
 
+// FORK CHANGE (CrossRetro): one page step, from a side key, a swipe or the
+// PREV / NEXT buttons alike.
+void Apple2Activity::stepLibraryPage(const int step) {
+  a2ui::LibraryModel model;
+  fillLibraryModel(model);
+  const int next = toybox::steppedTopRow(libraryTopRow, a2ui::libraryRowCount(model), a2ui::libraryRowsPerPage(), step);
+  if (next != libraryTopRow) {
+    libraryTopRow = next;
+    requestUpdate();
+  }
+}
+
 void Apple2Activity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     goBack();
@@ -656,23 +669,16 @@ void Apple2Activity::loop() {
   }
 
   if (screen == Screen::Library || screen == Screen::Swap) {
-    // The side keys page the list, as the shelf's own folders do.
-    const bool forward = mappedInput.wasReleased(MappedInputManager::Button::Down);
-    const bool backward = mappedInput.wasReleased(MappedInputManager::Button::Up);
+    // The side keys page the list, as the shelf's own folders do, and so does
+    // a vertical swipe (FORK CHANGE (CrossRetro): up for the next page, as the
+    // Game Boy and Text Adventure lists do).
+    const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
+    const bool forward =
+        mappedInput.wasReleased(MappedInputManager::Button::Down) || swipe == MappedInputManager::SwipeDir::Up;
+    const bool backward =
+        mappedInput.wasReleased(MappedInputManager::Button::Up) || swipe == MappedInputManager::SwipeDir::Down;
     if (forward || backward) {
-      a2ui::LibraryModel model;
-      fillLibraryModel(model);
-      const int rows = a2ui::libraryRowCount(model);
-      const int perPage = a2ui::libraryRowsPerPage();
-      if (rows > perPage) {
-        const int last = ((rows - 1) / perPage) * perPage;
-        int next = libraryTopRow + (forward ? perPage : -perPage);
-        next = next < 0 ? 0 : (next > last ? last : next);
-        if (next != libraryTopRow) {
-          libraryTopRow = next;
-          requestUpdate();
-        }
-      }
+      stepLibraryPage(forward ? toybox::kPageNext : toybox::kPagePrev);
       return;
     }
   }
@@ -694,6 +700,9 @@ void Apple2Activity::loop() {
       return;
     case a2ui::ActionLibraryRow:
       openRow(event.value);
+      return;
+    case a2ui::ActionLibraryPage:
+      stepLibraryPage(event.value);
       return;
     case a2ui::ActionMenuRow:
       handleMenuRow(static_cast<a2ui::MenuRow>(event.value));

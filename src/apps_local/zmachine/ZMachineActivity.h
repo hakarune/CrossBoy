@@ -76,6 +76,9 @@ class ZMachineActivity final : public Activity, public zmachine::StorySource {
   void handleGameTap(int x, int y);
   void handleLibraryTap(int x, int y);
   int libraryRowsPerPage() const;
+  // FORK CHANGE (CrossRetro): page buttons, and a highlighted row for the X4.
+  void stepLibraryPage(int step);
+  void moveLibrarySelection(int step);
   bool storyEndedOrFailed() const;
   static bool hitRect(const Hit& rect, int x, int y);
 
@@ -85,6 +88,11 @@ class ZMachineActivity final : public Activity, public zmachine::StorySource {
   int libraryPageRows = 8;
   int libraryRowHeight = 0;
   int libraryFirstRowY = 0;
+  // The row Left/Right highlight and Confirm opens, or -1 for none. Only the
+  // X4's front keys set it; on the X4 Pro a row is tapped.
+  int librarySelected = -1;
+  Hit prevPageRect;
+  Hit nextPageRect;
 
   std::string storyName;
   std::string storyPath;

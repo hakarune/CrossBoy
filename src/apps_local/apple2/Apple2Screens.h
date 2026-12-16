@@ -17,6 +17,9 @@ enum : fui::ActionId {
   ActionBack = 3,
   // OK under a message: clears it and shows the list.
   ActionDismiss = 4,
+  // FORK CHANGE (CrossRetro): the list's PREV / NEXT buttons. The value is
+  // toybox::kPagePrev or toybox::kPageNext.
+  ActionLibraryPage = 5,
 };
 
 // Row 0 of the disk list is always the machine with no disk: Applesoft BASIC.

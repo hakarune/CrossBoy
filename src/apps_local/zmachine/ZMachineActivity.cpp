@@ -28,6 +28,10 @@ constexpr size_t kMaxStoryBytes = 512u * 1024u;
 constexpr size_t kPagedSaveOverhead = 20480;
 constexpr int kHeaderHeight = 40;
 constexpr int kMargin = 8;
+// FORK CHANGE (CrossRetro): the story list's PREV / NEXT buttons.
+constexpr int kPageButtonHeight = 48;
+constexpr int kPageButtonWidth = 132;
+constexpr int kPageBarGap = 12;
 constexpr int kShortcutHeight = 30;
 constexpr int kShortcutGap = 6;
 constexpr int kShortcutRows = 2;
@@ -272,8 +276,7 @@ void ZMachineActivity::openStory(const int index) {
     dynamicSize = staticBase;
     dynamicBuffer = static_cast<uint8_t*>(appmem::alloc(dynamicSize));
     if (dynamicBuffer == nullptr) {
-      std::snprintf(errorText, sizeof(errorText),
-                    "Dynamic memory needs %u bytes; not enough on this device",
+      std::snprintf(errorText, sizeof(errorText), "Dynamic memory needs %u bytes; not enough on this device",
                     static_cast<unsigned>(staticBase));
       closeStory();
       screen = Screen::Game;
@@ -523,9 +526,20 @@ bool ZMachineActivity::storyEndedOrFailed() const { return ended || errorText[0]
 void ZMachineActivity::layoutLibrary(const int screenWidth, const int screenHeight) {
   backRect = Hit{0, 0, 60, kHeaderHeight};
   const int top = toybox::chromeBelow(kHeaderHeight) + 3;
-  const int bottom = screenHeight - 8;
+  int bottom = screenHeight - 8;
   int rowHeight = 52;
   int rows = (bottom - top) / rowHeight;
+  // FORK CHANGE (CrossRetro): a list longer than one page gives up the bottom
+  // of the screen to PREV / NEXT buttons, so a page is visibly not the end.
+  prevPageRect = Hit{};
+  nextPageRect = Hit{};
+  if (rows >= 1 && library.count > rows) {
+    const int barTop = bottom - kPageButtonHeight;
+    prevPageRect = Hit{kMargin, barTop, kPageButtonWidth, kPageButtonHeight};
+    nextPageRect = Hit{screenWidth - kMargin - kPageButtonWidth, barTop, kPageButtonWidth, kPageButtonHeight};
+    bottom = barTop - kPageBarGap;
+    rows = (bottom - top) / rowHeight;
+  }
   if (rows < 1) {
     rowHeight = std::max(24, bottom - top);
     rows = 1;
@@ -533,7 +547,6 @@ void ZMachineActivity::layoutLibrary(const int screenWidth, const int screenHeig
   libraryRowHeight = rowHeight;
   libraryPageRows = rows;
   libraryFirstRowY = top;
-  (void)screenWidth;
 }
 
 void ZMachineActivity::layoutGame(const int screenWidth, const int screenHeight) {
@@ -674,17 +687,70 @@ void ZMachineActivity::drawLibrary() {
     if (item >= library.count) break;
     const int y = top + row * libraryRowHeight;
     if (row > 0) renderer.drawLine(kMargin, y, width - kMargin, y, true);
+    // The X4's highlighted row is drawn inverted, as the shelf draws its own.
+    const bool highlighted = item == librarySelected;
+    if (highlighted) renderer.fillRect(kMargin, y + 2, width - 2 * kMargin, libraryRowHeight - 4, true);
     const zmachine::StoryEntry& entry = library.stories[item];
     const char* badge = entry.hasAutoSave ? "AUTO" : (entry.hasSave ? "SAVE" : "");
     const int badgeWidth = badge[0] != '\0' ? renderer.getTextWidth(UI_10_FONT_ID, badge) + 12 : 0;
     const int available = std::max(20, width - 2 * kMargin - badgeWidth);
     const std::string visible = renderer.truncatedText(UI_12_FONT_ID, entry.name, available, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, kMargin, y + 15, visible.c_str(), true, EpdFontFamily::BOLD);
+    const int inset = highlighted ? 8 : 0;
+    renderer.drawText(UI_12_FONT_ID, kMargin + inset, y + 15, visible.c_str(), !highlighted, EpdFontFamily::BOLD);
     if (badge[0] != '\0') {
-      renderer.drawText(UI_10_FONT_ID, width - kMargin - renderer.getTextWidth(UI_10_FONT_ID, badge), y + 18, badge,
-                        true, EpdFontFamily::REGULAR);
+      renderer.drawText(UI_10_FONT_ID, width - kMargin - inset - renderer.getTextWidth(UI_10_FONT_ID, badge), y + 18,
+                        badge, !highlighted, EpdFontFamily::REGULAR);
     }
   }
+
+  // FORK CHANGE (CrossRetro): PREV / NEXT, drawn hollow when there is no page
+  // that way (and a tap there does nothing).
+  if (prevPageRect.w > 0) {
+    const int page = libraryTopRow / libraryPageRows;
+    const int pages = (library.count + libraryPageRows - 1) / libraryPageRows;
+    const Hit buttons[2] = {prevPageRect, nextPageRect};
+    for (int i = 0; i < 2; ++i) {
+      const bool live = i == 0 ? page > 0 : page + 1 < pages;
+      const Hit& b = buttons[i];
+      const char* label = i == 0 ? "< PREV" : "NEXT >";
+      if (live) {
+        renderer.fillRoundedRect(b.x, b.y, b.w, b.h, 8, Color::Black);
+      } else {
+        renderer.drawRoundedRect(b.x, b.y, b.w, b.h, 2, 8, true);
+      }
+      const int labelWidth = renderer.getTextWidth(UI_12_FONT_ID, label, EpdFontFamily::BOLD);
+      renderer.drawText(UI_12_FONT_ID, b.x + (b.w - labelWidth) / 2, b.y + 12, label, !live, EpdFontFamily::BOLD);
+    }
+    char pageLabel[24];
+    std::snprintf(pageLabel, sizeof(pageLabel), "PAGE %d OF %d", page + 1, pages);
+    const int labelWidth = renderer.getTextWidth(UI_10_FONT_ID, pageLabel);
+    renderer.drawText(UI_10_FONT_ID, (width - labelWidth) / 2, prevPageRect.y + 15, pageLabel, true,
+                      EpdFontFamily::REGULAR);
+  }
+}
+
+void ZMachineActivity::stepLibraryPage(const int step) {
+  RenderLock renderLock;
+  const int rows = libraryRowsPerPage();
+  const int pages = (library.count + rows - 1) / rows;
+  const int last = std::max(0, (pages - 1) * rows);
+  const int clamped = std::clamp(libraryTopRow + step * rows, 0, last);
+  if (clamped == libraryTopRow) return;
+  libraryTopRow = clamped;
+  // A highlight follows to the new page rather than pointing off screen.
+  if (librarySelected >= 0) librarySelected = libraryTopRow;
+  requestUpdate();
+}
+
+void ZMachineActivity::moveLibrarySelection(const int step) {
+  RenderLock renderLock;
+  if (library.count == 0) return;
+  const int rows = libraryRowsPerPage();
+  const int next = librarySelected < 0 ? libraryTopRow : std::clamp(librarySelected + step, 0, library.count - 1);
+  librarySelected = next;
+  // Walking off the page turns it.
+  if (next < libraryTopRow || next >= libraryTopRow + rows) libraryTopRow = (next / rows) * rows;
+  requestUpdate();
 }
 
 void ZMachineActivity::drawGame() {
@@ -786,10 +852,17 @@ void ZMachineActivity::drawGame() {
 void ZMachineActivity::handleLibraryTap(const int x, const int y) {
   bool back = false;
   int open = -1;
+  int page = 0;
   {
     RenderLock renderLock;
     if (hitRect(backRect, x, y)) {
       back = true;
+    } else if (hitRect(prevPageRect, x, y)) {
+      page = -1;
+    } else if (hitRect(nextPageRect, x, y)) {
+      page = 1;
+    } else if (prevPageRect.w > 0 && y >= prevPageRect.y) {
+      // The gap between the two buttons is not a row.
     } else if (y >= libraryFirstRowY && libraryRowHeight > 0) {
       const int row = libraryTopRow + (y - libraryFirstRowY) / libraryRowHeight;
       if (row >= 0 && row < library.count) open = row;
@@ -797,6 +870,10 @@ void ZMachineActivity::handleLibraryTap(const int x, const int y) {
   }
   if (back) {
     shelf::leave(renderer, mappedInput);
+    return;
+  }
+  if (page != 0) {
+    stepLibraryPage(page);
     return;
   }
   if (open >= 0) openStory(open);
@@ -850,16 +927,26 @@ void ZMachineActivity::loop() {
     const MappedInputManager::SwipeDir librarySwipe = mappedInput.wasSwipe();
     const bool pageForward = down || librarySwipe == MappedInputManager::SwipeDir::Up;
     const bool pageBackward = up || librarySwipe == MappedInputManager::SwipeDir::Down;
+    (void)pages;
     if (pageForward || pageBackward) {
-      RenderLock renderLock;
-      const int rows = libraryPageRows;
-      const int last = std::max(0, (pages - 1) * rows);
-      const int next = libraryTopRow + (pageForward ? rows : -rows);
-      const int clamped = std::clamp(next, 0, last);
-      if (clamped != libraryTopRow) {
-        libraryTopRow = clamped;
-        requestUpdate();
-      }
+      stepLibraryPage(pageForward ? 1 : -1);
+      return;
+    }
+    // FORK CHANGE (CrossRetro): the X4's front keys. Left and Right walk a
+    // highlight up and down the list, turning the page at its edges, and
+    // Confirm opens the highlighted story (the first on the page if none is).
+    // None of the three exists on the X4 Pro, where a row is tapped.
+    if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+      moveLibrarySelection(-1);
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Right)) {
+      moveLibrarySelection(1);
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      const int story = librarySelected >= 0 ? librarySelected : libraryTopRow;
+      if (story >= 0 && story < library.count) openStory(story);
       return;
     }
     int x = 0;

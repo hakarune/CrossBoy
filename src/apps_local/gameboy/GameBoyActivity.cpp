@@ -20,6 +20,7 @@
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
+#include "../ui/ToyboxPageBar.h"
 #include "../ui/ToyboxTheme.h"
 #include "CgbDither.h"
 #include "GameBoyScreens.h"
@@ -1910,6 +1911,17 @@ void GameBoyActivity::loop() {
 #endif
       goTo(Screen::Settings);
       return;
+
+    case gbui::ActionLibraryPage: {
+      // FORK CHANGE (CrossRetro): the PREV / NEXT buttons under the list.
+      const int next =
+          toybox::steppedTopRow(libraryTopRow, gb::rowCount(library), gbui::libraryRowsPerPage(), event.value);
+      if (next != libraryTopRow) {
+        libraryTopRow = next;
+        requestUpdate();
+      }
+      return;
+    }
 
     case gbui::ActionBack:
       // The chevron in the band: the same route out as the Back key.

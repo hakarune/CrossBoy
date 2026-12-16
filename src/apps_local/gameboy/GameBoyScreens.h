@@ -42,6 +42,9 @@ enum : fui::ActionId {
   // Back key and the left-edge swipe do on that screen, so a tap is never a
   // different route out than the key.
   ActionBack = 10,
+  // FORK CHANGE (CrossRetro): the library's PREV / NEXT buttons. The value is
+  // toybox::kPagePrev or toybox::kPageNext.
+  ActionLibraryPage = 11,
 };
 
 struct LibraryModel {

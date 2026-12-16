@@ -68,7 +68,7 @@ jobs:
         run: |
           set -e
           failed=""
-          for suite in artillery artpack apple2 basic zmachine pet quest wallfind docsclaims nodash forkguard backgesture chromeguard brand checksh homeshelf release; do
+          for suite in artillery artpack apple2 zmachine pet quest wallfind docsclaims nodash forkguard backgesture chromeguard brand checksh homeshelf release; do
             echo "::group::$suite"
             if bash "host-tests/$suite/run.sh"; then :; else failed="$failed $suite"; fi
             echo "::endgroup::"
@@ -229,7 +229,12 @@ jobs:
             if gh release view "$t" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then PREV="$t"; break; fi
           done
           {
-            echo "CrossRetro $VERSION for the Xteink X4 Pro and X4 (alpha: not yet run on a device by its authors)."
+            # A tag with a suffix (v1.17.3-alpha.3) is an alpha; a bare one is a release.
+            if [[ "$VERSION" == *-* ]]; then
+              echo "CrossRetro $VERSION for the Xteink X4 Pro and X4 (alpha: not yet run on a device by its authors)."
+            else
+              echo "CrossRetro $VERSION for the Xteink X4 Pro and X4."
+            fi
             echo
             echo "## Download one file"
             echo

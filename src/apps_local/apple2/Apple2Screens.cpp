@@ -4,6 +4,7 @@
 
 #include "../ui/ToyboxFormat.h"
 #include "../ui/ToyboxIcons.h"
+#include "../ui/ToyboxPageBar.h"
 
 namespace a2ui {
 
@@ -112,6 +113,10 @@ void buildLibrary(toybox::Screen& screen, const LibraryModel& model) {
     message(screen, "NO DISK IMAGES IN /GAMES/APPLE2/ YET.");
     return;
   }
+
+  // The page buttons first: they take the bottom of the body, so the list
+  // built below stops above them.
+  toybox::pageBar(screen, model.topRow / kRowsPerPage, (rows + kRowsPerPage - 1) / kRowsPerPage, ActionLibraryPage);
 
   fui::ListItem items[kRowsPerPage] = {};
   char labels[kRowsPerPage][lib::kMaxName + 1] = {};

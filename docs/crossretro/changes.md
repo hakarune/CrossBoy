@@ -151,6 +151,21 @@ run now; most of the rest need files, HP's string INPUT, statement modifiers
 or a fix to a misprint in the scan. `host-tests/basic` (165 checks) and
 `host-tests/apple2` cover the new rules and the folder paths.
 
+### Page buttons on the emulator lists, and BASIC removed (2026-12-16)
+
+The Game Boy, Apple II and Text Adventure lists show **< PREV** and **NEXT >**
+buttons under a list longer than one page, with "PAGE 2 OF 5" between them
+(`toybox::pageBar`, `src/apps_local/ui/ToyboxPageBar.h`). The side keys and a
+vertical swipe still turn the page; the Apple II list, which turned only on the
+side keys, now swipes too. On the X4, Text Adventure's list can be used without
+touch: Left and Right move a highlight and Confirm opens the story.
+`testALongGameBoyLibraryPagesWithButtons` checks every row of every page sits
+above the buttons.
+
+The standalone **BASIC** app is gone: the Apple II's own Applesoft BASIC
+(APPLESOFT BASIC in its disk list, no disk needed) does what it did, and runs
+the same programs. Its source, tests, doc, icon and shelf row are removed.
+
 ### Two players on one device, and a computer a child can beat (2026-12-16)
 
 Connect Four, Checkers and Othello gain a **2 PLAYERS** row (pass and play),

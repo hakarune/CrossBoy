@@ -6,6 +6,15 @@ A Z-machine interpreter for Infocom-style story files, in
 some releases gave a V3 or V5 story. The header decides the version, not the
 extension.
 
+## The story list
+
+Stories are listed a page at a time. A list longer than one page has **< PREV**
+and **NEXT >** buttons at the bottom, with the page number between them; the
+side keys (Down for the next page) and a vertical swipe (up for the next page)
+turn it too. On the X4, which has no touch screen, Left and Right move a
+highlight up and down the list, turning the page at its edges, and Confirm
+opens the highlighted story (the first on the page if none is highlighted).
+
 ## The screen
 
 The lower window is a scrolling transcript in the reader font. A tap on the

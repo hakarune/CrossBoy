@@ -1,6 +1,6 @@
 # CrossRetro
 
-Game Boy and Apple II emulators, a Z-machine and a BASIC interpreter, BLE
+Game Boy and Apple II emulators, a Z-machine, BLE
 gamepad support and a Turbo refresh mode for the Xteink X4 Pro, on top of
 CrossPlay, on top of CrossPoint Reader.
 

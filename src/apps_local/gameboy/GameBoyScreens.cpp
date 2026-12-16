@@ -4,6 +4,7 @@
 
 #include "../ui/ToyboxFormat.h"
 #include "../ui/ToyboxIcons.h"
+#include "../ui/ToyboxPageBar.h"
 
 namespace gbui {
 
@@ -98,6 +99,10 @@ void buildLibrary(toybox::Screen& screen, const LibraryModel& model) {
                          body);
     return;
   }
+
+  // The page buttons first: they take the bottom of the body, so the list
+  // built below stops above them.
+  toybox::pageBar(screen, model.topRow / kRowsPerPage, (rows + kRowsPerPage - 1) / kRowsPerPage, ActionLibraryPage);
 
   // One page of rows. The screen is handed a SLICE, not the library plus an
   // offset: the list component clamps topIndex so its last screen is always

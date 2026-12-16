@@ -30,6 +30,7 @@
 #include "../../src/apps_local/dungeon/DungeonScreens.h"
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
 #include "../../src/apps_local/game2048/Game2048Screens.h"
+#include "../../src/apps_local/ui/ToyboxPageBar.h"
 #include "../../src/apps_local/gameboy/GameBoyScreens.h"
 #include "../../src/apps_local/go/GoScreens.h"
 #include "../../src/apps_local/hangman/HangmanScreens.h"
@@ -6644,6 +6645,74 @@ gameboy::Library threeRoms() {
   gameboy::addRom(lib, "ZELDA.gb", true);
   gameboy::sortByName(lib);
   return lib;
+}
+
+// FORK CHANGE (CrossRetro): a long library shows every row of a page above the
+// PREV / NEXT buttons, and the buttons turn the page. "Only six games showed
+// and the rest were cut off" was a list running under the bottom of the panel.
+void testALongGameBoyLibraryPagesWithButtons() {
+  gameboy::Library lib;
+  char name[16];
+  for (int i = 1; i <= 20; ++i) {
+    std::snprintf(name, sizeof(name), "GAME%02d.gb", i);
+    gameboy::addRom(lib, name, false);
+  }
+  gameboy::sortByName(lib);
+  const int perPage = gbui::libraryRowsPerPage();
+  const int rows = gameboy::rowCount(lib);
+  const int pages = (rows + perPage - 1) / perPage;
+  for (int page = 0; page < pages; ++page) {
+    gbui::LibraryModel model;
+    model.library = &lib;
+    model.topRow = page * perPage;
+    Rendered out;
+    buildGb<gbui::LibraryModel, gbui::buildLibrary>(out, model);
+    CHECK(!out.interactions.overflowed());
+    int rowCount = 0;
+    int lowestRow = 0;
+    int buttonTop = 10000;
+    int prev = 0;
+    int next = 0;
+    for (size_t i = 0; i < out.interactions.count(); ++i) {
+      const auto& it = out.interactions.data()[i];
+      if (it.action == gbui::ActionLibraryRow) {
+        ++rowCount;
+        lowestRow = std::max(lowestRow, static_cast<int>(it.rect.bottom()));
+      }
+      if (it.action == gbui::ActionLibraryPage) {
+        buttonTop = std::min(buttonTop, static_cast<int>(it.rect.y));
+        if (it.value == toybox::kPagePrev) ++prev;
+        if (it.value == toybox::kPageNext) ++next;
+      }
+    }
+    const int expected = std::min(perPage, rows - page * perPage);
+    CHECK(rowCount == expected);
+    // Every row of the page is above the buttons and on the panel.
+    CHECK(lowestRow <= buttonTop);
+    CHECK(buttonTop + toybox::kPageButtonHeight <= 800);
+    CHECK(prev == (page > 0 ? 1 : 0));
+    CHECK(next == (page + 1 < pages ? 1 : 0));
+    char page1[24];
+    std::snprintf(page1, sizeof(page1), "PAGE %d OF %d", page + 1, pages);
+    CHECK(out.target.drew(page1));
+    // The first and last game of the page are drawn.
+    std::snprintf(name, sizeof(name), "GAME%02d", page * perPage + 1);
+    CHECK(out.target.drew(name));
+    std::snprintf(name, sizeof(name), "GAME%02d", page * perPage + expected);
+    CHECK(out.target.drew(name));
+  }
+  // The NEXT button's value steps a page, clamped at the ends.
+  CHECK(toybox::steppedTopRow(0, rows, perPage, toybox::kPageNext) == perPage);
+  CHECK(toybox::steppedTopRow(0, rows, perPage, toybox::kPagePrev) == 0);
+  const int last = ((rows - 1) / perPage) * perPage;
+  CHECK(toybox::steppedTopRow(last, rows, perPage, toybox::kPageNext) == last);
+  // A single page draws no buttons at all.
+  gameboy::Library small = threeRoms();
+  gbui::LibraryModel one;
+  one.library = &small;
+  Rendered b;
+  buildGb<gbui::LibraryModel, gbui::buildLibrary>(b, one);
+  CHECK(!b.has(gbui::ActionLibraryPage));
 }
 
 // Every Game Boy screen has a back chevron in its band. Without it the only
@@ -19863,6 +19932,7 @@ int main() {
   testAnEmptyRomFolderSaysWhereToPutOne();
   testEveryGameBoyScreenHasABackChevron();
   testEveryLibraryRowCarriesItsAbsoluteIndex();
+  testALongGameBoyLibraryPagesWithButtons();
   testTheContinueRowOpensTheRememberedGame();
   testALongCardPagesWithoutRepeatingItself();
   testTheMenuDisablesSaveWithoutABattery();

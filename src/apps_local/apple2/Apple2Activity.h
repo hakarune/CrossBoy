@@ -91,6 +91,7 @@ class Apple2Activity final : public Activity {
   void handleMenuRow(a2ui::MenuRow row);
   void handlePlayingInput();
   void fillLibraryModel(a2ui::LibraryModel& model) const;
+  void stepLibraryPage(int step);
   void renderChrome();
   void renderPlaying();
   void drawPicture(const uint8_t* frame);
