@@ -518,7 +518,7 @@ int main() {
   check(run("10 PRINT USING \"$**##,.##\"; 1234.5\n") == "$1,234.50\nREADY.\n", "USING dollar and star fill");
   check(run("10 PRINT USING \"-##.##\"; -2.5\n") == "- 2.50\nREADY.\n", "USING a negative value");
   check(run("10 PRINT USING \"-----\"\n") == "-----\nREADY.\n", "USING with no arguments");
-  check(run("10 PRINT USING \"\  \"; \"ABCDE\"\n") == "AB  \nREADY.\n", "USING a string field");
+  check(run("10 PRINT USING \"\\  \\\"; \"ABCDE\"\n") == "ABCD\nREADY.\n", "USING a string field");
   check(run("10 PRINT USING \"!\"; \"XY\"\n") == "X\nREADY.\n", "USING the ! first-char field");
   check(run("10 PRINT USING \"##\";1;:PRINT 2\n") == " 1 2\nREADY.\n", "USING trailing semicolon joins");
   {

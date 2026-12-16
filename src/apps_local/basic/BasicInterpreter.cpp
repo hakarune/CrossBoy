@@ -916,7 +916,7 @@ void Interpreter::collectData() {
   }
 }
 
-// CHAIN "PROG": swap this program for another, keeping the variables — what
+// CHAIN "PROG": swap this program for another, keeping the variables, what
 // the 1973 RSTS games use to reach a second listing (BASBAL to BASBL1) and to
 // come back from a chained one. The host supplies the source through
 // chainProgram(); a missing program ends the run cleanly, which is how the
@@ -2949,32 +2949,28 @@ static void usingRenderNumber(const char* field, int len, double value, char* ou
   }
   bool fillStar = false;
   bool dollar = false;
-  while (i < static_cast<size_t>(len) && (field[i] == '$' || field[i] == '*')) {
-    if (field[i] == '$') dollar = true;
-    if (field[i] == '*') fillStar = true;
-    ++i;
-  }
-  // "$**" prints the dollar before the fill; "**$" after it
-  const bool dollarFirst = len > 0 && field[0] == '$';
+  bool dollarFirst = false;
   int intDigits = 0;
   int decimals = 0;
   bool grouping = false;
-  for (; i < static_cast<size_t>(len); ++i) {
-    const char c = field[i];
-    if (c == '#') {
-      ++intDigits;
-    } else if (c == '.') {
-      for (size_t j = i + 1; j < static_cast<size_t>(len); ++j) {
-        if (field[j] == '#') ++decimals;
-      }
-      break;
-    } else if (c == ',') {
+  bool seenDot = false;
+  for (int k = 0; k < len; ++k) {
+    const char c = field[k];
+    if (c == '$') {
+      dollar = true;
+      if (k == 0) dollarFirst = true;
+    } else if (c == '*') {
+      fillStar = true;
+      if (!seenDot) ++intDigits;
+    } else if (c == '#') {
+      if (seenDot)
+        ++decimals;
+      else
+        ++intDigits;
+    } else if (c == '.' && !seenDot) {
+      seenDot = true;
+    } else if (c == ',' && !seenDot) {
       grouping = true;
-    }
-  }
-  if (!dollar) {
-    for (int k = 0; k < len; ++k) {
-      if (field[k] == '$') dollar = true;
     }
   }
 
@@ -2984,9 +2980,6 @@ static void usingRenderNumber(const char* field, int len, double value, char* ou
   const char* digits = neg ? rounded + 1 : rounded;
   const char* dot = std::strchr(digits, '.');
   const int ipartLen = dot ? static_cast<int>(dot - digits) : static_cast<int>(std::strlen(digits));
-  const int numericWidth = intDigits + (decimals > 0 ? 1 + decimals : 0);
-  const int width = numericWidth + (dollar ? 1 : 0);
-  (void)width;
 
   size_t o = 0;
   const auto put = [&](char c) {
@@ -2994,11 +2987,13 @@ static void usingRenderNumber(const char* field, int len, double value, char* ou
   };
   if (signSpec == '+') {
     put(neg ? '-' : '+');
+  } else if (signSpec == '-') {
+    put(neg ? '-' : ' ');
   } else if (neg) {
     put('-');
   }
   if (dollar && (!fillStar || dollarFirst)) put('$');
-  int pad = numericWidth - ipartLen;
+  int pad = intDigits - ipartLen;
   if (pad < 0) pad = 0;
   for (int k = 0; k < pad; ++k) put(fillStar ? '*' : ' ');
   if (dollar && fillStar && !dollarFirst) put('$');
@@ -3012,7 +3007,6 @@ static void usingRenderNumber(const char* field, int len, double value, char* ou
       put(dot != nullptr && dot[1 + k] != '\0' ? dot[1 + k] : '0');
     }
   }
-  if (signSpec == '-' && neg) put('-');
   out[o] = '\0';
 }
 
@@ -3020,15 +3014,15 @@ static void usingRenderNumber(const char* field, int len, double value, char* ou
 // arguments in order; when the fields run out and arguments remain, the
 // format repeats on a fresh line, as MS BASIC does. Leftover fields print
 // their fill with the digits blanked.
-static void usingRender(const char* fmt, const Value* args, int argCount, BasicIo* io) {
+void Interpreter::usingRender(const char* fmt, const Value* args, int argCount, BasicIo* io) {
   int argAt = 0;
   for (;;) {
     const char* f = fmt;
     while (*f != '\0') {
-      if (*f == '\' && f[1] != '\0') {
+      if (*f == '\\' && f[1] != '\0') {
         // \ \ string field: width 2 plus the spaces between the slashes
         const char* end = f + 1;
-        while (*end != '\0' && *end != '\') ++end;
+        while (*end != '\0' && *end != '\\') ++end;
         if (*end == '\0') {
           io->write(f);  // a lone backslash prints itself
           break;
@@ -3090,7 +3084,7 @@ static void usingRender(const char* fmt, const Value* args, int argCount, BasicI
       }
       // a literal run up to the next spec character
       const char* lit = f;
-      while (*f != '\0' && *f != '\' && *f != '!' && *f != '#' && *f != '$' && *f != '*') ++f;
+      while (*f != '\0' && *f != '\\' && *f != '!' && *f != '#' && *f != '$' && *f != '*') ++f;
       if (*f == '$' || *f == '*') {
         // only spec when digits follow; otherwise literal
         const char* q = f;
@@ -3184,7 +3178,7 @@ void Interpreter::doPrintUsing(const int lineNo, int pos) {
 
 void Interpreter::doPrint(const int lineNo) {
   int pos = pcTok_ + 1;
-  // PRINT USING fmt; args — dispatch to the formatted renderer
+  // PRINT USING fmt; args: dispatch to the formatted renderer
   {
     const Token& t = toks_.p[pos];
     if (t.type == static_cast<uint8_t>(Tok::Kw) && t.kw == static_cast<uint8_t>(Kw::Using)) {
@@ -3324,11 +3318,6 @@ void Interpreter::provideInput(const char* line) {
     // MAT INPUT: split on commas, reshape a one-dimensional array to the
     // value count (DEC's rule) and fill it; an error aborts into the handler.
     inputIsMat_ = false;
-    Array* a = findArray(inputMatName_, false);
-    if (a == nullptr || a->dims < 1 || a->dims > 2) {
-      errorAt(inputLine_, "TYPE MISMATCH");
-      return;
-    }
     // pieces = comma separators + 1, counting only non-blank pieces
     int n = 0;
     {
@@ -3350,7 +3339,16 @@ void Interpreter::provideInput(const char* line) {
       inputIsMat_ = true;
       return;
     }
-    if (a->dims == 1 && n != a->size[0] - 1 && n <= maxArrayElements()) {
+    Array* a = findArray(inputMatName_, false);
+    if (a != nullptr && a->dims > 2) {
+      errorAt(inputLine_, "TYPE MISMATCH");
+      return;
+    }
+    if (a == nullptr || a->dims == 0 || (a->dims == 1 && n != a->size[0] - 1)) {
+      if (n > maxArrayElements()) {
+        errorAt(inputLine_, "OUT OF MEMORY");
+        return;
+      }
       const int subs[1] = {n};
       a = shapeArray(inputMatName_, subs, 1, inputLine_);
       if (a == nullptr) return;
@@ -3655,7 +3653,7 @@ void Interpreter::doMat(const int lineNo) {
   const bool read = kwIs(pos, Kw::Read);
   if (read) ++pos;
 
-  // MAT PRINT A[;|,B...]: ';' separates elements with a space, ',' with the
+  // MAT PRINT A[;|,B...]: ';' spaces elements like PRINT, ',' with the
   // 14-column print zones; every row ends in a newline.
   if (kwIs(pos, Kw::Print)) {
     ++pos;
@@ -3694,12 +3692,8 @@ void Interpreter::doMat(const int lineNo) {
             formatNumber(v.num, buf, sizeof(buf));
             io_->write(buf);
           }
-          if (c < cols) {
-            if (semi) {
-              io_->write(" ");
-            } else {
-              printZone();
-            }
+          if (c < cols && !semi) {
+            printZone();
           }
         }
         io_->newline();

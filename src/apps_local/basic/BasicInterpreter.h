@@ -254,6 +254,7 @@ class Interpreter {
   void doPrint(int lineNo);
   // PRINT USING: pos stands on the format expression, after the USING word.
   void doPrintUsing(int lineNo, int pos);
+  static void usingRender(const char* fmt, const Value* args, int argCount, BasicIo* io);
   void doInput(int lineNo);
   void doGoto(int lineNo);
   void doGosub(int lineNo);

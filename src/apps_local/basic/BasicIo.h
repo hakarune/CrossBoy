@@ -25,7 +25,7 @@ class BasicIo {
   // no such program (the interpreter then ends the run, the way returning to
   // the RSTS demo menu ended a chained game). The device reads it from the
   // BASIC folder on the card; the host tests leave it null.
-  virtual const char* chainProgram(const char* name) { return nullptr; }
+  virtual const char* chainProgram(const char*) { return nullptr; }
 };
 
 }  // namespace basic
