@@ -3093,7 +3093,7 @@ Interpreter::Array* Interpreter::shapeArray(const char* name, const int* subs, c
     a->size[d] = subs[d] + 1;
     a->total *= a->size[d];
   }
-  if (a->total > kMaxArrayElements || !arrayData(*a)) {
+  if (a->total > maxArrayElements() || !arrayData(*a)) {
     errorAt(lineNo, "OUT OF MEMORY");
     return nullptr;
   }
