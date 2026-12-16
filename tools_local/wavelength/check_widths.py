@@ -139,6 +139,52 @@ def resolved_faces():
     return {slot: FACE_OF_ID[i] for slot, i in zip(slots, ids)}
 
 
+def back_clear(src):
+    """kBackClear from the screens: the room the back arrow takes from a line."""
+    box = re.search(r"constexpr int16_t kBackBox = (\d+);", src)
+    gap = re.search(r"constexpr int16_t kBackClear = kBackBox \+ (\d+);", src)
+    if not box or not gap:
+        raise SystemExit("no kBackBox/kBackClear in WavelengthScreens.cpp -- read it and fix this script")
+    return int(box.group(1)) + int(gap.group(1))
+
+
+def unwrap_beside_back(flat, clear):
+    """besideBack(fui::makeRect(x, y, W, h)) -> fui::makeRect(x, y, (W - clear), h).
+
+    The arrow narrows a line by `clear`; written back as the inline makeRect the
+    resolvers read, so those lines are measured at the width they really get.
+    """
+    out = []
+    i = 0
+    head = "besideBack(fui::makeRect("
+    while True:
+        j = flat.find(head, i)
+        if j < 0:
+            out.append(flat[i:])
+            return "".join(out)
+        out.append(flat[i:j])
+        k = j + len(head)
+        depth, args, start = 1, [], k
+        while depth:
+            c = flat[k]
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif c == "," and depth == 1:
+                args.append(flat[start:k].strip())
+                start = k + 1
+            k += 1
+        args.append(flat[start:k].strip())
+        if len(args) != 4 or flat[k + 1] != ")":
+            raise SystemExit(f"cannot read besideBack at {flat[j:j + 60]!r}")
+        args[2] = f"static_cast<int16_t>({args[2]} - {clear})"
+        out.append("fui::makeRect(" + ", ".join(args) + ")")
+        i = k + 2
+
+
 def strings_with_slots(src):
     """Every measurable string with its slot and box, plus the draws missed.
 
@@ -148,7 +194,7 @@ def strings_with_slots(src):
     five, and a gate whose own arithmetic is wrong gets ignored long before it
     catches anything.
     """
-    flat = re.sub(r"\n\s+", " ", src)
+    flat = unwrap_beside_back(re.sub(r"\n\s+", " ", src), back_clear(src))
     w = r"((?:static_cast<int16_t>\((?:[^()]|\([^()]*\))*\)|[\w.]+))"
     inline = r"caps\(screen,\s*fui::makeRect\([^,]+,\s*[^,]+,\s*" + w + r",[^)]*\),\s*"
     named = r"caps\(screen,\s*([\w.]+),\s*"

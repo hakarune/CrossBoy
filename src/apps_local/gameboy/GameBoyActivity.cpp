@@ -1788,8 +1788,15 @@ void GameBoyActivity::loop() {
   // first page was unreachable -- the screen drew a page counter for a list
   // nothing could turn.
   if (screen == Screen::Library) {
-    const bool forward = mappedInput.wasReleased(MappedInputManager::Button::Down);
-    const bool backward = mappedInput.wasReleased(MappedInputManager::Button::Up);
+    // FORK CHANGE (CrossRetro): a vertical swipe pages too, as BASIC's list
+    // does (up for the next page, like pushing the page away). The X4 Pro's
+    // side keys are easy to miss and the list had no other way past its first
+    // page from the touch screen.
+    const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
+    const bool forward =
+        mappedInput.wasReleased(MappedInputManager::Button::Down) || swipe == MappedInputManager::SwipeDir::Up;
+    const bool backward =
+        mappedInput.wasReleased(MappedInputManager::Button::Up) || swipe == MappedInputManager::SwipeDir::Down;
     if (forward || backward) {
       const int rows = gb::rowCount(library);
       const int perPage = gbui::libraryRowsPerPage();

@@ -151,6 +151,21 @@ run now; most of the rest need files, HP's string INPUT, statement modifiers
 or a fix to a misprint in the scan. `host-tests/basic` (165 checks) and
 `host-tests/apple2` cover the new rules and the folder paths.
 
+### Back arrows on the last headerless apps, and a Game Boy list that swipes (2026-12-15)
+
+Wavelength draws no header band, so none of its twelve screens had the back
+arrow the rest of the shelf wears: each now has the header's black square and
+chevron beside its first line, which moves over 48px to clear it
+(`tools_local/wavelength/check_widths.py` measures those lines at the new
+width). On the dial and the peek the first line is a deck word, and three of
+them do not fit beside the arrow at any cut; on those two cards the arrow stays
+off and the swipe still works. Wallpaper Finder's screens gained a title bar
+with the arrow, and its picture screen's BACK cell draws one. The Game Boy
+library paged only on the side keys; a vertical swipe pages it too, as BASIC's
+list does. Left without an arrow on purpose, with the swipe: Forehead's card
+while it is on a forehead, a Sign on display, and the two emulators while a
+game runs.
+
 ### Wallpaper Finder (2026-12-15)
 
 A new app on the Apps shelf: a random wallpaper from E-InkWall, EinkDeck,

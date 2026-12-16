@@ -93,6 +93,42 @@ void outline(toybox::Screen& screen, const fui::Rect& box, const int16_t weight)
   fill(screen, fui::makeRect(static_cast<int16_t>(box.x + box.width - weight), box.y, weight, box.height));
 }
 
+// FORK CHANGE (CrossRetro): a tappable back arrow at the top left of every
+// screen. This app has no header band (the strip needs the height), so the
+// arrow the rest of the shelf gets from its band is drawn here instead: the
+// header's own black square and chevron, beside each screen's first line, which
+// moves over by kBackClear to make room. The tap arrives as Button::Back
+// through HeaderBackTapTarget, the same door as the edge swipe, so it goes
+// wherever Back already goes (mid-round, to PAUSED).
+constexpr int16_t kBackBox = 40;
+constexpr int16_t kBackClear = kBackBox + 8;
+
+// `lineTop` and `lineH` are the first line's box: the arrow is centred on it.
+void backArrow(toybox::Screen& screen, const int16_t lineTop, const int16_t lineH) {
+  const fui::Rect box =
+      fui::makeRect(toybox::kMargin, static_cast<int16_t>(lineTop + (lineH - kBackBox) / 2), kBackBox, kBackBox);
+  fill(screen, box);
+  icon(screen,
+       fui::makeRect(static_cast<int16_t>(box.x + 4), static_cast<int16_t>(box.y + 4), kBackBox - 8, kBackBox - 8),
+       toybox::headerBackIcon(), fui::Color::White);
+  HeaderBackTapTarget::set(box.x, box.y, box.width, box.height);
+}
+
+fui::Rect besideBack(const fui::Rect& line) {
+  return fui::makeRect(static_cast<int16_t>(line.x + kBackClear), line.y, static_cast<int16_t>(line.width - kBackClear),
+                       line.height);
+}
+
+// A deck word is measured against the full width (gen_pairs.py), and three of
+// them are too wide for the room beside the arrow even at the small cut. On
+// those the arrow stays off rather than cutting the word; the swipe still works.
+bool fitsBesideBack(toybox::Screen& screen, const int16_t width, const char* word) {
+  return word == nullptr ||
+         screen.target()
+                 .measureText(toybox::kSmallFont, word, textStyle(toybox::kSmallFont, fui::TextAlign::Left))
+                 .width <= width - kBackClear;
+}
+
 // Everything derived from the panel rather than from 480 and 800, so the
 // Sticky's different geometry lays itself out instead of drawing off the edge.
 struct Geometry {
@@ -261,7 +297,13 @@ void roundTag(toybox::Screen& screen, const int roundNumber, const bool practice
 void renderDial(toybox::Screen& screen, const DialModel& model) {
   roundTag(screen, model.roundNumber, model.practice);
   toybox::absoluteChrome(screen);
-  const Geometry g = layout(screen);
+  Geometry g = layout(screen);
+  if (fitsBesideBack(screen, g.topWord.width, model.spectrum.top)) {
+    backArrow(screen, g.topWord.y, g.topWord.height);
+    g.topWord = besideBack(g.topWord);
+  } else {
+    HeaderBackTapTarget::clear();
+  }
 
   // The ends frame the board rather than sitting in a header band: they are the
   // one thing a loud table has to be able to re-read, and a header would cost
@@ -473,8 +515,9 @@ void renderPause(toybox::Screen& screen, const PauseModel& model) {
   const int16_t lineH = toybox::kButtonCut.lineHeight;
   int16_t y = static_cast<int16_t>(screen.body().y + kEdgeTop);
 
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kDisplayCut.lineHeight), "PAUSED", toybox::kBodyFont,
-       fui::TextAlign::Left);
+  backArrow(screen, y, toybox::kDisplayCut.lineHeight);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, toybox::kDisplayCut.lineHeight)), "PAUSED",
+       toybox::kBodyFont, fui::TextAlign::Left);
 
   char line[40];
   if (model.practice) {
@@ -549,6 +592,7 @@ void renderPassLeft(toybox::Screen& screen, const PassModel& model) {
   const int16_t titleH = toybox::kDisplayCut.lineHeight;
   const int16_t lineH = toybox::kButtonCut.lineHeight;
   const int16_t passY = static_cast<int16_t>(screen.body().y + 170);
+  backArrow(screen, static_cast<int16_t>(screen.body().y + kEdgeTop), titleH);
   caps(screen, fui::makeRect(toybox::kMargin, passY, inner, titleH), "PASS THE DEVICE", toybox::kBodyFont,
        fui::TextAlign::Center);
   const int16_t leftY = static_cast<int16_t>(passY + titleH + 12);
@@ -616,8 +660,9 @@ void renderPick(toybox::Screen& screen, const PickModel& model) {
   const int16_t pad = 22;
 
   int16_t y = static_cast<int16_t>(screen.body().y + kEdgeTop);
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kDisplayCut.lineHeight), "PICK ONE", toybox::kBodyFont,
-       fui::TextAlign::Left);
+  backArrow(screen, y, toybox::kDisplayCut.lineHeight);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, toybox::kDisplayCut.lineHeight)), "PICK ONE",
+       toybox::kBodyFont, fui::TextAlign::Left);
   y = static_cast<int16_t>(y + toybox::kDisplayCut.lineHeight + 7);
   caps(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kButtonCut.lineHeight), "THE NUMBER IS NOT DRAWN YET.",
        toybox::kSmallFont, fui::TextAlign::Left);
@@ -711,9 +756,15 @@ void renderPeek(toybox::Screen& screen, const PeekModel& model) {
   g.right = fui::makeRect(g.right.x, g.board.y, g.right.width, g.board.height);
 
   const int16_t poleTopY = static_cast<int16_t>(screen.body().y + kEdgeTop);
-  const fui::FontId poleSlot = pairSlot(screen, inner, model.spectrum.top, model.spectrum.bottom);
-  caps(screen, fui::makeRect(toybox::kMargin, poleTopY, inner, poleH), model.spectrum.top, poleSlot,
-       fui::TextAlign::Left);
+  fui::Rect topPole = fui::makeRect(toybox::kMargin, poleTopY, inner, poleH);
+  if (fitsBesideBack(screen, inner, model.spectrum.top)) {
+    backArrow(screen, poleTopY, poleH);
+    topPole = besideBack(topPole);
+  } else {
+    HeaderBackTapTarget::clear();
+  }
+  const fui::FontId poleSlot = pairSlot(screen, topPole.width, model.spectrum.top, model.spectrum.bottom);
+  caps(screen, topPole, model.spectrum.top, poleSlot, fui::TextAlign::Left);
   fill(screen, fui::makeRect(toybox::kMargin, static_cast<int16_t>(poleTopY + poleH + 5), inner, toybox::kRule));
   caps(screen, fui::makeRect(toybox::kMargin, bottomPoleY, inner, poleH), model.spectrum.bottom, poleSlot,
        fui::TextAlign::Left);
@@ -801,7 +852,8 @@ void renderClue(toybox::Screen& screen, const ClueModel& model) {
   const int16_t ruleW = static_cast<int16_t>(w - 120);
   const int16_t ruleX = static_cast<int16_t>((w - ruleW) / 2);
   int16_t y = static_cast<int16_t>(screen.body().y + kEdgeTop);
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, titleH), "SAY IT OUT LOUD", toybox::kBodyFont,
+  backArrow(screen, y, titleH);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, titleH)), "SAY IT OUT LOUD", toybox::kBodyFont,
        fui::TextAlign::Center);
   // No mark on this title: it is centred and nearly full width, so any icon in
   // the margin lands on its first letters. The screen is clear without one.
@@ -848,7 +900,9 @@ void renderCall(toybox::Screen& screen, const CallModel& model) {
 
   char locked[24];
   snprintf(locked, sizeof(locked), "YOU LOCKED %d", model.guess);
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, titleH), locked, toybox::kBodyFont, fui::TextAlign::Center);
+  backArrow(screen, y, titleH);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, titleH)), locked, toybox::kBodyFont,
+       fui::TextAlign::Center);
   // The one screen that said TARGET, on a device where every other screen
   // calls it THE NUMBER, and the one screen that asks for the side call
   // without ever using the words the rules and the scoring table both use.
@@ -936,7 +990,9 @@ void renderReveal(toybox::Screen& screen, const RevealModel& model) {
   const int miss = model.guess > model.target ? model.guess - model.target : model.target - model.guess;
   const char* verdict = model.practice ? "NO SCORE" : kDistance[miss < kSlots ? miss : kSlots - 1];
   const int16_t capsuleH = 76;
-  const fui::Rect capsule = fui::makeRect(toybox::kMargin, static_cast<int16_t>(screen.body().y + 16), inner, capsuleH);
+  const fui::Rect capsule =
+      besideBack(fui::makeRect(toybox::kMargin, static_cast<int16_t>(screen.body().y + 16), inner, capsuleH));
+  backArrow(screen, capsule.y, capsuleH);
   fill(screen, capsule);
   caps(screen, capsule, verdict, toybox::kBodyFont, fui::TextAlign::Center, fui::Color::White);
   // No mark on the verdict banner: the word carries the payoff, and a fixed
@@ -1112,7 +1168,8 @@ void renderHowTo(toybox::Screen& screen) {
 
   const int16_t lineH = toybox::kButtonCut.lineHeight;
   int16_t y = static_cast<int16_t>(screen.body().y + kEdgeTop);
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kDisplayCut.lineHeight), "HOW TO PLAY",
+  backArrow(screen, y, toybox::kDisplayCut.lineHeight);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, toybox::kDisplayCut.lineHeight)), "HOW TO PLAY",
        toybox::kBodyFont, fui::TextAlign::Left);
   y = static_cast<int16_t>(y + toybox::kDisplayCut.lineHeight + 11);
   fill(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kRule));
@@ -1181,7 +1238,8 @@ void renderMenu(toybox::Screen& screen, const MenuModel& model) {
   // The headline is also the hit target, so the commonest tap is on the largest
   // thing on the screen and needs no button of its own.
   const fui::Rect headline =
-      fui::makeRect(toybox::kMargin, static_cast<int16_t>(screen.body().y + kEdgeTop), inner, titleH);
+      besideBack(fui::makeRect(toybox::kMargin, static_cast<int16_t>(screen.body().y + kEdgeTop), inner, titleH));
+  backArrow(screen, headline.y, titleH);
   // The display cut, not the huge one: WAVELENGTH is ten characters and the
   // huge cut truncated it to WAVELE. The headline is still the loudest thing
   // here because nothing else on the screen is near its size.
@@ -1304,7 +1362,9 @@ void renderResume(toybox::Screen& screen, const ResumeModel& model) {
   // The app still names itself, in the same slot and the same words the front
   // door uses. A screen that opens on a question with no title reads as an
   // error dialogue rather than as the game starting up.
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, titleH), "WAVELENGTH", toybox::kBodyFont, fui::TextAlign::Left);
+  backArrow(screen, y, titleH);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, titleH)), "WAVELENGTH", toybox::kBodyFont,
+       fui::TextAlign::Left);
   y = static_cast<int16_t>(y + titleH + 11);
   caps(screen, fui::makeRect(toybox::kMargin, y, inner, lineH), "A GAME WAS LEFT UNFINISHED.", toybox::kSmallFont,
        fui::TextAlign::Left);
@@ -1406,8 +1466,9 @@ void renderSummary(toybox::Screen& screen, const SummaryModel& model) {
 
   char total[12];
   snprintf(total, sizeof(total), "%d", model.total);
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kHugeCut.lineHeight), total, toybox::kDisplayFont,
-       fui::TextAlign::Left);
+  backArrow(screen, y, toybox::kHugeCut.lineHeight);
+  caps(screen, besideBack(fui::makeRect(toybox::kMargin, y, inner, toybox::kHugeCut.lineHeight)), total,
+       toybox::kDisplayFont, fui::TextAlign::Left);
 
   // "POINTS IN 11 ROUNDS" measures 498px of 448 at the display cut and was cut
   // mid-word. Split, which also gives the number the hierarchy it deserves.

@@ -48,6 +48,9 @@ class WallFindActivity final : public Activity {
   void drawBar();
   void drawSources();
   void drawMessage(const char* title, const char* line);
+  // The title bar, with the back arrow the rest of the shelf wears when `back`.
+  void drawTopBar(const char* title, bool back);
+  void drawBackChevron(int x, int y, int size, bool black);
 
   State state = State::Wifi;
   State afterSources = State::Showing;  // where Back on SOURCES returns

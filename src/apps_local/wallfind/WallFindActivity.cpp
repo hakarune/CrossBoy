@@ -15,6 +15,7 @@
 #include <cstring>
 
 #include "../../activities/network/WifiSelectionActivity.h"
+#include "../../components/HeaderBackTapTarget.h"
 #include "../Shelf.h"
 #include "CrossPointSettings.h"
 #include "DevMode.h"
@@ -46,6 +47,7 @@ constexpr size_t kMaxPictureBytes = 8u * 1024u * 1024u;
 constexpr int kTries = 8;
 
 constexpr int kBarH = 92;
+constexpr int kTopH = 64;  // the title bar on every screen but the picture
 constexpr int kCells = 4;
 constexpr int kRowH = 76;
 
@@ -421,6 +423,35 @@ void WallFindActivity::drawMessage(const char* title, const char* line) {
   if (line != nullptr && line[0] != '\0') renderer.drawCenteredText(UI_10_FONT_ID, mid, line, true);
 }
 
+// The chevron the art download screen, BASIC and the Calculator draw.
+void WallFindActivity::drawBackChevron(const int x, const int y, const int size, const bool black) {
+  renderer.drawRoundedRect(x, y, size, size, 1, 8, black);
+  const int midY = y + size / 2;
+  const int armX = x + size / 2 + size / 8;
+  renderer.drawLine(armX, midY - size / 5, armX - size / 5, midY, 3, black);
+  renderer.drawLine(armX - size / 5, midY, armX, midY + size / 5, 3, black);
+}
+
+void WallFindActivity::drawTopBar(const char* title, const bool back) {
+  const int width = renderer.getScreenWidth();
+  renderer.fillRect(0, 0, width, kTopH, true);
+  int safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
+  renderer.getOrientedViewableTRBL(&safeTop, &safeRight, &safeBottom, &safeLeft);
+  const int box = kTopH - safeTop - 8;
+  const int textY = safeTop + (kTopH - safeTop - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
+  if (back) {
+    const int boxX = 4;
+    const int boxY = safeTop + 4;
+    drawBackChevron(boxX, boxY, box, false);
+    // A tap on it arrives as Button::Back, the same door as the edge swipe.
+    HeaderBackTapTarget::set(boxX, boxY, box, box);
+    renderer.drawText(UI_12_FONT_ID, boxX + box + 12, textY, title, false, EpdFontFamily::BOLD);
+  } else {
+    HeaderBackTapTarget::clear();
+    renderer.drawText(UI_12_FONT_ID, 16, textY, title, false, EpdFontFamily::BOLD);
+  }
+}
+
 void WallFindActivity::drawBar() {
   const int width = renderer.getScreenWidth();
   const int height = renderer.getScreenHeight();
@@ -453,6 +484,15 @@ void WallFindActivity::drawBar() {
       renderer.drawRoundedRect(cx, cellTop, cellW - 8, cellH, 2, 8, true);
     }
     const int tw = renderer.getTextWidth(UI_10_FONT_ID, labels[i], EpdFontFamily::BOLD);
+    if (i == 0) {
+      // The back arrow, as on every header, inside the cell a tap on it leaves by.
+      const int mark = cellH - 12;
+      const int startX = cx + (cellW - 8 - (mark + 6 + tw)) / 2;
+      drawBackChevron(startX, cellTop + 6, mark, true);
+      renderer.drawText(UI_10_FONT_ID, startX + mark + 6, cellTop + (cellH - 22) / 2, labels[i], true,
+                        EpdFontFamily::BOLD);
+      continue;
+    }
     renderer.drawText(UI_10_FONT_ID, cx + (cellW - 8 - tw) / 2, cellTop + (cellH - 22) / 2, labels[i], !filled,
                       EpdFontFamily::BOLD);
   }
@@ -461,8 +501,8 @@ void WallFindActivity::drawBar() {
 void WallFindActivity::drawSources() {
   const int width = renderer.getScreenWidth();
   const int height = renderer.getScreenHeight();
-  renderer.drawCenteredText(UI_12_FONT_ID, 40, "SOURCES", true, EpdFontFamily::BOLD);
-  renderer.drawCenteredText(UI_10_FONT_ID, 76, "Tap a site to turn it on or off.", true);
+  drawTopBar("SOURCES", true);
+  renderer.drawCenteredText(UI_10_FONT_ID, 80, "Tap a site to turn it on or off.", true);
   for (int i = 0; i < wallfind::kSourceCount; ++i) {
     const auto s = static_cast<wallfind::Source>(i);
     const int y = 120 + i * kRowH;
@@ -564,7 +604,9 @@ void WallFindActivity::render(RenderLock&&) {
   switch (state) {
     case State::Wifi:
     case State::Working:
-      drawMessage("WALLPAPER FINDER", status);
+      // No arrow while a download holds the loop: nothing reads Back then.
+      drawTopBar("WALLPAPER FINDER", false);
+      drawMessage("ONE MOMENT", status);
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       break;
     case State::Sources:
@@ -572,6 +614,7 @@ void WallFindActivity::render(RenderLock&&) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       break;
     case State::Failed:
+      drawTopBar("WALLPAPER FINDER", true);
       drawMessage("NO PICTURE", note);
       {
         // The bar's own line would repeat the note.
@@ -584,6 +627,8 @@ void WallFindActivity::render(RenderLock&&) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       break;
     case State::Showing:
+      // Full screen: the bar's BACK cell is the arrow here.
+      HeaderBackTapTarget::clear();
       drawPicture();
       break;
   }
