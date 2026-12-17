@@ -333,6 +333,26 @@ void Apple2Activity::stop(const bool save) {
   freeSession();
 }
 
+void Apple2Activity::leaveGame(const bool keep) {
+  // The render task may be drawing the menu; it never touches the machine
+  // there, but the lock keeps the free from racing a late frame.
+  RenderLock lock(*this);
+  char forget[sizeof(statePath)] = {};
+  if (!keep) {
+    std::snprintf(forget, sizeof(forget), "%s", statePath);
+    // What the program saved onto its disk stays; only the machine goes.
+    stopEmuTask();
+    flushDisk();
+  }
+  stop(/*save=*/keep);
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (forget[0] != '\0' && Storage.exists(forget)) Storage.remove(forget);
+#endif
+  lock.unlock();
+  scanLibrary();
+  goTo(Screen::Library);
+}
+
 void Apple2Activity::flushDisk() {
   if (machine == nullptr || image == nullptr || diskPath[0] == '\0') return;
   DiskII& drive = machine->disk();
@@ -513,7 +533,13 @@ void Apple2Activity::goBack() {
       goTo(Screen::Menu);
       return;
     case Screen::Menu:
-      goTo(machine != nullptr ? Screen::Playing : Screen::Library);
+      // Back twice from a game is out of it, saved, as QUIT is; RESUME is the
+      // menu's first row for going back in.
+      if (machine != nullptr) {
+        leaveGame(/*keep=*/true);
+      } else {
+        goTo(Screen::Library);
+      }
       return;
     case Screen::Swap:
       error[0] = '\0';
@@ -581,16 +607,12 @@ void Apple2Activity::handleMenuRow(const a2ui::MenuRow row) {
       xSemaphoreGive(machineLock);
       goTo(Screen::Playing);
       return;
-    case a2ui::MenuRow::Quit: {
-      // The render task may be drawing the menu; it never touches the
-      // machine there, but the lock keeps the free from racing a late frame.
-      RenderLock lock(*this);
-      stop(/*save=*/true);
-      lock.unlock();
-      scanLibrary();
-      goTo(Screen::Library);
+    case a2ui::MenuRow::Quit:
+      leaveGame(/*keep=*/true);
       return;
-    }
+    case a2ui::MenuRow::EndGame:
+      leaveGame(/*keep=*/false);
+      return;
     case a2ui::MenuRow::Count:
       return;
   }

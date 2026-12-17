@@ -119,9 +119,11 @@ constexpr Spec kSymbols[4][kRowKeys] = {
      {"0", '0', 1}},
 };
 
-constexpr int kBottomKeys = 7;
-// ESC CTRL SYM SPACE <- -> RETURN, in pixels; they sum to the panel width.
-constexpr int16_t kBottomWidths[kBottomKeys] = {60, 60, 60, 120, 50, 50, 80};
+constexpr int kBottomKeys = 8;
+// ESC CTRL SYM SPACE DEL <- -> RETURN, in pixels; they sum to the panel width.
+// DEL sends what <- sends: the Apple II+ has no backspace key, its left arrow
+// is the one, but nobody looks for it there, so it gets a key of its own.
+constexpr int16_t kBottomWidths[kBottomKeys] = {54, 54, 54, 96, 60, 44, 44, 74};
 
 }  // namespace
 
@@ -147,9 +149,10 @@ int build(const bool symbols, Key* out, const int max) {
     for (int k = 0; k < kRowKeys; ++k) add(k * w, y, w, rows[r][k].label, rows[r][k].code);
   }
   const int y = kKeyboardTop + 4 * rowPitch;
-  static const char* const kBottomLabels[kBottomKeys] = {"ESC", "CTRL", "SYM", "SPACE", "<-", "->", "RETURN"};
+  static const char* const kBottomLabels[kBottomKeys] = {"ESC", "CTRL", "SYM", "SPACE", "DEL", "<-", "->", "RETURN"};
   const uint8_t bottomCodes[kBottomKeys] = {
-      Machine::kKeyEscape, kCtrl, kSym, ' ', Machine::kKeyLeft, Machine::kKeyRight, Machine::kKeyReturn};
+      Machine::kKeyEscape, kCtrl, kSym, ' ', Machine::kKeyLeft, Machine::kKeyLeft, Machine::kKeyRight,
+      Machine::kKeyReturn};
   int x = 0;
   for (int k = 0; k < kBottomKeys; ++k) {
     // SYM reads ABC while the symbols are up: it is the way back.

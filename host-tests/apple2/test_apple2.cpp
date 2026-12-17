@@ -843,7 +843,16 @@ static void testLayout() {
   for (bool sym : {false, true}) {
     kbd::Key keys[kbd::kMaxKeys];
     const int n = kbd::build(sym, keys, kbd::kMaxKeys);
-    CHECK_EQ(n, 47);
+    CHECK_EQ(n, 48);
+    // DEL is the backspace: the same code as the left arrow.
+    bool sawDel = false;
+    for (int i = 0; i < n; ++i) {
+      if (std::strcmp(keys[i].label, "DEL") == 0) {
+        sawDel = true;
+        CHECK_EQ(keys[i].code, Machine::kKeyLeft);
+      }
+    }
+    CHECK(sawDel);
     for (int i = 0; i < n; ++i) {
       CHECK(keys[i].x >= 0 && keys[i].x + keys[i].w <= layout::kPanelWidth);
       CHECK(keys[i].y >= layout::kKeyboardTop && keys[i].y + keys[i].h <= layout::kPanelHeight);

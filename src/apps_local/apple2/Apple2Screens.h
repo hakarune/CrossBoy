@@ -45,7 +45,9 @@ int libraryRowsPerPage();
 
 void buildLibrary(toybox::Screen& screen, const LibraryModel& model);
 
-enum class MenuRow : int { Resume = 0, SwapDisk, Reset, Restart, Quit, Count };
+// QUIT keeps the machine to resume; END GAME forgets it, so the disk boots
+// afresh next time. Either way what the program wrote to the disk is kept.
+enum class MenuRow : int { Resume = 0, SwapDisk, Reset, Restart, Quit, EndGame, Count };
 
 struct MenuModel {
   const char* title = nullptr;

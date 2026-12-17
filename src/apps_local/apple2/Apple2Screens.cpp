@@ -132,6 +132,11 @@ void buildLibrary(toybox::Screen& screen, const LibraryModel& model) {
       const lib::Disk& d = model.library->disks[disk];
       stemOf(d.name, labels[count], sizeof(labels[count]));
       items[count].label = labels[count];
+      // A disk in a folder says which: "Disk 1" alone does not tell one
+      // game's first disk from another's.
+      if (d.folder >= 0 && d.folder < model.library->folderCount) {
+        items[count].subtitle = model.library->folders[d.folder];
+      }
       if (!model.hasDiskRom) {
         // Shown greyed rather than hidden, so the list says what it is
         // waiting for instead of looking empty.
@@ -174,6 +179,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   row(MenuRow::Restart).subtitle = "POWER OFF AND ON: BOOTS THE DISK AGAIN";
   row(MenuRow::Quit).label = "QUIT";
   row(MenuRow::Quit).subtitle = "SAVES WHERE YOU ARE, THEN BACK TO THE DISKS";
+  row(MenuRow::EndGame).label = "END GAME";
+  row(MenuRow::EndGame).subtitle = "BACK TO THE DISKS; NEXT TIME IT STARTS OVER";
 
   fui::ListProps list;
   list.items = rows;

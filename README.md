@@ -110,17 +110,19 @@ boots each disk from the one it needs. With only the 12KB ROM the
 
 The picture is 280x192 drawn across the full width in portrait, dark on light
 like the reader, with a touch keyboard under it: letters and digits, a SYM
-layer for punctuation, and ESC, CTRL, SPACE, the arrows and RETURN. The two side
+layer for punctuation, and ESC, CTRL, SPACE, DEL (the backspace), the arrows and RETURN. The two side
 keys are SPACE and RETURN. The screen refreshes only when the picture changes,
 so a game waiting for a key costs nothing. While the disk spins the machine
 runs as fast as it can, so a disk that took ten seconds to load on the real
 thing takes a second or two.
 
-Quitting, or the device going to sleep, saves the whole machine beside the
+Quitting (QUIT in the menu, or Back twice), or the device going to sleep, saves the whole machine beside the
 disk (`OREGON.dsk` gets `OREGON.a2s`) and writes anything the program saved
 back into the disk image, so the next visit picks up where you left off. The
 menu also has SWAP DISK for games that come on several disks, RESET (the
-Ctrl-Reset key) and RESTART. Colour is drawn as the black-and-white monitors of
+Ctrl-Reset key), RESTART, and END GAME, which leaves without keeping the
+machine, so the disk starts over next time (what the program saved to the disk
+is kept). A disk inside a folder shows the folder's name under its own. Colour is drawn as the black-and-white monitors of
 the day showed it. Copy-protected originals are not supported; the `.dsk`
 images most archives carry are already unprotected.
 

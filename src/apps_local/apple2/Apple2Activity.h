@@ -73,6 +73,10 @@ class Apple2Activity final : public Activity {
   bool pickDiskRom();
   // Stops the machine; with `save`, writes the disk back and the state out.
   void stop(bool save);
+  // Leaves the running machine for the disk list. With `keep` it is saved to
+  // resume; without, its saved state is deleted so the disk boots afresh.
+  // Either way the disk itself is written back.
+  void leaveGame(bool keep);
   void flushDisk();
   bool saveState();
   void freeSession();
