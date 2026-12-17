@@ -284,6 +284,17 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Artillery: hills, moving castles, powder barrels (2026-12-16)
+
+Every game rolls a new field: the castles stand at new spots near their edges
+and a hill of random width and height rises between them, checked so each
+side can still hit the other at any wind. Each side's powder is stacked as
+barrels beside its castle (one per 5, a pyramid of 20 at full). The status
+row measures its readouts instead of using fixed shares, which had pushed
+POWDER off the row, and the buttons are sized to their labels, which had cut
+POWDER - to "POWDE...". The status names the turn shortly (YOUR TURN, CPU
+TURN, PLAYER 1, PLAYER 2).
+
 ### Artillery (2026-12-16)
 
 A clean-room standalone cannon duel on the games shelf, appended last so no row

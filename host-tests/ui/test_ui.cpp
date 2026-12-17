@@ -19743,6 +19743,7 @@ void artilleryScreens() {
 
   artillery::Game game{};
   artillery::start(game, artillery::Mode::Solo, artillery::Difficulty::Normal, 1234);
+  artillery::classicField(game);  // the shots below are tuned to the flat field
   game.wind = 0;
   {
     Rendered board;
@@ -19767,6 +19768,45 @@ void artilleryScreens() {
     CHECK(board.target.drew("POWDER +"));
     CHECK(board.target.drew("FIRE"));
     CHECK(actionCount(board, artilleryui::ActionGame) == 5);
+    // Powder is also stacked as barrels by each castle, one per step of 5.
+    // At 60 both sides have 12; at 5 both have 1, so 22 fewer barrel bodies.
+    artillery::Game light = game;
+    light.powder[0] = light.powder[1] = artillery::kMinPowder;
+    Rendered lightBoard;
+    {
+      toybox::Frame frame(lightBoard.target, ctx, noInput, lightBoard.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &light;
+      artilleryui::buildBoard(screen, model);
+    }
+    const auto barrelBodies = [](const Rendered& out) {
+      int n = 0;
+      for (const fui::Rect& r : out.target.fills) {
+        if (r.width >= 8 && r.width <= 11 && r.height >= 7 && r.height <= 9) ++n;
+      }
+      return n;
+    };
+    CHECK(barrelBodies(board) - barrelBodies(lightBoard) == 22);
+
+    // Every readout and button label fits whole at Jersey 20's real widths
+    // (about 20px a capital). At equal button widths POWDER - read "POWDE..."
+    // and the POWDER readout did not fit its slot at all.
+    Rendered sized;
+    sized.target.fontWidths.push_back({toybox::kUiFont, 20});
+    {
+      toybox::Frame frame(sized.target, ctx, noInput, sized.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      artilleryui::BoardModel model;
+      model.game = &game;
+      artilleryui::buildBoard(screen, model);
+    }
+    for (const char* label : {"YOUR TURN", "ANGLE 45", "POWDER 60", "WIND", "ANGLE -", "ANGLE +", "POWDER -",
+                              "POWDER +", "FIRE"}) {
+      CHECK(drewLabelWhole(sized, label));
+    }
     CHECK(bandRectOf(board.target).height == artilleryui::kHeaderBand);
     for (int i = 0; i < static_cast<int>(artilleryui::GameButton::Count); ++i) {
       const fui::Rect r = artilleryui::gameButtonRect(ctx, i);
@@ -19806,7 +19846,7 @@ void artilleryScreens() {
       model.game = &game;
       artilleryui::buildBoard(screen, model);
     }
-    CHECK(board.target.drew("CPU THINKING"));
+    CHECK(board.target.drew("CPU TURN"));
     CHECK(actionCount(board, artilleryui::ActionGame) == 0);
     game.turn = artillery::Side::Left;
   }
@@ -19828,7 +19868,7 @@ void artilleryScreens() {
       artilleryui::buildBoard(screen, model);
     }
     CHECK(positive.target.drew("YOU HIT! CASTLE 2/3"));
-    CHECK(positive.target.drew("CPU THINKING"));
+    CHECK(positive.target.drew("CPU TURN"));
     CHECK(positive.target.drew("5"));
     CHECK(!positive.target.triangles.empty());
     bool rightward = false;
@@ -19858,6 +19898,7 @@ void artilleryScreens() {
   // Build a finished two-player game: player 1 hits three times and wins.
   artillery::Game done{};
   artillery::start(done, artillery::Mode::TwoPlayer, artillery::Difficulty::Normal, 77);
+  artillery::classicField(done);
   done.angle[0] = done.angle[1] = 45;
   done.powder[0] = done.powder[1] = 60;
   for (int shot = 0; shot < 5; ++shot) {

@@ -4,7 +4,9 @@
 //
 // The rules and physics are freestanding C++17 so host tests can run whole
 // games without a renderer or a device. World coordinates are the 800x286
-// battlefield: x grows right, y grows down, and the ground sits at kGroundY.
+// battlefield: x grows right, y grows down, and the flat ground sits at
+// kGroundY. Every game rolls a new field: each castle somewhere near its own
+// edge, and a hill of its own width and height between them (see Field).
 // The screen scales that field to fit whatever panel it is given.
 
 #include <cstdint>
@@ -18,9 +20,21 @@ constexpr int kGroundY = 270;
 constexpr int kCastleWidth = 112;
 constexpr int kCastleHeight = 86;
 constexpr int kCastleTop = kGroundY - kCastleHeight;
+// The classic field, which classicField() restores: castles 24 in from
+// either edge and no hill.
 constexpr int kLeftCastleX = 24;
 constexpr int kRightCastleX = kWorldWidth - 24 - kCastleWidth;
 constexpr int kCastleHp = 3;
+
+// Where a rolled castle may stand: its left edge this far from its own side.
+constexpr int kCastleEdgeMin = 8;
+constexpr int kCastleEdgeMax = 100;
+// The hill keeps this clear of each castle's inner wall (the powder barrels
+// stand there), and its height is between these.
+constexpr int kHillClearance = 80;
+constexpr int kHillMinHeight = 40;
+constexpr int kHillMaxHeight = 150;
+constexpr int kHillMinHalfWidth = 60;
 
 constexpr int kMuzzleAboveCastle = 8;
 constexpr int kLeftMuzzleX = kLeftCastleX + kCastleWidth / 2;
@@ -77,6 +91,16 @@ struct ShotInfo {
   uint16_t steps = 0;
 };
 
+// The ground of one game: where the castles stand and the hill between them.
+// The hill is a smooth hump (a raised cosine) centred on hillX, hillHalfWidth
+// either side, hillHeight at the top; height 0 is a flat field.
+struct Field {
+  int16_t castleLeft[2] = {kLeftCastleX, kRightCastleX};
+  int16_t hillX = kWorldWidth / 2;
+  int16_t hillHalfWidth = 0;
+  int16_t hillHeight = 0;
+};
+
 struct Game {
   Mode mode = Mode::Solo;
   Difficulty difficulty = Difficulty::Normal;
@@ -93,18 +117,28 @@ struct Game {
   uint16_t shots[2] = {0, 0};
   uint16_t hits[2] = {0, 0};
   uint32_t rng = 0;
+  Field field;
   uint8_t trailCount = 0;
   uint8_t trailNext = 0;
   Trail trails[kMaxTrails] = {};
 };
 
-constexpr int castleX(const Side owner) {
-  return owner == Side::Left ? kLeftCastleX : kRightCastleX;
-}
+constexpr int castleX(const Game& game, const Side owner) { return game.field.castleLeft[sideIndex(owner)]; }
 
-constexpr int muzzleX(const Side shooter) {
-  return shooter == Side::Left ? kLeftMuzzleX : kRightMuzzleX;
-}
+constexpr int muzzleX(const Game& game, const Side shooter) { return castleX(game, shooter) + kCastleWidth / 2; }
+
+// How far the hill lifts the ground at x (0 off the hill), and the ground's y.
+float hillRise(const Field& field, float x);
+int groundY(const Field& field, int x);
+
+// Puts the castles back 24 in from the edges and takes the hill away.
+void classicField(Game& game);
+
+// Rolls a new field from the game's generator: castle spots, then a hill
+// that a shot can still get over. Every field it keeps lets each side hit
+// the other at no wind and at the strongest wind either way; one that does
+// not is rolled again, and after a few tries the hill is made lower.
+void rollField(Game& game);
 
 // Oldest first, newest last. Returns nullptr outside the live range.
 const Trail* trailAt(const Game& game, int index);

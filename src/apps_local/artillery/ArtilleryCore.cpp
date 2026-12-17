@@ -54,7 +54,7 @@ bool chooseCpuShot(const Game& game, Side shooter, int& outAngle, int& outPowder
   int fallbackDistance = 1000000;
 
   const Side target = otherSide(shooter);
-  const int targetCenter = castleX(target) + kCastleWidth / 2;
+  const int targetCenter = castleX(game, target) + kCastleWidth / 2;
   for (int angle = kMinAngle; angle <= kMaxAngle; angle += kAngleStep) {
     for (int powder = kMinPowder; powder <= kMaxPowder; powder += kPowderStep) {
       const ShotInfo info = simulate(game, shooter, angle, powder, nullptr);
@@ -141,11 +141,75 @@ void start(Game& game, Mode mode, Difficulty difficulty, uint32_t seed) {
     game.trails[i].reserved = 0;
   }
   game.wind = static_cast<int8_t>(rollWind(game.rng));
+  rollField(game);
 }
 
-bool isCpuTurn(const Game& game) {
-  return !game.over && game.mode == Mode::Solo && game.turn == Side::Right;
+float hillRise(const Field& field, const float x) {
+  if (field.hillHeight <= 0 || field.hillHalfWidth <= 0) return 0.0f;
+  const float d = (x - static_cast<float>(field.hillX)) / static_cast<float>(field.hillHalfWidth);
+  if (d <= -1.0f || d >= 1.0f) return 0.0f;
+  return static_cast<float>(field.hillHeight) * 0.5f * (1.0f + std::cos(d * 3.14159265358979323846f));
 }
+
+int groundY(const Field& field, const int x) {
+  return kGroundY - static_cast<int>(hillRise(field, static_cast<float>(x)) + 0.5f);
+}
+
+void classicField(Game& game) { game.field = Field{}; }
+
+namespace {
+
+// True when `shooter` has some angle and powder that hits at this wind.
+bool canHit(Game& game, const Side shooter, const int wind) {
+  const int8_t saved = game.wind;
+  game.wind = static_cast<int8_t>(wind);
+  bool found = false;
+  // High arcs first: they are the ones that clear a tall hill.
+  for (int angle = kMaxAngle; angle >= kMinAngle && !found; angle -= kAngleStep) {
+    for (int powder = kMinPowder; powder <= kMaxPowder && !found; powder += kPowderStep) {
+      found = simulate(game, shooter, angle, powder, nullptr).hit;
+    }
+  }
+  game.wind = saved;
+  return found;
+}
+
+int rollBetween(uint32_t& rng, const int low, const int high) {
+  if (high <= low) return low;
+  return low + static_cast<int>(nextRandom(rng) % static_cast<uint32_t>(high - low + 1));
+}
+
+}  // namespace
+
+void rollField(Game& game) {
+  constexpr int kTries = 6;
+  for (int attempt = 0; attempt < kTries; ++attempt) {
+    Field& f = game.field;
+    f.castleLeft[0] = static_cast<int16_t>(rollBetween(game.rng, kCastleEdgeMin, kCastleEdgeMax));
+    f.castleLeft[1] =
+        static_cast<int16_t>(kWorldWidth - kCastleWidth - rollBetween(game.rng, kCastleEdgeMin, kCastleEdgeMax));
+    const int clearLeft = f.castleLeft[0] + kCastleWidth + kHillClearance;
+    const int clearRight = f.castleLeft[1] - kHillClearance;
+    const int maxHalf = (clearRight - clearLeft) / 2;
+    const int half = rollBetween(game.rng, kHillMinHalfWidth, maxHalf);
+    f.hillHalfWidth = static_cast<int16_t>(half);
+    f.hillX = static_cast<int16_t>(rollBetween(game.rng, clearLeft + half, clearRight - half));
+    // Later tries roll from a lower ceiling, so a run of unclimbable hills
+    // still ends in a field that can be played.
+    const int ceiling = kHillMaxHeight - attempt * (kHillMaxHeight - kHillMinHeight) / (kTries - 1);
+    f.hillHeight = static_cast<int16_t>(rollBetween(game.rng, kHillMinHeight, ceiling));
+    bool playable = true;
+    const int winds[3] = {0, -kMaxWind, kMaxWind};
+    for (const int wind : winds) {
+      playable = playable && canHit(game, Side::Left, wind) && canHit(game, Side::Right, wind);
+    }
+    if (playable) return;
+  }
+  // Never reached in practice: a low hill always clears. Flat is the floor.
+  game.field.hillHeight = 0;
+}
+
+bool isCpuTurn(const Game& game) { return !game.over && game.mode == Mode::Solo && game.turn == Side::Right; }
 
 bool canAct(const Game& game) { return !game.over && !isCpuTurn(game); }
 
@@ -176,14 +240,14 @@ ShotInfo simulate(const Game& game, Side shooter, int angle, int powder, Trail* 
   }
 
   const Side target = otherSide(shooter);
-  const int enemyX = castleX(target);
+  const int enemyX = castleX(game, target);
   const int direction = shooter == Side::Left ? 1 : -1;
 
   const float speed = kSpeedBase + kSpeedPerPowder * static_cast<float>(powder);
   const float radians = static_cast<float>(angle) * 3.14159265358979323846f / 180.0f;
   float vx = static_cast<float>(direction) * speed * std::cos(radians);
   float vy = -speed * std::sin(radians);
-  float x = static_cast<float>(muzzleX(shooter));
+  float x = static_cast<float>(muzzleX(game, shooter));
   float y = static_cast<float>(kMuzzleY);
   addPoint(trail, x, y);
 
@@ -203,10 +267,11 @@ ShotInfo simulate(const Game& game, Side shooter, int angle, int powder, Trail* 
       return info;
     }
 
-    if (y >= static_cast<float>(kGroundY)) {
+    const float ground = static_cast<float>(kGroundY) - hillRise(game.field, x);
+    if (y >= ground) {
       info.impactX = static_cast<int16_t>(x);
-      info.impactY = kGroundY;
-      addPoint(trail, x, kGroundY);
+      info.impactY = static_cast<int16_t>(ground);
+      addPoint(trail, x, ground);
       return info;
     }
 

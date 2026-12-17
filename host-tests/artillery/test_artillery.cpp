@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 #include "ArtilleryCore.h"
 
@@ -25,8 +26,8 @@ int failures = 0;
     }                                                             \
   } while (0)
 
-bool insideCastle(const Side owner, const int x, const int y) {
-  const int left = castleX(owner);
+bool insideCastle(const Game& game, const Side owner, const int x, const int y) {
+  const int left = castleX(game, owner);
   return x >= left && x <= left + kCastleWidth && y >= kCastleTop && y <= kGroundY;
 }
 
@@ -115,16 +116,17 @@ void testAdjustClampsAndBelongsToCurrentSide() {
 void testPhysicsAndWind() {
   Game game{};
   start(game, Mode::TwoPlayer, Difficulty::Normal, 3);
+  classicField(game);  // fixed geometry: the shots below are tuned to it
   game.wind = 0;
 
   // The default 45 degrees and 60 powder is an exact hit with no wind, from
   // both sides, so the opening controls teach the right thing before wind.
   const ShotInfo left = simulate(game, Side::Left, kDefaultAngle, kDefaultPowder, nullptr);
   CHECK(left.hit);
-  CHECK(insideCastle(Side::Right, left.impactX, left.impactY));
+  CHECK(insideCastle(game, Side::Right, left.impactX, left.impactY));
   const ShotInfo right = simulate(game, Side::Right, kDefaultAngle, kDefaultPowder, nullptr);
   CHECK(right.hit);
-  CHECK(insideCastle(Side::Left, right.impactX, right.impactY));
+  CHECK(insideCastle(game, Side::Left, right.impactX, right.impactY));
 
   // More powder reaches farther, and the shot leaves the muzzle at the start
   // of its trail.
@@ -165,12 +167,13 @@ void testPhysicsAndWind() {
   // must not be reported as a hit while they are above the castle.
   game.wind = 0;
   const ShotInfo high = simulate(game, Side::Left, 85, 100, nullptr);
-  CHECK(!high.hit || insideCastle(Side::Right, high.impactX, high.impactY));
+  CHECK(!high.hit || insideCastle(game, Side::Right, high.impactX, high.impactY));
 }
 
 void testCastleTakesThreeHits() {
   Game game{};
   start(game, Mode::TwoPlayer, Difficulty::Normal, 99);
+  classicField(game);
   game.wind = 0;
   game.angle[0] = 45;
   game.powder[0] = 60;
@@ -387,6 +390,63 @@ void testOffFieldShotExistsAndScoresAMiss() {
 
 }  // namespace
 
+void testRolledFields() {
+  // Every game rolls its own field: castles near their edges, a hill between
+  // them clear of both, and a shot that can hit at no wind and full wind.
+  int hills = 0;
+  int distinctLeft = 0;
+  int lastLeft = -1;
+  for (uint32_t seed = 1; seed <= 60; ++seed) {
+    Game game{};
+    start(game, Mode::TwoPlayer, Difficulty::Normal, seed * 7919u);
+    const Field& f = game.field;
+    CHECK(f.castleLeft[0] >= kCastleEdgeMin && f.castleLeft[0] <= kCastleEdgeMax);
+    CHECK(kWorldWidth - kCastleWidth - f.castleLeft[1] >= kCastleEdgeMin);
+    CHECK(kWorldWidth - kCastleWidth - f.castleLeft[1] <= kCastleEdgeMax);
+    if (f.castleLeft[0] != lastLeft) ++distinctLeft;
+    lastLeft = f.castleLeft[0];
+    if (f.hillHeight > 0) {
+      ++hills;
+      CHECK(f.hillHeight >= kHillMinHeight && f.hillHeight <= kHillMaxHeight);
+      CHECK(f.hillX - f.hillHalfWidth >= f.castleLeft[0] + kCastleWidth + kHillClearance);
+      CHECK(f.hillX + f.hillHalfWidth <= f.castleLeft[1] - kHillClearance);
+      // Highest at its centre, flat at both castles.
+      CHECK(groundY(f, f.hillX) == kGroundY - f.hillHeight);
+      CHECK(groundY(f, f.castleLeft[0] + kCastleWidth) == kGroundY);
+      CHECK(groundY(f, f.castleLeft[1]) == kGroundY);
+    }
+    CHECK(muzzleX(game, Side::Left) == f.castleLeft[0] + kCastleWidth / 2);
+    // HARD always finds a hit on any field, at the strongest winds too.
+    for (const int wind : {-kMaxWind, 0, kMaxWind}) {
+      Game cpu = game;
+      cpu.mode = Mode::Solo;
+      cpu.difficulty = Difficulty::Hard;
+      cpu.turn = Side::Right;
+      cpu.wind = static_cast<int8_t>(wind);
+      CHECK(takeCpuShot(cpu));
+      CHECK(cpu.hits[1] == 1);
+    }
+  }
+  CHECK(hills == 60);
+  CHECK(distinctLeft > 30);
+
+  // The hill is ground: a flat shot into it stops on its slope, short of the
+  // far castle, where on the classic field the same shot flies on.
+  Game game{};
+  start(game, Mode::TwoPlayer, Difficulty::Normal, 3);
+  classicField(game);
+  game.wind = 0;
+  const ShotInfo open = simulate(game, Side::Left, 20, 70, nullptr);
+  game.field.hillX = kWorldWidth / 2;
+  game.field.hillHalfWidth = 120;
+  game.field.hillHeight = 140;
+  const ShotInfo blocked = simulate(game, Side::Left, 20, 70, nullptr);
+  CHECK(!blocked.hit);
+  CHECK(blocked.impactX < open.impactX);
+  CHECK(blocked.impactX > kWorldWidth / 2 - 120 && blocked.impactX < kWorldWidth / 2);
+  CHECK(blocked.impactY < kGroundY);
+}
+
 int main() {
   testOpeningPosition();
   testAdjustClampsAndBelongsToCurrentSide();
@@ -396,6 +456,7 @@ int main() {
   testTrailRingKeepsTheMostRecentShots();
   testDifficultyOrdering();
   testOffFieldShotExistsAndScoresAMiss();
+  testRolledFields();
   std::printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
