@@ -26,6 +26,7 @@ no PIL and no cairosvg, neither of which is installed anywhere in this project.
 
 Usage: python3 scripts/generate_logo.py [--check]
        --check exits non-zero if the files on disk are not what this would write
+               (the PNG by its pixels, since zlib builds compress differently)
 """
 
 import os
@@ -233,6 +234,48 @@ def png():
     )
 
 
+def png_content(data):
+    """What a PNG shows, not how it was compressed: its chunks in order, with
+    the image data decompressed. zlib builds differ in the bytes they write at
+    the same level (Python 3.14 on Windows ships zlib-ng, which wrote this logo
+    in 483 bytes where Linux's zlib writes 493), so comparing the files' bytes
+    called the logo stale on one machine and current on another. None for a
+    file that is not a well-formed PNG, so a damaged one still fails the check.
+    """
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return None
+    chunks, idat, at = [], b"", 8
+    try:
+        while at < len(data):
+            (length,) = struct.unpack(">I", data[at : at + 4])
+            body = data[at + 4 : at + 8 + length]
+            (crc,) = struct.unpack(">I", data[at + 8 + length : at + 12 + length])
+            if len(body) != 4 + length or zlib.crc32(body) != crc:
+                return None
+            tag, payload = body[:4], body[4:]
+            if tag == b"IDAT":
+                idat += payload
+                if not chunks or chunks[-1] != (b"IDAT", None):
+                    chunks.append((b"IDAT", None))
+            else:
+                chunks.append((tag, payload))
+            at += 12 + length
+        return chunks, zlib.decompress(idat)
+    except (struct.error, zlib.error):
+        return None
+
+
+def current(path, want):
+    """Whether the file on disk is what this script would write."""
+    if not os.path.exists(path):
+        return False
+    with open(path, "rb") as f:
+        have = f.read()
+    if path.endswith(".png"):
+        return png_content(have) is not None and png_content(have) == png_content(want)
+    return have == want
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     targets = {
@@ -246,7 +289,7 @@ def main():
         os.path.join(root, "pages", "favicon.svg"): small_svg("the GitHub Pages site's tab icon.").encode(),
     }
     if "--check" in sys.argv[1:]:
-        stale = [p for p, want in targets.items() if not os.path.exists(p) or open(p, "rb").read() != want]
+        stale = [p for p, want in targets.items() if not current(p, want)]
         for p in stale:
             print(f"stale: {os.path.relpath(p, root)}", file=sys.stderr)
         if stale:
