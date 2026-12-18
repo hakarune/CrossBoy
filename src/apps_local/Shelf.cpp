@@ -40,6 +40,7 @@
 #include "apple2/Apple2Activity.h"
 #endif
 #include "artillery/ArtilleryActivity.h"
+#include "ballerburg/BallerburgActivity.h"
 #include "battleship/BattleshipActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
@@ -166,6 +167,8 @@ constexpr shelf::Item kGames[] = {
     // CrossRetro's own. Appended.
     {"ARTILLERY", &icon_artillery_32, &ArtilleryActivity::create},
     {"SHOGI", &icon_shogi_32, &ShogiActivity::create},
+    // CrossRetro's own. Appended, so no row above it moves.
+    {"BALLERBURG", &icon_artillery_32, &BallerburgActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

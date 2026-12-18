@@ -130,18 +130,18 @@ grep -rl "Button::Up\|Button::Down" src/apps_local/*/ | cut -d/ -f3 | sort -u
 
 | Button       | Apps that read it | Exists on X4 Pro |
 | ------------ | ----------------- | ---------------- |
-| Back         | 52                | as a swipe       |
-| Confirm      | 9                 | **no**           |
-| Left / Right | 5                 | **no**           |
-| Up / Down    | 22                | **yes**          |
+| Back         | 53                | as a swipe       |
+| Confirm      | 10                | **no**           |
+| Left / Right | 6                 | **no**           |
+| Up / Down    | 23                | **yes**          |
 
-Twenty-six of the fifty-seven directories use Back and nothing else.
+Twenty-six of the fifty-eight directories use Back and nothing else.
 
 > **The finding below was true when it was written, in August 2026, and it is
 > not true any more.** It said the two real keys were unused by every game we
 > had built, and that the only apps touching them were the reader-shaped ones.
-> Twenty-two apps read Up/Down today and fifteen of them are games: Apple II
-> (SPACE and RETURN), Artillery, Checkers,
+> Twenty-three apps read Up/Down today and sixteen of them are games: Apple II
+> (SPACE and RETURN), Artillery, Ballerburg, Checkers,
 > Connect Four, Forehead, Game Boy, Hangman, Picross, Sea Salt, Tic Tac Toe,
 > Text Adventure, Toy Battle, Train Tracks (undo and redo, and paging its
 > how-to), Wavelength and Yahtzee,

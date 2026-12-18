@@ -22,6 +22,7 @@
 #include "../../src/apps_local/ShelfView.h"
 #include "../../src/apps_local/article/ArticleScreens.h"
 #include "../../src/apps_local/artillery/ArtilleryScreens.h"
+#include "../../src/apps_local/ballerburg/BallerburgScreens.h"
 #include "../../src/apps_local/battleship/BattleshipScreens.h"
 #include "../../src/apps_local/checkers/CheckersScreens.h"
 #include "../../src/apps_local/chess/ChessScreens.h"
@@ -19929,8 +19930,452 @@ void artilleryScreens() {
   }
 }
 
+// --- Ballerburg-lite -------------------------------------------------------
+//
+// The castle duel is landscape on both X4 panels. These renders cover the menu,
+// four how-to pages, the board with six controls, disabled states, the mountain
+// field, hit banners and wind arrows, and the result screen.
+
+void ballerburgScreens() {
+  namespace bal = ballerburg;
+  namespace bui = ballerburgui;
+  const fui::DeviceContext ctx = artilleryDevice();
+  const fui::InputSnapshot noInput{};
+
+  // Realistic font cells for the whole-label checks below.
+  const auto sizeTarget = [](Rendered& out) {
+    out.target.fontWidths.push_back({toybox::kUiFont, 20});
+    out.target.fontWidths.push_back({toybox::kSmallFont, 14});
+    out.target.fontWidths.push_back({toybox::kDisplayFont, 24});
+    out.target.fontLines.push_back({toybox::kUiFont, 42});
+  };
+  const auto checkTextFits = [](const Rendered& out) {
+    for (const auto& run : out.target.texts) {
+      if (run.style.maxLines > 1) {
+        fui::TextStyle all = run.style;
+        all.maxLines = 16;
+        const int16_t need = fui::measureWrappedText(out.target, run.text.c_str(), all, run.rect.width).height;
+        if (need > run.rect.height) {
+          std::printf("  ballerburg text clipped: \"%s\" needs %d in %d\n", run.text.c_str(), static_cast<int>(need),
+                      static_cast<int>(run.rect.height));
+        }
+        CHECK(need <= run.rect.height);
+      } else if (run.style.font != toybox::kDisplayFont) {
+        const int16_t need = out.target.measureText(run.style.font, run.text.c_str(), run.style).width;
+        if (need > run.rect.width) {
+          std::printf("  ballerburg label too wide: \"%s\" needs %d in %d\n", run.text.c_str(),
+                      static_cast<int>(need), static_cast<int>(run.rect.width));
+        }
+        CHECK(need <= run.rect.width);
+      }
+    }
+  };
+
+  {
+    Rendered menu;
+    {
+      toybox::Frame frame(menu.target, ctx, noInput, menu.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::MenuModel model;
+      model.selected = 1;
+      model.difficulty = bal::Difficulty::Hard;
+      model.layout = bal::CastleLayout::TwinTowers;
+      bui::buildMenu(screen, model);
+    }
+    CHECK(menu.target.drew("BALLERBURG"));
+    CHECK(menu.target.drew("CPU HARD"));
+    CHECK(menu.target.drew("PLAY COMPUTER"));
+    CHECK(menu.target.drew("DIFFICULTY"));
+    CHECK(menu.target.drew("HARD"));
+    CHECK(menu.target.drew("CASTLE"));
+    CHECK(menu.target.drew("TWIN TOWERS"));
+    CHECK(menu.target.drew("TWO PLAYERS"));
+    CHECK(menu.target.drew("HOW TO PLAY"));
+    CHECK(menu.target.drew("BREAK THE CASTLE. HIT THE KING OR THE MAGAZINE."));
+    CHECK(actionCount(menu, bui::ActionMenuRow) == 5);
+    CHECK(bandRectOf(menu.target).height == bui::kHeaderBand);
+    bool rows[5] = {};
+    for (size_t i = 0; i < menu.interactions.count(); ++i) {
+      const fui::Interaction& item = menu.interactions.data()[i];
+      if (item.action == bui::ActionMenuRow && item.value >= 0 && item.value < 5) rows[item.value] = true;
+    }
+    for (int i = 0; i < 5; ++i) CHECK(rows[i]);
+  }
+
+  // Every how-to page fits its panel without clipping or truncation.
+  for (int page = 0; page < bui::howToPages(); ++page) {
+    Rendered howto;
+    sizeTarget(howto);
+    {
+      toybox::Frame frame(howto.target, ctx, noInput, howto.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::HowToModel model;
+      model.page = page;
+      bui::buildHowTo(screen, model);
+    }
+    CHECK(howto.target.drew("HOW TO PLAY"));
+    char progress[8];
+    std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, bui::howToPages());
+    CHECK(howto.target.drew(progress));
+    CHECK(howto.target.drew(page + 1 < bui::howToPages() ? "NEXT" : "GOT IT"));
+    CHECK(actionCount(howto, bui::ActionHowToNext) == 1);
+    checkTextFits(howto);
+  }
+  {
+    Rendered first;
+    {
+      toybox::Frame frame(first.target, ctx, noInput, first.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::HowToModel model;
+      bui::buildHowTo(screen, model);
+    }
+    CHECK(drewText(first, "CANNON SWITCHES"));
+    Rendered second;
+    {
+      toybox::Frame frame(second.target, ctx, noInput, second.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::HowToModel model;
+      model.page = 1;
+      bui::buildHowTo(screen, model);
+    }
+    CHECK(drewText(second, "MOUNTAIN STOPS FLAT LOW SHOTS"));
+    Rendered third;
+    {
+      toybox::Frame frame(third.target, ctx, noInput, third.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::HowToModel model;
+      model.page = 2;
+      bui::buildHowTo(screen, model);
+    }
+    CHECK(drewText(third, "KING OR THE POWDER MAGAZINE"));
+    Rendered fourth;
+    {
+      toybox::Frame frame(fourth.target, ctx, noInput, fourth.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::HowToModel model;
+      model.page = 3;
+      bui::buildHowTo(screen, model);
+    }
+    CHECK(drewText(fourth, "THREE DIFFICULTIES"));
+  }
+
+  bal::Game game{};
+  bal::start(game, bal::Mode::Solo, bal::Difficulty::Normal, bal::CastleLayout::Keep, 1234);
+  bal::classicField(game);
+  game.wind = 0;
+  {
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("BALLERBURG"));
+    CHECK(board.target.drew("CPU NORMAL"));
+    CHECK(board.target.drew("YOUR TURN"));
+    CHECK(board.target.drew("ANGLE 30"));
+    CHECK(board.target.drew("POWDER 10"));
+    CHECK(board.target.drew("CANNON 1"));
+    CHECK(board.target.drew("WIND"));
+    CHECK(board.target.drew("0"));
+    CHECK(board.target.drew("ANGLE -"));
+    CHECK(board.target.drew("ANGLE +"));
+    CHECK(board.target.drew("POWDER -"));
+    CHECK(board.target.drew("POWDER +"));
+    CHECK(board.target.drew("FIRE"));
+    CHECK(actionCount(board, bui::ActionGame) == 6);
+    CHECK(bandRectOf(board.target).height == bui::kHeaderBand);
+    for (int i = 0; i < static_cast<int>(bui::GameButton::Count); ++i) {
+      const fui::Rect r = bui::gameButtonRect(ctx, i);
+      const fui::ActionEvent event = board.tap(r.x + r.width / 2, r.y + r.height / 2);
+      CHECK(event.action == bui::ActionGame);
+      CHECK(event.value == i);
+    }
+  }
+  {
+    Rendered sized;
+    sizeTarget(sized);
+    {
+      toybox::Frame frame(sized.target, ctx, noInput, sized.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    checkTextFits(sized);
+    for (const char* label : {"YOUR TURN", "ANGLE 30", "POWDER 10", "CANNON 1", "WIND", "ANGLE -", "ANGLE +",
+                              "POWDER -", "POWDER +", "FIRE"}) {
+      CHECK(drewLabelWhole(sized, label));
+    }
+    // The mountain is drawn: its top rises well above the flat ground line.
+    bool mountainFilled = false;
+    for (const fui::Rect& r : sized.target.fills) {
+      if (r.width >= 3 && r.height >= 30 && r.x > 280 && r.x < 510 && r.y > 170 && r.y < 250) mountainFilled = true;
+    }
+    CHECK(mountainFilled);
+  }
+
+  // Disabled controls at the angle and powder limits, and with one cannon left.
+  {
+    game.angle[0] = bal::kMinAngle;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(actionCount(board, bui::ActionGame) == 5);
+    const fui::Rect r = bui::gameButtonRect(ctx, static_cast<int>(bui::GameButton::AngleDown));
+    CHECK(!board.tap(r.x + r.width / 2, r.y + r.height / 2));
+    game.angle[0] = bal::kDefaultAngle;
+  }
+  {
+    game.angle[0] = bal::kMaxAngle;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(actionCount(board, bui::ActionGame) == 5);
+    const fui::Rect r = bui::gameButtonRect(ctx, static_cast<int>(bui::GameButton::AngleUp));
+    CHECK(!board.tap(r.x + r.width / 2, r.y + r.height / 2));
+    game.angle[0] = bal::kDefaultAngle;
+  }
+  {
+    game.powder[0] = bal::kMinPowder;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(actionCount(board, bui::ActionGame) == 5);
+    const fui::Rect r = bui::gameButtonRect(ctx, static_cast<int>(bui::GameButton::PowderDown));
+    CHECK(!board.tap(r.x + r.width / 2, r.y + r.height / 2));
+    game.powder[0] = bal::kDefaultPowder;
+  }
+  {
+    game.powder[0] = bal::kMaxPowder;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(actionCount(board, bui::ActionGame) == 5);
+    const fui::Rect r = bui::gameButtonRect(ctx, static_cast<int>(bui::GameButton::PowderUp));
+    CHECK(!board.tap(r.x + r.width / 2, r.y + r.height / 2));
+    game.powder[0] = bal::kDefaultPowder;
+  }
+  {
+    game.alive[0][static_cast<int>(bal::PartKind::CannonA)] = 0;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("CANNON 2"));
+    CHECK(actionCount(board, bui::ActionGame) == 5);
+    const fui::Rect r = bui::gameButtonRect(ctx, static_cast<int>(bui::GameButton::Cannon));
+    CHECK(!board.tap(r.x + r.width / 2, r.y + r.height / 2));
+    game.alive[0][static_cast<int>(bal::PartKind::CannonA)] = 1;
+    game.activeCannon[0] = 0;
+  }
+  {
+    game.turn = bal::Side::Right;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &game;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("CPU TURN"));
+    CHECK(actionCount(board, bui::ActionGame) == 0);
+    game.turn = bal::Side::Left;
+  }
+
+  // A shot and the banner it leaves, the turn swap, and both wind directions.
+  bal::Game play{};
+  bal::start(play, bal::Mode::TwoPlayer, bal::Difficulty::Normal, bal::CastleLayout::Keep, 4321);
+  bal::classicField(play);
+  play.wind = 0;
+  CHECK(bal::fire(play));
+  CHECK(!play.over);
+  {
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &play;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("TWO PLAYERS"));
+    CHECK(board.target.drew("PLAYER 2"));
+    CHECK(drewText(board, "PLAYER 1 HIT A CANNON"));
+    // The right side lost one cannon, so the switch-cannon control is off.
+    CHECK(board.target.drew("CANNON 1"));
+    CHECK(actionCount(board, bui::ActionGame) == 5);
+  }
+  {
+    play.wind = 5;
+    play.windChanged = true;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &play;
+      bui::buildBoard(screen, model);
+    }
+    CHECK(board.target.drew("5"));
+    CHECK(drewText(board, "WIND CHANGED"));
+    bool rightward = false;
+    for (const auto& tri : board.target.triangles) {
+      if (tri.a.x > tri.b.x && tri.a.x > tri.c.x) rightward = true;
+    }
+    CHECK(rightward);
+  }
+  {
+    play.wind = -5;
+    Rendered board;
+    {
+      toybox::Frame frame(board.target, ctx, noInput, board.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::BoardModel model;
+      model.game = &play;
+      bui::buildBoard(screen, model);
+    }
+    bool leftward = false;
+    for (const auto& tri : board.target.triangles) {
+      if (tri.a.x < tri.b.x && tri.a.x < tri.c.x) leftward = true;
+    }
+    CHECK(leftward);
+  }
+
+  // Result screens: king hit, exploded magazine, and knocked-out cannons.
+  {
+    bal::Game done{};
+    bal::start(done, bal::Mode::TwoPlayer, bal::Difficulty::Normal, bal::CastleLayout::TwinTowers, 77);
+    done.over = true;
+    done.winner = bal::Side::Left;
+    done.endReason = bal::EndReason::KingHit;
+    done.shots[0] = 3;
+    done.hits[0] = 1;
+    done.shots[1] = 2;
+    done.hits[1] = 0;
+    Rendered result;
+    sizeTarget(result);
+    {
+      toybox::Frame frame(result.target, ctx, noInput, result.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::ResultModel model;
+      model.game = &done;
+      bui::buildResult(screen, model);
+    }
+    CHECK(result.target.drew("PLAYER 1 WINS"));
+    CHECK(result.target.drew("THE KING WAS HIT"));
+    CHECK(result.target.drew("TWO PLAYERS - TWIN TOWERS"));
+    CHECK(result.target.drew("PLAYER 1: 3 SHOTS, 1 HIT"));
+    CHECK(result.target.drew("PLAYER 2: 2 SHOTS, 0 HITS"));
+    CHECK(result.target.drew("PLAY AGAIN"));
+    CHECK(result.target.drew("DONE"));
+    CHECK(actionCount(result, bui::ActionAgain) == 1);
+    CHECK(actionCount(result, bui::ActionDone) == 1);
+    checkTextFits(result);
+    CHECK(drewLabelWhole(result, "PLAY AGAIN"));
+    CHECK(drewLabelWhole(result, "DONE"));
+  }
+  {
+    bal::Game done{};
+    bal::start(done, bal::Mode::Solo, bal::Difficulty::Hard, bal::CastleLayout::WideFort, 78);
+    done.over = true;
+    done.winner = bal::Side::Right;
+    done.endReason = bal::EndReason::MagazineExploded;
+    done.shots[0] = 4;
+    done.hits[0] = 1;
+    done.shots[1] = 3;
+    done.hits[1] = 1;
+    Rendered result;
+    sizeTarget(result);
+    {
+      toybox::Frame frame(result.target, ctx, noInput, result.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::ResultModel model;
+      model.game = &done;
+      bui::buildResult(screen, model);
+    }
+    CHECK(result.target.drew("CPU WINS"));
+    CHECK(result.target.drew("THE POWDER MAGAZINE EXPLODED"));
+    CHECK(result.target.drew("VS CPU HARD - WIDE FORT"));
+    CHECK(result.target.drew("YOU: 4 SHOTS, 1 HIT"));
+    CHECK(result.target.drew("CPU: 3 SHOTS, 1 HIT"));
+    checkTextFits(result);
+  }
+  {
+    bal::Game done{};
+    bal::start(done, bal::Mode::Solo, bal::Difficulty::Easy, bal::CastleLayout::Keep, 79);
+    done.over = true;
+    done.winner = bal::Side::Left;
+    done.endReason = bal::EndReason::CannonsDestroyed;
+    done.shots[0] = 2;
+    done.hits[0] = 2;
+    Rendered result;
+    sizeTarget(result);
+    {
+      toybox::Frame frame(result.target, ctx, noInput, result.interactions);
+      fui::ThemeTokens tokens{};
+      toybox::Screen screen = artilleryScreen(frame, tokens);
+      bui::ResultModel model;
+      model.game = &done;
+      bui::buildResult(screen, model);
+    }
+    CHECK(result.target.drew("YOU WIN"));
+    CHECK(result.target.drew("ALL CANNONS WERE DESTROYED"));
+    CHECK(result.target.drew("VS CPU EASY - KEEP"));
+    CHECK(result.target.drew("YOU: 2 SHOTS, 2 HITS"));
+    checkTextFits(result);
+  }
+}
+
 int main() {
   artilleryScreens();
+  ballerburgScreens();
   homestylestest::everyDockItemOpensItsMenuIndexInEveryStyle();
   homestylestest::theCardOpensTheBookOnItAndTheArrowsStep();
   homestylestest::theBookshelfShowsSixCoversWithTheirProgress();
