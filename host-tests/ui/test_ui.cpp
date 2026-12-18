@@ -43,6 +43,7 @@
 #include "../../src/apps_local/knucklebones/KnucklebonesScreens.h"
 #include "../../src/apps_local/link/LinkScreens.h"
 #include "../../src/apps_local/mancala/MancalaScreens.h"
+#include "../../src/apps_local/bible/BibleScreens.h"
 #include "../../src/apps_local/minesweeper/MinesweeperScreens.h"
 #include "../../src/apps_local/murdle/MurdleScreens.h"
 #include "../../src/apps_local/murdle/MurdleText.h"
@@ -19680,6 +19681,156 @@ void mancalaHeadlineIsFromThePlayersSide() {
   CHECK(std::strcmp(mancalaui::headline(state), "A DRAW") == 0);
 }
 
+// --- Bible ------------------------------------------------------------------
+
+// Every value an action was registered with, on this paint.
+std::vector<int> bibleValues(const Rendered& out, const fui::ActionId action) {
+  std::vector<int> values;
+  for (size_t i = 0; i < out.interactions.count(); ++i) {
+    const auto& hit = out.interactions.data()[i];
+    if (hit.action == action) values.push_back(hit.value);
+  }
+  return values;
+}
+
+bibleui::Model bibleModel(const bibleui::View view) {
+  static const bibleui::LibraryRow rows[] = {{"KJV", "King James Version (1769)", nullptr, true},
+                                             {"WEB", "World English Bible", nullptr, false},
+                                             {"DRC", "Douay-Rheims", "VERSE NUMBERING NOT SUPPORTED YET", false}};
+  bibleui::Model model;
+  model.view = view;
+  model.rows = rows;
+  model.rowCount = 3;
+  model.moduleName = "KJV";
+  model.noticeTitle = "KJV";
+  model.noticeText = "THIS CHAPTER COULD NOT BE READ.";
+  return model;
+}
+
+void bibleEveryScreenHasItsChevron() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const bibleui::View views[] = {bibleui::View::Library,  bibleui::View::Books,  bibleui::View::Chapters,
+                                 bibleui::View::Verses,   bibleui::View::Reader, bibleui::View::Notice};
+  for (const auto& ctx : devices) {
+    for (const auto view : views) {
+      Rendered out;
+      bibleui::Model model = bibleModel(view);
+      model.text = out.bodyText;
+      model.wrap = &out.wrap;
+      buildOn<bibleui::Model, bibleui::build>(out, ctx, model);
+      CHECK(chevronRoutes(out, bibleui::ActionBack));
+      CHECK(!out.interactions.overflowed());
+      for (size_t i = 0; i < out.interactions.count(); ++i) CHECK(insidePanel(out.interactions.data()[i].rect, ctx));
+    }
+  }
+}
+
+// Each testament's books, every one a tile of its own that routes to itself and
+// is big enough for a finger, all on one page.
+void bibleEveryBookIsOneTap() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    for (int t = 0; t < 2; ++t) {
+      Rendered out;
+      bibleui::Model model = bibleModel(bibleui::View::Books);
+      model.testament = t;
+      buildOn<bibleui::Model, bibleui::build>(out, ctx, model);
+      const bibleui::Grid grid = bibleui::gridFor(ctx, model);
+      const int first = t == 0 ? 0 : bible::kOldTestamentBooks;
+      const int count = t == 0 ? bible::kOldTestamentBooks : bible::kBookCount - bible::kOldTestamentBooks;
+      CHECK(grid.count == count && grid.first == first);
+      CHECK(insidePanel(grid.area, ctx));
+      for (int i = 0; i < grid.count; ++i) {
+        const fui::Rect r = bibleui::tileRect(grid, i);
+        CHECK(r.height >= 44 && r.width >= 44);
+        CHECK(out.tap(r.x + r.width / 2, r.y + r.height / 2).action == bibleui::ActionGrid);
+        CHECK(bibleui::tileAt(grid, r.x + r.width / 2, r.y + r.height / 2) == first + i);
+        CHECK(bibleui::tileAt(grid, r.x, r.y) == first + i);
+        CHECK(bibleui::tileAt(grid, r.right() - 1, r.bottom() - 1) == first + i);
+        CHECK(drewLabelWhole(out, bible::kBooks[first + i].label));
+      }
+      // Past the last tile is nothing.
+      const fui::Rect last = bibleui::tileRect(grid, grid.count - 1);
+      CHECK(bibleui::tileAt(grid, last.right() + 3, last.y + 2) == -1 || grid.count % grid.columns == 0);
+      CHECK(bibleValues(out, bibleui::ActionTestament).size() == 2);
+    }
+  }
+}
+
+// Psalms' 150 chapters and Psalm 119's 176 verses: every number on exactly one
+// page.
+void bibleEveryChapterAndVerseIsReachable() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const int psalms = bible::findBook("Ps");
+  for (const auto& ctx : devices) {
+    for (const bibleui::View view : {bibleui::View::Chapters, bibleui::View::Verses}) {
+      const int count = view == bibleui::View::Chapters ? 150 : 176;
+      std::vector<int> seen(static_cast<size_t>(count) + 1, 0);
+      const int pages = bibleui::pagesFor(ctx, view, count);
+      CHECK(pages >= 1 && pages <= 5);
+      for (int page = 0; page < pages; ++page) {
+        Rendered out;
+        bibleui::Model model = bibleModel(view);
+        model.place.book = static_cast<uint8_t>(psalms);
+        model.place.chapter = 119;
+        model.gridPage = page;
+        buildOn<bibleui::Model, bibleui::build>(out, ctx, model);
+        const bibleui::Grid grid = bibleui::gridFor(ctx, model);
+        CHECK(out.has(bibleui::ActionGrid));
+        for (int i = 0; i < grid.count; ++i) {
+          const fui::Rect r = bibleui::tileRect(grid, i);
+          CHECK(insidePanel(r, ctx) && r.height >= 44);
+          const int v = bibleui::tileAt(grid, r.x + r.width / 2, r.y + r.height / 2);
+          CHECK(v >= 1 && v <= count);
+          if (v >= 1 && v <= count) ++seen[static_cast<size_t>(v)];
+        }
+        CHECK(out.has(bibleui::ActionGridPrev) == (page > 0));
+        CHECK(out.has(bibleui::ActionGridNext) == (page + 1 < pages));
+        CHECK(!out.interactions.overflowed());
+      }
+      for (int v = 1; v <= count; ++v) CHECK(seen[static_cast<size_t>(v)] == 1);
+    }
+  }
+  // John has 21 chapters: one page, no paging.
+  Rendered out;
+  bibleui::Model model = bibleModel(bibleui::View::Chapters);
+  buildOn<bibleui::Model, bibleui::build>(out, device(), model);
+  CHECK(bibleui::gridFor(device(), model).count == 21);
+  CHECK(!out.has(bibleui::ActionGridNext));
+}
+
+void bibleReaderControls() {
+  Rendered out;
+  bibleui::Model model = bibleModel(bibleui::View::Reader);
+  model.text = out.bodyText;
+  model.wrap = &out.wrap;
+  model.canPrev = false;
+  model.canNext = true;
+  buildOn<bibleui::Model, bibleui::build>(out, device(), model);
+  CHECK(!out.has(bibleui::ActionPagePrev));
+  CHECK(out.has(bibleui::ActionPageNext));
+  CHECK(out.has(bibleui::ActionGoTo));
+  CHECK(out.has(bibleui::ActionBibles));
+  CHECK(drewText(out, "JOHN 3"));
+  CHECK(drewLabelWhole(out, "BIBLES"));
+  CHECK(drewLabelWhole(out, "GO TO"));
+  CHECK(bibleui::chapterTitle(bible::Place{}) == "JOHN 3");
+}
+
+void bibleLibraryRowsAndEmptyShelf() {
+  Rendered out;
+  bibleui::Model model = bibleModel(bibleui::View::Library);
+  buildOn<bibleui::Model, bibleui::build>(out, device(), model);
+  CHECK(bibleValues(out, bibleui::ActionModule).size() == 3);
+  CHECK(drewText(out, "KJV"));
+  Rendered empty;
+  bibleui::Model none = bibleModel(bibleui::View::Library);
+  none.rowCount = 0;
+  buildOn<bibleui::Model, bibleui::build>(empty, device(), none);
+  CHECK(bibleValues(empty, bibleui::ActionModule).empty());
+  CHECK(empty.has(bibleui::ActionBack));
+}
+
 }  // namespace crossnexttest
 #include "flashcards_ui.inc"
 #include "freecell_ui.inc"
@@ -20565,6 +20716,11 @@ int main() {
   crossnexttest::mancalaPitsShowTheirCount();
   crossnexttest::mancalaMenuRowsGoWhereTheySay();
   crossnexttest::mancalaHeadlineIsFromThePlayersSide();
+  crossnexttest::bibleEveryScreenHasItsChevron();
+  crossnexttest::bibleEveryBookIsOneTap();
+  crossnexttest::bibleEveryChapterAndVerseIsReachable();
+  crossnexttest::bibleReaderControls();
+  crossnexttest::bibleLibraryRowsAndEmptyShelf();
   crossnexttest::interceptEveryScreenHasItsChevron();
   crossnexttest::interceptChoicesCarryTheirIndex();
 

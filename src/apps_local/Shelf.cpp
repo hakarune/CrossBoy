@@ -41,6 +41,7 @@
 #endif
 #include "artillery/ArtilleryActivity.h"
 #include "battleship/BattleshipActivity.h"
+#include "bible/BibleActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
 #include "chess/ChessActivity.h"
@@ -202,6 +203,8 @@ constexpr shelf::Item kApps[] = {
     // FORK CHANGE (CrossRetro): wallpapers for the sleep screen from a few free
     // e-ink wallpaper sites, fetched only when opened. Appended, like RSS.
     {"WALLPAPER FINDER", &icon_wallfind_32, &WallFindActivity::create},
+    // FORK CHANGE (CrossRetro): SWORD Bibles from the card. Appended.
+    {"BIBLE", &icon_bible_32, &BibleActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

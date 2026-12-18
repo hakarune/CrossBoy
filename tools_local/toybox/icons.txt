@@ -528,3 +528,6 @@ wallfind = image
 
 # MANCALA, 2026-12-17. A board with its two stores and six pits, hand-spliced
 # into ToyboxIcons.h as icon_mancala_32 (drawn for CrossRetro, no SVG source).
+
+# BIBLE, 2026-12-18. A closed book with a cross on its cover, hand-spliced
+# into ToyboxIcons.h as icon_bible_32 (drawn for CrossRetro, no SVG source).

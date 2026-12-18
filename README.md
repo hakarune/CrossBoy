@@ -25,7 +25,7 @@ link added one thing:
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
 | **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
 
-Between them the shelf holds **38 games and 13 apps**, twelve of the games
+Between them the shelf holds **38 games and 14 apps**, twelve of the games
 CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
@@ -314,6 +314,7 @@ leaving this page.
 | **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
 | **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the PET build (`pio run -e x4pro_pet`), and it needs its art on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
 | **Wallpaper Finder** | A random e-ink wallpaper from a few free wallpaper sites you can turn on or off. SAVE keeps it in `/sleep/` for the Custom sleep screen; NEXT shows another. See [docs/apps/wallfind.md](docs/apps/wallfind.md). |
+| **Bible** | SWORD Bible modules you copy to `/Bible/` on the card, read a chapter at a time. Books, chapters and verses as big tiles, so John 3:16 is three taps; it reopens where you stopped, and BIBLES switches translation at the same verse. Nothing is downloaded. See [docs/apps/bible.md](docs/apps/bible.md). |
 
 Reading Quest and PET are two reading companions from CrossNext, and no X4 Pro
 image carries both. There are three: `x4pro` with Reading Quest (what releases

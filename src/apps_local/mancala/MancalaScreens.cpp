@@ -75,7 +75,7 @@ void drawPit(toybox::Screen& screen, const fui::Rect& r, const int seeds, const 
   screen.target().fill(r, kPaper);
   screen.target().stroke(r, kInk, kPitStroke, kPitRadius);
   if (last) toybox::bracket(screen, r, static_cast<int16_t>((r.width < r.height ? r.width : r.height) / 4), 4);
-  char text[4];
+  char text[12];
   std::snprintf(text, sizeof(text), "%d", seeds);
   const fui::Rect inner = r.inset(fui::Insets{6, 8, 6, 8});
   if (r.width >= r.height) {
@@ -101,7 +101,7 @@ void drawStore(toybox::Screen& screen, const fui::Rect& r, const int seeds, cons
   screen.target().fill(r, kPaper);
   screen.target().stroke(r, kInk, kStoreStroke, kStoreRadius);
   if (last) toybox::bracket(screen, r, static_cast<int16_t>((r.width < r.height ? r.width : r.height) / 4), 4);
-  char text[4];
+  char text[12];
   std::snprintf(text, sizeof(text), "%d", seeds);
   const fui::Rect inner = r.inset(fui::Insets{6, 8, 6, 8});
   if (label == nullptr) {
@@ -218,7 +218,7 @@ void buildHowTo(toybox::Screen& screen, const Model& model) {
       "THE OTHER SIDE KEEPS ITS OWN. THE MOST SEEDS IN A STORE WINS.",
   };
   const int page = model.howToPage < 0 ? 0 : (model.howToPage >= kHowToPages ? kHowToPages - 1 : model.howToPage);
-  char title[24];
+  char title[40];
   std::snprintf(title, sizeof(title), "HOW TO PLAY %d/%d", page + 1, kHowToPages);
   toybox::backChrome(screen, title, ActionBack);
   pill(screen, screen.takeBottom(toybox::kPillHeight, toybox::kGutter), page + 1 < kHowToPages ? "NEXT" : "GOT IT",

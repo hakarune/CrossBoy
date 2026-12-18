@@ -50,6 +50,7 @@ them. These are the ones worth a stranger's time.
 | [`forehead.md`](forehead.md) | The first game to make both physical buttons load-bearing. |
 | [`artillery.md`](artillery.md) | The clean-room cannon duel: wind, three-hit castles and three opponents. |
 | [`shogi.md`](shogi.md) | Japanese chess with drops, every standard restriction, and a computer at three levels. |
+| [`bible.md`](bible.md) | SWORD Bibles from the card: the book, chapter and verse grids, the reader, and switching translation at the same verse. |
 | [`mancala.md`](mancala.md) | Kalah, six pits a side, with big counted pits for young players and a computer at three levels. |
 | [`underhand.md`](underhand.md) | The cult card game, its rules read from the original's compiled code, and a screen that never moves. |
 | [`wordle.md`](wordle.md) | The daily word in Connections' shape: one download, an archive, and the marks a black-and-white panel can tell apart. |

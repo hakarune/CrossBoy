@@ -284,6 +284,24 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Bible (2026-12-18)
+
+A new app: **Bible**, a reader for SWORD Bible modules (the format of the
+CrossWire library that Bible Study, AndBible and others use). Copy a SWORD
+library's `mods.d` and `modules` folders into `/Bible/` (or `/sword/`) on the
+card; nothing is downloaded. It reads RawText, RawText4, zText and zText4
+modules in OSIS, ThML, GBF or plain markup, in UTF-8 or Latin-1, with KJV verse
+numbering. The books are a grid of tiles (Old and New Testament on their own
+pages), then the chapters, then the verses, so John 3:16 is three taps. It
+reopens at the last place, and BIBLES switches to another translation at the
+same verse. Compressed modules are inflated only as far as the chapter wanted.
+Commentaries, maps, locked modules and other verse numberings are listed with
+the reason they cannot open yet. See [docs/apps/bible.md](../apps/bible.md).
+`host-tests/bible` writes its own small modules in every layout and reads every
+chapter of them back, and checks the verse index against SWORD's, the .conf
+parsing and the markup; the UI suite checks the grids both ways, that every
+book, chapter and verse is one tap, and the reader's controls.
+
 ### Mancala (2026-12-17)
 
 A new game: **Mancala**, the Kalah rules (six pits a side, four seeds each, a
