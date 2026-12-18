@@ -97,6 +97,8 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/solitaire/SolitaireCore.cpp \
   ../../src/apps_local/artillery/ArtilleryCore.cpp \
   ../../src/apps_local/artillery/ArtilleryScreens.cpp \
+  ../../src/apps_local/ballerburg/BallerburgCore.cpp \
+  ../../src/apps_local/ballerburg/BallerburgScreens.cpp \
   ../../src/apps_local/solitaire/SolitaireScreens.cpp \
   ../../src/apps_local/cards/CardArt.cpp \
   ../../src/apps_local/hearts/HeartsCore.cpp \

@@ -322,6 +322,20 @@ two hands, two feet, then two eyes (`drawGallows` in
 `src/apps_local/hangman/HangmanScreens.cpp`). The how-to page, README and both
 test suites follow the constant.
 
+### Ballerburg-lite (2026-12-17)
+
+A new standalone castle artillery duel appended to the games shelf. A central
+mountain sits between the castles and blocks flat low shots, so players arc
+over it with angle and powder. Castles are built from seven destructible parts
+on their skyline: hit the king or the powder magazine for an instant win, or
+knock out both cannons; balls, treasure, vane and walls can also be broken.
+Three layouts move the parts, EASY/NORMAL/HARD set the computer's aim, and TWO
+PLAYERS shares the device. Landscape 800x480 with six controls (ANGLE -/+,
+POWDER -/+, CANNON, FIRE), wind arrow and number, persistent trails and shot
+banners. Code in `src/apps_local/ballerburg/`, rules in `host-tests/ballerburg/`,
+renders in `host-tests/ui/`, docs in `docs/apps/ballerburg.md`. Not yet run on
+hardware.
+
 ### Artillery: hills, moving castles, powder barrels (2026-12-16)
 
 Every game rolls a new field: the castles stand at new spots near their edges
