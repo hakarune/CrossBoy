@@ -32,7 +32,9 @@ that makes reading better belongs upstream, so send it there.
 What we add is **games and small tools that make the device worth carrying
 instead of a phone**: a shelf of games, plus the small apps beside them -- a
 spaced-repetition trainer, an RSS reader that keeps articles to read later, a
-Game Boy emulator.
+Bible reader for SWORD modules, Game Boy and Apple II emulators. Two devices
+carry it: the Xteink X4 Pro, and the original X4 in an edition without the
+emulators, which need the X4 Pro's PSRAM.
 
 **CrossRetro is local and private first.** Nothing on the device talks to a
 server of this project's or of the upstream author's; third-party services are

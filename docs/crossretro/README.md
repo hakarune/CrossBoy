@@ -1,8 +1,9 @@
 # CrossRetro
 
-Game Boy and Apple II emulators, a Z-machine, BLE
-gamepad support and a Turbo refresh mode for the Xteink X4 Pro, on top of
-CrossPlay, on top of CrossPoint Reader.
+Game Boy and Apple II emulators, a Z-machine, a SWORD Bible reader, more
+games, BLE gamepad support and a Turbo refresh mode for the Xteink X4 Pro, and
+an edition for the original X4, on top of CrossPlay, on top of CrossPoint
+Reader.
 
 These files are CrossRetro's own documentation. Everything else in `docs/`
 is inherited and describes the reader.
@@ -10,7 +11,8 @@ is inherited and describes the reader.
 | File | Read it when |
 | --- | --- |
 | [building.md](building.md) | setting up a machine, running the gate, flashing |
-| [releasing.md](releasing.md) | the four images, versions, what GitHub builds, publishing a release or the art |
+| [releasing.md](releasing.md) | the eight images (four per device), versions, what GitHub builds, publishing a release or the art |
+| [x4-plan.md](x4-plan.md) | the X4 edition: what it leaves out and its memory budget |
 | [../../UPDATING.md](../../UPDATING.md) | **before any upstream merge**: what was removed, changed and kept |
 | [upstreams.md](upstreams.md) | the merge mechanics, or asking who wrote something |
 | [changes.md](changes.md) | finding out what this fork did and did not do |
@@ -28,10 +30,12 @@ And at the tree root:
 
 ## Four things worth knowing immediately
 
-1. **The device glue compiles and links for the ESP32-S3, but nothing has run on
-   hardware.** It builds on Windows (see building.md); the first `pio run`, on
-   2026-12-08, found and fixed two compile bugs. Everything freestanding is host-tested;
-   the parts that need a panel, radio or card have not been run.
+1. **The device glue compiles and links for the X4 Pro's ESP32-S3 and the X4's
+   ESP32-C3, but nothing has run on hardware.** It builds on Windows (see
+   building.md); the first `pio run`, on 2026-12-08, found and fixed two compile
+   bugs. Everything freestanding is host-tested, every screen is drawn and
+   measured by `host-tests/ui` on every push; the parts that need a panel,
+   radio or card have not been run.
 2. **Turbo drives the panel outside its rated limits** and may shorten the
    screen's life. It is off by default, resets to off at every boot, arms only
    on the emulator screen, and refuses any panel but the one it was validated

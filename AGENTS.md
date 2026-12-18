@@ -31,7 +31,11 @@
 > `scripts_local/ship.sh`, which publishes CrossPlay.
 
 Project: Open-source e-reader firmware for Xteink X4 (ESP32-C3) upstream; this
-fork targets the Xteink X4 Pro and the Seeed reTerminal Sticky, both ESP32-S3.
+fork targets the Xteink X4 Pro (ESP32-S3) and, in its X4 edition
+(`CROSSRETRO_EDITION_X4`, envs `x4_*`), the Xteink X4 (ESP32-C3, no PSRAM, no
+touch). The Seeed reTerminal Sticky and other S3 boards are inherited and still
+build. Run `bash host-tests/ui/run.sh` after any screen change; it must end
+`0 failed`.
 Mission: Provide a lightweight, high-performance reading experience focused on EPUB rendering on constrained hardware.
 
 > **This is a personal fork.** Games and small tools live in `src/apps_local/`

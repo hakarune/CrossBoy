@@ -5,25 +5,33 @@ cannot be built in Termux on Android (where a good deal of it was written).
 
 ## What CrossRetro targets
 
-**Xteink X4 Pro only.** ESP32-S3: dual-core Xtensa, 16 MB flash, 8 MB PSRAM,
-480x800 touch e-ink on a UC8279 controller.
+Two devices:
+
+| Device | Chip | What it gets |
+| --- | --- | --- |
+| **Xteink X4 Pro** | ESP32-S3: dual-core Xtensa, 16 MB flash, 8 MB PSRAM, 480x800 touch e-ink on a UC8279 controller | everything: the Game Boy and Apple II, the gamepad, Turbo |
+| **Xteink X4** (the X4 edition, since 2026-12-15) | ESP32-C3: single-core RISC-V, about 380 KB SRAM, no PSRAM, no touch | the whole shelf except the Game Boy and Apple II; built, never run on a device |
 
 The repository inherits every other device CrossPlay and CrossPoint support
-(`sticky`, `papermono`, `picco`, the C3-based `default`), and those still
-build, but the Game Boy app, the BLE gamepad work and Turbo were written and
-reasoned about for the X4 Pro. Turbo in particular refuses to arm on any panel
-other than UC8279 variant `0x68`, by design.
+(`sticky`, `papermono`, `picco`, `eego_a4`, and upstream's own C3 target
+`default`), and those still build, but none of CrossRetro's work has been near
+them. Turbo refuses to arm on any panel other than UC8279 variant `0x68`, by
+design.
 
 | Env | What it is |
 | --- | --- |
-| `x4pro` | the dev build of the Reading Quest image: `LOG_LEVEL=2`, dev serial bridge on |
-| `x4pro_pet`, `x4pro_plain`, `x4pro_both` | the dev builds of the other three images (PET; neither companion; both, without the Game Boy) |
-| `gh_release_x4pro` and `gh_release_x4pro_pet`, `_plain`, `_both` | what a release ships: `LOG_LEVEL=1`, no bridge |
+| `x4pro` | the X4 Pro's dev build of the Reading Quest image: `LOG_LEVEL=2`, dev serial bridge on |
+| `x4pro_pet`, `x4pro_plain`, `x4pro_both` | the dev builds of the other three X4 Pro images (PET; neither companion; both, without the Game Boy) |
+| `gh_release_x4pro` and `gh_release_x4pro_pet`, `_plain`, `_both` | what a release ships for the X4 Pro: `LOG_LEVEL=1`, no bridge |
+| `x4_quest`, `x4_pet`, `x4_plain`, `x4_both` | the X4 edition's dev builds (`CROSSRETRO_EDITION_X4`, which leaves out the emulators) |
+| `gh_release_x4_quest` and `gh_release_x4_pet`, `_plain`, `_both` | what a release ships for the X4 |
 | `simulator_x4_pro` | the desktop simulator, for screenshots |
 
-You rarely need to build a release env yourself: GitHub builds all four images
+You rarely need to build a release env yourself: GitHub builds all eight images
 on every push to `crossretro/main` and keeps them as the run's artifacts, and a
 `v` tag publishes them. [releasing.md](releasing.md) has the details.
+[x4-plan.md](x4-plan.md) is the X4 edition's design: what it leaves out and its
+memory budget.
 
 ## Requirements
 
@@ -31,7 +39,7 @@ on every push to `crossretro/main` and keeps them as the run's artifacts, and a
 | --- | --- |
 | PlatformIO Core | 6.x (`pip install platformio`, or the VS Code extension's copy) |
 | Platform | pinned in `platformio.ini`: pioarduino `platform-espressif32` **55.03.311** |
-| Python | 3.9+ for the `tools_local/` and `host-tests/` scripts |
+| Python | 3.9+ for the `tools_local/` and `host-tests/` scripts; 3.14 gives the Wikipedia pack tools a built-in zstd when the `zstd` program is not installed |
 | C++ toolchain | a host compiler for the host tests (clang or gcc), C++17 |
 | CMake + GoogleTest | for the `lib/BlePageTurner` suite; gtest is fetched by CMake |
 | `uv` | for a few Python suites (`headerrow`, `wavelength`) |
@@ -115,6 +123,7 @@ take 3 to 10 minutes; the full gate over 15.
 | `python3` | Windows only has `python`. Put a two-line `python3` shim (`exec python "$@"`) first on PATH; many suites call `python3` |
 | A host C++ compiler | [w64devkit](https://github.com/skeeto/w64devkit) on PATH (after the system dirs) gives `c++`/`cc` for the host tests |
 | `clang-format` | `pip install clang-format`; the repo wrapper is `bin/clang-format-fix` |
+| `zstd` (optional) | only for building Wikipedia packs; without it, run those tools with Python 3.14, which carries zstd |
 | Node | the Pages assemble step uses it to unpack the Brotli-compressed Pyodide files |
 
 ```bash
@@ -125,7 +134,10 @@ PYTHONUTF8=1 PYTHONIOENCODING=utf-8 pio.exe run -e x4pro
 
 Known on Windows: the `installer` suite is skipped without a `.venv-study`
 (the Study page's Python tests), and the `site` suite fails on game cards
-missing from CrossPlay's own website, which CrossRetro does not publish.
+missing from CrossPlay's own website, which CrossRetro does not publish. If
+`python3` is Python 3.14, its zlib is zlib-ng, which compresses differently
+from Linux's: the logo check compares the PNG's pixels for that reason, and
+any new check on generated PNGs should too.
 
 ## The website (GitHub Pages)
 
@@ -162,9 +174,14 @@ Then the gate. [UPDATING.md](../../UPDATING.md) is the full procedure.
 ## Running CrossRetro's own suites directly
 
 Useful while working on one thing, and all of these run anywhere a host
-compiler does, Android included:
+compiler does, Android included. The **CrossRetro build** on GitHub runs the
+list in `.github/workflows/crossretro-build.yml` on every push, `ui` (every
+screen drawn and measured) among them; a suite that is not in that list runs
+only where someone runs it, so add a new app's suite there.
 
 ```bash
+bash host-tests/ui/run.sh                           # every screen, drawn and measured: keep it at 0 failed
+bash host-tests/bible/run.sh                        # the Bible: every versification, layout and compression
 bash host-tests/gameboy/run.sh                      # cores, app logic, gamepad, mapping
 bash freeink-sdk/libs/display/FreeInkDisplay/test/host/run_pro.py   # panel driver + Turbo
 python3 host-tests/nodash/check_nodash.py           # typography gate
@@ -225,10 +242,12 @@ order.
 Never automated from this tree, and never done from Termux.
 
 - First install from USB via [crosspointreader.com/install](https://crosspointreader.com/install):
-  X4 Pro, Advanced options, Custom `.bin`, pick the image's app file: a
-  release's `firmware.bin` (or `firmware-pet.bin`, `-plain`, `-both`), or
+  your device (X4 Pro or X4), Advanced options, Custom `.bin`, pick the image's
+  app file: a release's `firmware.bin` (or `firmware-pet.bin`, `-plain`,
+  `-both`; on the X4 `firmware-x4.bin`, `firmware-x4-pet.bin` and so on), or
   `.pio/build/<env>/firmware.bin` from your own build. Or write a release's
-  `crossretro-<version>-x4pro-<image>-full.bin` at `0x0` with esptool. Worth
+  `crossretro-<version>-x4pro-<image>-full.bin` (or `-x4-<image>-full.bin`) at
+  `0x0` with esptool. Worth
   doing once over serial rather than OTA, because the partition table only
   changes on a full serial flash.
 - Then OTA (Settings finds a newer release and keeps the image you run), or

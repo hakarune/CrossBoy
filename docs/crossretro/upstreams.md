@@ -96,6 +96,12 @@ mirror discipline worth understanding before using it:
 - **`crossretro/main`** is ours. `git rev-list --count upstream/xteink..HEAD`
   says how far ahead; UPDATING.md has the 2026-12-13 count of what is whose.
 
+Where things stood on 2026-12-18: CrossPlay had published nothing since the
+2026-12-13 merge (`upstream/xteink` is `ca367cb8`), and CrossPoint `develop`
+was 116 commits ahead of what CrossPlay has taken. Those arrive through
+CrossPlay (step a below) or not at all; UPDATING.md's merge log says what
+merging them early would cost.
+
 ```bash
 scripts_local/sync.sh            # report what changed upstream, change nothing
 scripts_local/sync.sh --apply    # merge and verify in a trial worktree, then land
@@ -245,6 +251,11 @@ Short, because the long version is in `sync.sh` and `merge_state.sh`.
    upstream edited.
 2a. `bash host-tests/forkguard/run.sh` -- nothing removed came back.
 3. Run the gate. In Termux it cannot run whole; see [building.md](building.md).
+3a. `bash host-tests/ui/run.sh` -- must end `0 failed`. Upstream's screens
+    predate the back chevron every CrossRetro header carries, so a merged
+    screen that draws into the band's left corner shows up here first.
+3b. Build both devices: `pio run -e x4pro` and `pio run -e x4_quest`. A new
+    upstream app that needs PSRAM breaks only the second.
 4. Check the submodule pin is pushed before the superproject.
 5. Check `platformio.ini`'s `[crossretro] version` survived the merge. It is
    fork-only and sits next to `[crosspoint]` and `[crossplay]`, which is

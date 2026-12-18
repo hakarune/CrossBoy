@@ -24,6 +24,10 @@ upstream's and covers the reader, not these.
 | [`readingstats.md`](readingstats.md) | Minutes a day, the streak and the year's finished books, from one call in the reader. |
 | [`reading-quest.md`](reading-quest.md) | CrossNext's Reading Quest, ported: reading minutes from the reader's session log, art and words on the SD card. |
 | [`zmachine.md`](zmachine.md) | Infocom-style Z-machine stories from the card: versions 3, 5 and 8, saves beside them, and the screen the games expect. |
+| [`bible.md`](bible.md) | SWORD Bibles from the card: every versification, LZSS and locked modules, the book, chapter and verse grids, and switching translation at the same verse. |
+| [`calculator.md`](calculator.md) | Keys the size of a thumb, decimal arithmetic, and the sums you already did. |
+| [`flashcards.md`](flashcards.md) | CrossNext's Flashcards: Anki and CSV decks imported on the reader, reviewed with Study's scheduler. |
+| [`notes-design.md`](notes-design.md) | Notes: lists you tick with one hand, one Markdown file each. |
 
 ## The rules a game implements
 
@@ -51,7 +55,10 @@ them. These are the ones worth a stranger's time.
 | [`artillery.md`](artillery.md) | The clean-room cannon duel: wind, three-hit castles and three opponents. |
 | [`ballerburg.md`](ballerburg.md) | A castle artillery duel over a central mountain, with destructible parts and three layouts. |
 | [`shogi.md`](shogi.md) | Japanese chess with drops, every standard restriction, and a computer at three levels. |
-| [`bible.md`](bible.md) | SWORD Bibles from the card: the book, chapter and verse grids, the reader, and switching translation at the same verse. |
+| [`go.md`](go.md) | Go on three board sizes, and the engine underneath. |
+| [`freecell.md`](freecell.md) | FreeCell with the Windows deal numbers. |
+| [`mahjong.md`](mahjong.md) | Mahjong against three device players, and Mahjong Solitaire. |
+| [`crossnext-ports.md`](crossnext-ports.md) | 2048, Othello and The Intercept, ported from CrossNext. |
 | [`mancala.md`](mancala.md) | Kalah, six pits a side, with big counted pits for young players and a computer at three levels. |
 | [`underhand.md`](underhand.md) | The cult card game, its rules read from the original's compiled code, and a screen that never moves. |
 | [`wordle.md`](wordle.md) | The daily word in Connections' shape: one download, an archive, and the marks a black-and-white panel can tell apart. |
@@ -76,6 +83,7 @@ The on-disk shapes. Read these before changing a writer.
 | [`study-deck-format.md`](study-deck-format.md) | |
 | [`study-anki-compatibility.md`](study-anki-compatibility.md) | What converts, what is reduced, what stays behind. |
 | [`trivia-pack-format.md`](trivia-pack-format.md) | |
+| [`wikipedia-pack-format.md`](wikipedia-pack-format.md) | The Wikipedia pack the reader opens, as `tools_local/wikipedia/` writes it. |
 
 ## Decision records for things that shipped
 
@@ -89,6 +97,8 @@ than as history; only some carry a marker saying so at the top.
 | [`study-sync-bridge-plan.md`](study-sync-bridge-plan.md) | Every device syncs, nobody runs a server. |
 | [`study-syncflow-ui.md`](study-syncflow-ui.md) | The sync flow rework. |
 | [`trivia-sync-design.md`](trivia-sync-design.md) | Report a question, filter what you get, sync the pack. |
+| [`wikipedia-plan.md`](wikipedia-plan.md) | Wikipedia on the reader. Its hosting sections are history: packs are now built at home from a Kiwix ZIM. |
+| [`notes-research.md`](notes-research.md) | What notes apps on small, slow screens have built, behind Notes' shape. |
 
 ## Generated, not written
 
@@ -108,10 +118,11 @@ edited.
 | --- | --- |
 | [`guesswho.md`](guesswho.md) | There is no `src/apps_local/guesswho/`. The doc talks the idea down to the reason it does not work: the faces are hashes, and hashes have no askable attributes. |
 
-## Seven things on the shelf have no doc of their own
+## Eleven things on the shelf have no doc of their own
 
-Battleship, Connections, Solitaire, Insider,
-Tic Tac Toe, Hangman and Game Boy.
+Battleship, Connections, Solitaire, Insider, Tic Tac Toe, Hangman, Game Boy,
+Apple II, Pomodoro, Sign and PET. The README's own sections cover the Game Boy
+and the Apple II in some depth.
 Some have auxiliary records here (a format, a plan, a flow); none has a file
 saying what the app is. That is a gap
 rather than a decision. To check the number, read `Shelf.cpp`'s `kGames` and

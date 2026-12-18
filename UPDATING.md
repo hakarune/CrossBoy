@@ -23,7 +23,9 @@ This file is the policy: **what must survive a merge**.
 
 Counted on 2026-12-13 against the newest commits each upstream shares with
 `crossretro/main` (CrossPoint `b6b7a6c1`, CrossPlay `c3ea2419`), working tree
-included, line endings ignored:
+included, line endings ignored. CrossRetro's own share has grown since (the
+Bible, Shogi, Mancala, Artillery, Ballerburg, the X4 edition); recount before
+quoting it:
 
 | Origin | Files | Lines |
 | --- | ---: | ---: |
@@ -52,7 +54,8 @@ unaffected.
 | Date | Merged | What happened |
 | --- | --- | --- |
 | 2026-12-13 | CrossPlay `xteink` at 1.16.3 (`ca367cb8`, 10 commits) | Train Tracks, Pomodoro, Sign and the EEGO A4 board accepted (no network code). 13 conflicts: xkcd `git rm`'d (Rule 1), `site/` theirs (Rule 3), Shelf rows, icons and docs kept both sides, `main.cpp` took the wolfSSL-in-PSRAM fix without the device report include. |
-| not yet | CrossPoint `develop` (103 commits past CrossPlay) | CrossPlay has not merged these itself. Merging them means 31 conflicts in CrossPlay's own files and an SDK merge (106 commits) whose X4 Pro display driver changes collide with Turbo in `Uc8279X4Driver.cpp`. |
+| checked 2026-12-18 | CrossPlay `xteink` | Nothing new: `upstream/xteink` is still `ca367cb8`, the commit merged on 2026-12-13. |
+| not yet | CrossPoint `develop` (116 commits past CrossPlay, as of 2026-12-18) | CrossPlay has not merged these itself. When last measured (at 103 commits) merging them meant 31 conflicts in CrossPlay's own files and an SDK merge (106 commits) whose X4 Pro display driver changes collide with Turbo in `Uc8279X4Driver.cpp`. Recount before starting. |
 
 Recount any time:
 
@@ -123,6 +126,25 @@ the line in the right-hand column.
 | `test/*.py`, a few `test/*/` C++ tests, `scripts/*.py` | read and write files as UTF-8 and build paths portably, so they run on Windows. Upstream's versions fail there; prefer ours, or redo the same change |
 | `README.md`, `USER_GUIDE.md`, `AGENTS.md`, `LOCAL_SCOPE.md`, `SECURITY.md`, `THIRD-PARTY-NOTICES.md`, `docs/buttons.md`, `docs/apps/*` | the fork's own words. Take upstream's new facts, keep our text |
 
+### Changed since the 2026-12-13 merge
+
+What CrossRetro has changed in CrossPlay's files since that merge, by group.
+`git log --oneline ca367cb8..HEAD -- <path>` shows the commits for any one of
+them.
+
+| Files | Our change | Check after a merge |
+| --- | --- | --- |
+| `src/apps_local/ui/ToyboxScreen.h` (`bandFitted`, `headerBand`, `headerLabelRect`) | every header band gets a tappable back chevron unless it fills its leading slot, is centred, or passes `chevron` false (a screen that takes no input, such as the Notes sleep-screen note); `headerLabelRect` is the right half of the band, for a label an app draws there itself | `host-tests/ui` stays at 0 failed; its header-row and band-text checks catch a band that lost the chevron or a label drawn across it |
+| The screens of Checkers, Connect Four, Jaipur, Knucklebones, Minesweeper, Sea Salt, Sudoku, Train Tracks, Yahtzee, Insider, Forehead, Trivia, Underhand, Toy Battle, Wavelength, Notes, the shelf (`ShelfScreen.cpp`) | header labels and counters moved clear of the chevron; how-to counters as `N/M` | the same suite |
+| The brains and activities of Chess, Checkers, Connect Four, Hex and others (commit `5f19a97d`) | difficulty levels fixed, two-player modes added | each game's own `host-tests/<game>` suite |
+| `src/apps_local/ui/ToyboxIcons.h`, `tools_local/toybox/icons.txt`, a few screens (`c10916e7`) | redrawn game and piece icons | the icons regenerate from `icons.txt`; keep ours, add upstream's new ones |
+| `platformio.ini` (`x4_*`, `gh_release_x4_*`), `src/apps_local/Shelf.cpp` (`CROSSRETRO_EDITION_X4`), `src/network/FirmwareBoardTag.h`, `src/main.cpp` | the X4 edition: four ESP32-C3 images without the emulators, their own update files, memory notices | `pio run -e x4_quest` builds; the CrossRetro build's X4 jobs pass |
+| `src/apps_local/readingstats/ReadingStatsLog.*` | `SessionCursor`, for apps that earn from reading (PET, Reading Quest) | `host-tests/readingstats` |
+| `src/main.cpp`, `lib/hal/HalSystem.cpp`, `src/network/WebDAVHandler.cpp`, `src/util/PluginHttp.cpp` | hooks the Apple II emulator needs | the X4 Pro build links; `host-tests/apple2` |
+| `src/images/Logo120.*`, `src/images/logo.svg`, `scripts/generate_logo.py` | CrossRetro's mark; the generator's `--check` compares the PNG by its pixels, since zlib builds compress differently | `host-tests/brand` |
+| `tools_local/wikipedia/pack_format.py`, `build_pack.py` | the pack tools fall back to Python 3.14's built-in zstd, and print safely on a Windows console | `python3 -m unittest discover -s tools_local/wikipedia/tests` |
+| `.github/workflows/crossretro-build.yml` | the host-test list now includes `ui` and `bible` | the build's host-test job |
+
 The complete list is always `git diff --name-only $(git merge-base HEAD upstream/xteink)`.
 
 ## Rule 3: what we take but do not use
@@ -149,15 +171,23 @@ Merge these as upstream ships them. Conflicts here: take theirs.
 Upstream keeps adding apps (Train Tracks, Pomodoro and Sign came in on 2026-12-13).
 They are welcome, and most are pure games. Before accepting a new app:
 
-1. `grep -rn "http\|ma-r-s\|BridgeHttp\|HttpDownloader\|fetchUrl" src/apps_local/<new>/`.
+1. Check that it builds for the X4 edition too (`pio run -e x4_quest`), or
+   leave it out of that edition in `Shelf.cpp` the way the Game Boy is. An app
+   that needs PSRAM cannot run on the X4.
+
+2. `grep -rn "http\|ma-r-s\|BridgeHttp\|HttpDownloader\|fetchUrl" src/apps_local/<new>/`.
    Anything that talks to the network must use a host the user chooses, an
    opt-in third party with a clear notice, or nothing. A default host of the
    upstream author's is a no: CrossRetro is local and private first.
-2. Add its row to `Shelf.cpp` next to theirs (the merge usually does), and
+3. Add its row to `Shelf.cpp` next to theirs (the merge usually does), and
    its icon.
-3. Update the counts the docs gate checks: README "games and apps",
+4. Update the counts the docs gate checks: README "games and apps",
    `docs/buttons.md` census (`host-tests/docsclaims` says which numbers).
-4. Run its host tests and the full gate.
+5. Run its host tests and the full gate, `host-tests/ui` included: the new
+   app's screens are drawn there, and a header that does not leave room for
+   the back chevron fails it.
+6. Add its own suite to the host-test list in
+   `.github/workflows/crossretro-build.yml`, or nothing runs it on a push.
 
 A new app that only makes sense with the upstream author's servers (a "Live"
 or a hosted pack): add its paths to `host-tests/forkguard/removed.txt` and to
@@ -201,13 +231,15 @@ A merge from CrossPlay can touch these; keep CrossRetro's side.
 5. `bash host-tests/forkguard/run.sh`: nothing removed came back, no upstream
    host in code.
 6. Build: `pio run -e x4pro`.
-7. The full gate: `./scripts_local/check.sh --tests`.
+7. The full gate: `./scripts_local/check.sh --tests`, and
+   `bash host-tests/ui/run.sh`, which must end `0 failed`.
+   Build the X4 edition too: `pio run -e x4_quest`.
 8. The SDK submodule, if it moved: merge into `gb/main`, push the submodule
    **before** the superproject.
 9. The two checks with no test: `platformio.ini` still has `[crossretro] version`,
    and the BLE peripheral flags stayed removed.
 10. Push. **CrossRetro build** on the Actions tab runs the tests and builds all
-    four images; the nightly **CrossPlay** run adds cppcheck, clang-format 21
+    eight images (four X4 Pro, four X4); the nightly **CrossPlay** run adds cppcheck, clang-format 21
     and the simulator. Fix anything either finds before tagging a release.
 
 ### A known local wrinkle

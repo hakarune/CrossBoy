@@ -111,6 +111,16 @@ by THE INTERCEPT, in CrossNext's 46-scene adaptation, compiled into
 `src/apps_local/intercept/InterceptStory.cpp`. Licence, original script and
 upstream README in `assets_local/intercept/`.
 
+**PySword's versification tables**, MIT, Copyright (c) 2008-2019 Various
+PySword developers, from [pysword](https://gitlab.com/tgc-dk/pysword)'s
+`canons.py`. The Bible app's eighteen verse-numbering tables (the books, their
+order and every chapter's verse count) are generated from them into
+`src/apps_local/bible/BibleCanon.cpp`, whose header carries the notice. The
+SWORD module format itself is read by CrossRetro's own code, and the cipher of
+locked modules is SWORD's published Sapphire II algorithm, written again here.
+No SWORD library code and no Bible text are in the firmware; the modules are
+the reader's own, on the card.
+
 **CrossNext games**, MIT, by manuelx900 (see CrossNext above). 2048, OTHELLO and
 THE INTERCEPT are ported from CrossNext's `game2048`, `pocketgames` and
 `intercept` apps: their rules, opponent, save formats and story data, on new

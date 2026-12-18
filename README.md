@@ -2,31 +2,34 @@
 
 <p align="center">
   <strong>Retro games and old computers, on an e-reader.</strong><br>
-  Firmware for the Xteink X4 Pro: everything CrossPoint reads and CrossPlay
-  plays, plus Game Boy and Apple II emulators, with more retro systems on the way.<br>
+  Firmware for the Xteink X4 Pro and the X4: everything CrossPoint reads and
+  CrossPlay plays, plus Game Boy and Apple II emulators on the X4 Pro, a Bible
+  reader, and more games.<br>
   <em>Formerly CrossBoy (renamed 2026-12-13).</em>
 </p>
 
 <p align="center">
   <a href="#what-crossretro-adds">What CrossRetro adds</a> &middot;
-  <a href="#what-crossretro-inherits">What it inherits</a> &middot;
+  <a href="#the-whole-shelf">The whole shelf</a> &middot;
   <a href="#install-it">Install it</a> &middot;
   <a href="docs/crossretro/README.md">Developer docs</a> &middot;
   <a href="#upstream-crossplay-and-crosspoint">Upstreams</a>
 </p>
 
 CrossRetro is firmware for the **Xteink X4 Pro**, an e-ink device with an 800x480
-touch panel and two physical buttons. It is the third link in a chain, and each
-link added one thing:
+touch panel and two physical buttons, and for the original **Xteink X4**, which
+has no touch and less memory and gets an edition of its own. It is the third
+link in a chain, and each link added one thing:
 
 | | |
 | --- | --- |
 | [**CrossPoint**](https://crosspointreader.com/) | made these devices good at **reading**: the EPUB engine, sync, the file browser |
 | [**CrossPlay**](https://github.com/ma-r-s/crossplay) | added a shelf of games and apps, spaced-repetition flashcards, and two devices that play together |
-| **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), and more games |
+| **CrossRetro** | adds a **Game Boy emulator**, an **Apple II emulator**, **BLE gamepad** support, **Turbo** (a faster refresh mode for games), a **Bible** reader, more games, an **X4 edition**, and takes out everything that talked to its upstreams' servers |
 
-Between them the shelf holds **39 games and 14 apps**, thirteen of the games
-CrossRetro's own and three ported from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
+Between them the shelf holds **39 games and 14 apps**. Twelve of the games and
+two of the apps are CrossRetro's own, and three games and three apps are ported
+from [CrossNext](https://github.com/manuelx900/CrossNext). Everything from the two projects underneath is still here and
 still works, apart from the apps CrossRetro removed for privacy, and all of it is
 listed below -- you do not have to go and read their feature lists to find out
 what this firmware does.
@@ -52,10 +55,11 @@ device:
 
 | | |
 | --- | --- |
-| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes. The device glue **builds and links clean for the ESP32-S3** (`pio run -e x4pro`, flash 89.8% on 2026-12-13); the first compile, on 2026-12-08, found two bugs, both fixed. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
+| **Compiles; not yet run on hardware** | Every logic layer is host-tested and mutation-checked -- the emulator cores, the app's rules, the HID parser, the controller mapping, the panel-driver register writes -- and every screen is drawn and measured by the screen tests on every push. The device glue **builds and links clean** for the X4 Pro's ESP32-S3 (`pio run -e x4pro`, flash 93.1% on 2026-12-18) and the X4's ESP32-C3. Nothing has run on a device yet; CHECKPOINTS.md is the test plan. |
 | **Turbo is written but unmeasured** | The panel driver really does change the temperature, frame rate and waveform, and turbo-off is asserted byte-identical to stock. Nobody has watched it run. The 2-3x figure is Ink-boy's measurement, not ours. |
 | **Gamepads are implemented; not yet on hardware** | The descriptor parser, the scan, the radio handover, the button mapping and the in-app Controllers screen are written and host-tested. Pairing and mapping have never run against a real pad; CHECKPOINT 3a/3b is the test plan. The Stadia descriptor is still constructed until 3a captures it. |
-| **Alpha releases, built by GitHub** | Every push builds the four X4 Pro images, and a `v` tag publishes them as a release ([docs/crossretro/releasing.md](docs/crossretro/releasing.md)). They are alphas: nobody has run one on a device yet. |
+| **The X4 edition is built, never run** | Four images for the original X4 (ESP32-C3, no PSRAM, no touch) since 2026-12-15: the whole shelf except the Game Boy and Apple II, which need the X4 Pro's memory. Its memory budget is measured on the host; no X4 has run one. |
+| **Alpha releases, built by GitHub** | Every push builds eight images, four for the X4 Pro and four for the X4, and a `v` tag publishes them as a release ([docs/crossretro/releasing.md](docs/crossretro/releasing.md)). They are alphas: nobody has run one on a device yet. |
 
 [PROGRESS.md](PROGRESS.md) is the per-item status,
 [CHECKPOINTS.md](CHECKPOINTS.md) the hardware test plan, and
@@ -238,89 +242,122 @@ projects underneath it. Compared with CrossPlay:
 details; [UPDATING.md](UPDATING.md) lists exactly what was removed and changed,
 so an upstream update does not bring it back.
 
-### Two more games
+### A Bible, from your own SWORD modules
 
-**Tic Tac Toe** against the device at two strengths or pass-and-play, and
-**Hangman** with your own word lists in **`/Games/hangman/`** -- one word per
-line, one file per category, named after the file. Lists written by hand are the
-expected case: blank lines, Windows line endings, mixed case and duplicates are
-all handled. A word with a character no key can guess is skipped rather than
-silently shortened, and an empty or missing folder falls back to a built-in list
-and says so on screen.
+**Bible** reads the SWORD modules that Bible apps such as AndBible, Xiphos and
+BibleTime use, from **`/Bible/`** on the card: a module's `mods.d/` `.conf` and
+its `modules/` folder, copied as they are. It never downloads anything; the
+modules come from CrossWire's or eBible.org's libraries, or from the app you
+already read in. Books, chapters and verses are big tiles, so John 3:16 is three
+taps, and BIBLES switches translation at the same verse.
 
-## What CrossRetro inherits
+It reads every versification SWORD has (KJV, NRSV, Vulgate, Catholic, Luther,
+Synodal, LXX and the rest, with a MORE BOOKS tab for the Apocrypha and the
+deuterocanonical books), zlib- and LZSS-compressed modules, and locked modules
+once their key is in their `.conf`. Each verse is reduced to plain words as it
+is read, so the longest chapter needs about 75 KB, which the X4 has too. All
+twenty Bibles of a real AndBible export open, every chapter.
+[docs/apps/bible.md](docs/apps/bible.md) has the details.
 
-All of this comes from CrossPlay and CrossPoint and is present in CrossRetro
-unchanged. It is listed here so you can see what the firmware does without
-leaving this page.
+### More games of its own
+
+Twelve of the shelf's games are CrossRetro's, besides the two emulators:
+
+- **Text Adventure** plays Infocom-style Z-machine stories (`.z3`, `.z5`,
+  `.z8`) from **`/Games/ZMachine/`**, with saves beside them.
+- **Shogi** and **Mancala**, each against the device at three levels or two
+  players passing it across.
+- **Artillery** and **Ballerburg**, turn-based castle duels in landscape: set
+  the angle and the powder, mind the wind, arc over the mountain.
+- **FreeCell**, with the Windows deal numbers; **Mahjong** against three device
+  players with Hong Kong scoring; and **Mahjong Solitaire**.
+- **Tic Tac Toe** against the device at two strengths or pass-and-play.
+- **Hangman**, with twelve lives and your own word lists in
+  **`/Games/hangman/`** -- one word per line, one file per category, named after
+  the file. Lists written by hand are the expected case: blank lines, Windows
+  line endings, mixed case and duplicates are all handled. A word with a
+  character no key can guess is skipped rather than silently shortened, and an
+  empty or missing folder falls back to a built-in list and says so on screen.
+
+**Wallpaper Finder** is its other app: a random e-ink wallpaper from a few free
+sites you choose, saved for the sleep screen. From CrossNext come **2048**,
+**Othello** and **The Intercept**, and the **Flashcards**, **Reading Quest** and
+**PET** apps.
+
+## The whole shelf
+
+Every game and app on the shelf, so you can see what the firmware does without
+leaving this page. Most come from CrossPlay and are here unchanged; the ones
+CrossRetro added are marked **CrossRetro** or **CrossNext** in the last column.
+On the X4 the Game Boy and Apple II are left out.
 
 ### Games
 
-|                  |                                                                              |
-| ---------------- | ---------------------------------------------------------------------------- |
-| **Chess**        | A full engine on the device, or a board between two of them.                 |
-| **Battleship**   | Lay out a fleet, then hunt someone else's.                                   |
-| **Connections**  | The daily word grid, with an archive of past boards.                         |
-| **Solitaire**    | Klondike, turned sideways because that is the shape of a tableau.            |
-| **Hearts**       | Duck the tricks. Every heart costs one and the queen of spades costs 13.     |
-| **D&Diagrams**   | A nonogram whose clues are a dungeon. 64 of them.                            |
-| **Insider**      | A party game for a table and one device.                                     |
-| **Jaipur**       | The two-player trading game, solo or nearby.                                 |
-| **Murdle**       | A logic grid built through the solver, so you never have to guess.           |
-| **Checkers**     | English draughts, where taking is compulsory and the board says so.          |
-| **Connect Four** | Drop a disc, get four in a line. Seven columns, one tap each.                |
-| **Yahtzee**      | Thirteen boxes, three rolls a turn, and the Joker rules in full.             |
-| **Knucklebones** | Cult of the Lamb's dice game. Matching dice multiply; yours destroy theirs.  |
-| **Minesweeper**  | Tap to dig, hold to flag, tap a finished number to chord its neighbours.     |
-| **Sudoku**       | Generated on the device and graded by the technique it needs, not the clues. |
-| **Picross**     | Fill the grid from the clues and a picture appears. Wrong fills lock in.     |
-| **Sea Salt**     | Sea Salt & Paper: collect duos, bet on STOP or LAST CHANCE.                  |
-| **Forehead**     | Screen against your forehead, the room shouts clues, sixty seconds.          |
-| **Trivia**       | 50,000 questions off 42 years of Jeopardy. Read them out, or play alone.     |
-| **Wavelength**   | A hidden point on a spectrum, one clue, and the whole table arguing.         |
-| **Go**           | 9x9, 13x13 or 19x19, against the device or someone next to you. It counts.   |
-| **Hex**          | Join your two edges before they join theirs. No captures, and no draws.      |
-| **Wordle**       | Six guesses for the day's word, with every past day in an archive.           |
-| **Tic Tac Toe**  | Against the device at two strengths, or two of you passing it across.        |
-| **Hangman**      | Twelve lives and a word, from your own lists on the card or the built-in one.|
-| **Game Boy**     | Your own .gb and .gbc dumps from `/Games/GB/`, saves beside them.            |
-| **Apple II**     | Apple II+ disk images from `/Games/Apple2/`, with your own ROMs.             |
-| **2048**         | Slide the tiles, merge the pairs, by swipe or by arrow.                      |
-| **Othello**      | Flip the line you outflank, against the device at two strengths.             |
-| **The Intercept** | inkle's short interrogation story: what you say decides how it ends.       |
-| **Mahjong**      | Four sets and a pair, against three device players. Hong Kong scoring.       |
-| **Mahjong Solitaire** | Match free pairs off a stacked layout. Every deal can be cleared.       |
-| **FreeCell**     | The Windows patience, with its numbered deals: deal 1 is deal 1.             |
-| **Train Tracks** | Connect the two stations with a single continuous set of train tracks that matches every edge count. |
-| **Artillery** | A turn-based cannon duel: set angle and powder, mind the wind, and take three hits to topple the enemy castle. |
-| **Ballerburg** | Arc over the central mountain and break the enemy castle: hit the king or powder magazine, or knock out both cannons. |
-| **Shogi**        | Japanese chess, 9x9: captured pieces join your side. Three levels, or two players. |
-| **Mancala**      | Sow the seeds round the board and fill your store. Three levels, or two players. |
-| **Text Adventure** | Infocom-style Z-machine stories from `/Games/ZMachine/`: .z3, .z5, .z8 and .dat, with saves beside them. |
+|                  |                                                                              | From |
+| ---------------- | ---------------------------------------------------------------------------- | --- |
+| **Chess**        | A full engine on the device, or a board between two of them.                 | CrossPlay |
+| **Battleship**   | Lay out a fleet, then hunt someone else's.                                   | CrossPlay |
+| **Connections**  | The daily word grid, with an archive of past boards.                         | CrossPlay |
+| **Solitaire**    | Klondike, turned sideways because that is the shape of a tableau.            | CrossPlay |
+| **Hearts**       | Duck the tricks. Every heart costs one and the queen of spades costs 13.     | CrossPlay |
+| **D&Diagrams**   | A nonogram whose clues are a dungeon. 64 of them.                            | CrossPlay |
+| **Insider**      | A party game for a table and one device.                                     | CrossPlay |
+| **Jaipur**       | The two-player trading game, solo or nearby.                                 | CrossPlay |
+| **Murdle**       | A logic grid built through the solver, so you never have to guess.           | CrossPlay |
+| **Checkers**     | English draughts, where taking is compulsory and the board says so.          | CrossPlay |
+| **Connect Four** | Drop a disc, get four in a line. Seven columns, one tap each.                | CrossPlay |
+| **Yahtzee**      | Thirteen boxes, three rolls a turn, and the Joker rules in full.             | CrossPlay |
+| **Knucklebones** | Cult of the Lamb's dice game. Matching dice multiply; yours destroy theirs.  | CrossPlay |
+| **Minesweeper**  | Tap to dig, hold to flag, tap a finished number to chord its neighbours.     | CrossPlay |
+| **Sudoku**       | Generated on the device and graded by the technique it needs, not the clues. | CrossPlay |
+| **Picross**     | Fill the grid from the clues and a picture appears. Wrong fills lock in.     | CrossPlay |
+| **Sea Salt**     | Sea Salt & Paper: collect duos, bet on STOP or LAST CHANCE.                  | CrossPlay |
+| **Forehead**     | Screen against your forehead, the room shouts clues, sixty seconds.          | CrossPlay |
+| **Trivia**       | 50,000 questions off 42 years of Jeopardy. Read them out, or play alone.     | CrossPlay |
+| **Wavelength**   | A hidden point on a spectrum, one clue, and the whole table arguing.         | CrossPlay |
+| **Go**           | 9x9, 13x13 or 19x19, against the device or someone next to you. It counts.   | CrossPlay |
+| **Hex**          | Join your two edges before they join theirs. No captures, and no draws.      | CrossPlay |
+| **Wordle**       | Six guesses for the day's word, with every past day in an archive.           | CrossPlay |
+| **Tic Tac Toe**  | Against the device at two strengths, or two of you passing it across.        | CrossRetro |
+| **Hangman**      | Twelve lives and a word, from your own lists on the card or the built-in one.| CrossRetro |
+| **Game Boy**     | Your own .gb and .gbc dumps from `/Games/GB/`, saves beside them.            | CrossRetro |
+| **Apple II**     | Apple II+ disk images from `/Games/Apple2/`, with your own ROMs.             | CrossRetro |
+| **2048**         | Slide the tiles, merge the pairs, by swipe or by arrow.                      | CrossNext |
+| **Othello**      | Flip the line you outflank, against the device at two strengths.             | CrossNext |
+| **The Intercept** | inkle's short interrogation story: what you say decides how it ends.       | CrossNext |
+| **Mahjong**      | Four sets and a pair, against three device players. Hong Kong scoring.       | CrossRetro |
+| **Mahjong Solitaire** | Match free pairs off a stacked layout. Every deal can be cleared.       | CrossRetro |
+| **FreeCell**     | The Windows patience, with its numbered deals: deal 1 is deal 1.             | CrossRetro |
+| **Train Tracks** | Connect the two stations with a single continuous set of train tracks that matches every edge count. | CrossPlay |
+| **Artillery** | A turn-based cannon duel: set angle and powder, mind the wind, and take three hits to topple the enemy castle. | CrossRetro |
+| **Ballerburg** | Arc over the central mountain and break the enemy castle: hit the king or powder magazine, or knock out both cannons. | CrossRetro |
+| **Shogi**        | Japanese chess, 9x9: captured pieces join your side. Three levels, or two players. | CrossRetro |
+| **Mancala**      | Sow the seeds round the board and fill your store. Three levels, or two players. | CrossRetro |
+| **Text Adventure** | Infocom-style Z-machine stories from `/Games/ZMachine/`: .z3, .z5, .z8 and .dat, with saves beside them. | CrossRetro |
 
 ### Apps
 
-|                 |                                                                          |
-| --------------- | ------------------------------------------------------------------------ |
-| **Study**       | Anki decks with the FSRS scheduler, offline.                             |
-| **Wikipedia**   | A Kiwix ZIM you convert and copy to the card, read like a book, offline.  |
-| **Calculator**  | A calculator with keys the size of a thumb, and the sums you already did. |
-| **Notes**       | Lists you tick with one hand, kept as plain text files on the card.      |
-| **RSS**         | The sites you read, newest first, with their pictures. Feeds are added from a phone; links are sent over Bluetooth to read later. |
-| **Weather**     | Today and the next six days for your city, read only when you open it.   |
-| **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. |
-| **Flashcards**  | Anki and CSV decks imported from the card, reviewed with Study's scheduler. |
-| **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
-| **Pomodoro** | A focus timer: 15, 25 or 60 minutes, or type your own. Counts down inside a ring that empties as time passes, and rings the buzzer where the device has one. |
-| **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
-| **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the PET build (`pio run -e x4pro_pet`), and it needs its art on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). |
-| **Wallpaper Finder** | A random e-ink wallpaper from a few free wallpaper sites you can turn on or off. SAVE keeps it in `/sleep/` for the Custom sleep screen; NEXT shows another. See [docs/apps/wallfind.md](docs/apps/wallfind.md). |
-| **Bible** | SWORD Bible modules you copy to `/Bible/` on the card, read a chapter at a time. Books, chapters and verses as big tiles, so John 3:16 is three taps; it reopens where you stopped, and BIBLES switches translation at the same verse. Nothing is downloaded. See [docs/apps/bible.md](docs/apps/bible.md). |
+|                 |                                                                          | From |
+| --------------- | ------------------------------------------------------------------------ | --- |
+| **Study**       | Anki decks with the FSRS scheduler, offline.                             | CrossPlay |
+| **Wikipedia**   | A Kiwix ZIM you convert and copy to the card, read like a book, offline.  | CrossPlay |
+| **Calculator**  | A calculator with keys the size of a thumb, and the sums you already did. | CrossPlay |
+| **Notes**       | Lists you tick with one hand, kept as plain text files on the card.      | CrossPlay |
+| **RSS**         | The sites you read, newest first, with their pictures. Feeds are added from a phone; links are sent over Bluetooth to read later. | CrossPlay |
+| **Weather**     | Today and the next six days for your city, read only when you open it.   | CrossPlay |
+| **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. | CrossPlay |
+| **Flashcards**  | Anki and CSV decks imported from the card, reviewed with Study's scheduler. | CrossNext |
+| **Reading Quest** | A role-playing campaign you advance by reading. Art and text live on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). | CrossNext |
+| **Pomodoro** | A focus timer: 15, 25 or 60 minutes, or type your own. Counts down inside a ring that empties as time passes, and rings the buzzer where the device has one. | CrossPlay |
+| **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. | CrossPlay |
+| **PET**         | A companion that grows with the minutes you read, with care, games, decorations and past generations. From CrossNext. Only in the pet and both images, and it needs its art on the card; see [Art for Reading Quest and PET](#art-for-reading-quest-and-pet). | CrossNext |
+| **Wallpaper Finder** | A random e-ink wallpaper from a few free wallpaper sites you can turn on or off. SAVE keeps it in `/sleep/` for the Custom sleep screen; NEXT shows another. See [docs/apps/wallfind.md](docs/apps/wallfind.md). | CrossRetro |
+| **Bible** | SWORD Bible modules you copy to `/Bible/` on the card, read a chapter at a time. Books, chapters and verses as big tiles, so John 3:16 is three taps; it reopens where you stopped, and BIBLES switches translation at the same verse. Nothing is downloaded. See [docs/apps/bible.md](docs/apps/bible.md). | CrossRetro |
 
-Reading Quest and PET are two reading companions from CrossNext, and no X4 Pro
-image carries both. There are three: `x4pro` with Reading Quest (what releases
-ship), `x4pro_pet` with PET instead, and `x4pro_plain` with neither. Build one
-with `pio run -e x4pro_pet` (or the other name).
+Reading Quest and PET are two reading companions from CrossNext. Each device
+has four images that differ only in them: quest (Reading Quest), pet (PET),
+plain (neither) and both (both, which on the X4 Pro leaves the Game Boy out to
+make room). [Install it](#install-it) has the table.
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
@@ -390,34 +427,39 @@ short version of one of them:
 
 ## Install it
 
-> **CrossRetro is for the Xteink X4 Pro only.** CrossPlay underneath it also
-> supports the Seeed reTerminal Sticky and the M5Stack PaperMono / Lite, and
-> those builds still compile here, but the Game Boy app, the gamepad and Turbo
-> were written and reasoned about for the X4 Pro. Turbo refuses to arm on any
-> other panel by design.
+> **CrossRetro is for the Xteink X4 Pro and the Xteink X4**, and each has its
+> own images. **The X4 Pro is not the X4:** the X4 Pro is an ESP32-S3 with
+> touch and 8 MB of PSRAM, the X4 an ESP32-C3 with neither, and an image built
+> for one does not run on the other. Pick the files with your device's name in
+> them. The browser installers read the chip off the device before writing
+> anything, and stop with "Nothing was written" on the wrong one.
 >
-> **The X4 Pro is not the X4.** The plain **X4** and the **X3** are ESP32-C3,
-> and writing an S3 image to one of those used to brick it. Install
-> [CrossPoint](https://crosspointreader.com/) on those instead: it is excellent,
-> and it is what this is built on. You do not have to work out which you have --
-> the browser installers read the chip off the device before writing anything,
-> and stop with "Nothing was written" if it is a C3.
+> The X4 edition has never run on a real X4, and the X3 is not supported. The
+> Game Boy app, the gamepad and Turbo are the X4 Pro's alone; Turbo refuses to
+> arm on any other panel by design. CrossPlay underneath also supports the
+> Seeed reTerminal Sticky and the M5Stack PaperMono / Lite, and those builds
+> still compile here, but none of CrossRetro's work has been near them.
 
 **Releases are on [github.com/hakarune/CrossRetro/releases](https://github.com/hakarune/CrossRetro/releases)**,
-alphas for now. Each comes in four images, which differ only in the shelf:
+alphas for now. Each comes in four images per device, which differ only in the
+shelf:
 
-| Image | Carries | App file (browser install, updates) |
-| --- | --- | --- |
-| quest | Reading Quest and the Game Boy | `firmware.bin` |
-| pet | PET and the Game Boy | `firmware-pet.bin` |
-| plain | neither reading companion, with the Game Boy | `firmware-plain.bin` |
-| both | Reading Quest and PET, without the Game Boy | `firmware-both.bin` |
+| Image | Carries | X4 Pro app file | X4 app file |
+| --- | --- | --- | --- |
+| quest | Reading Quest (and the Game Boy on the X4 Pro) | `firmware.bin` | `firmware-x4.bin` |
+| pet | PET (and the Game Boy on the X4 Pro) | `firmware-pet.bin` | `firmware-x4-pet.bin` |
+| plain | neither reading companion (and the Game Boy on the X4 Pro) | `firmware-plain.bin` | `firmware-x4-plain.bin` |
+| both | Reading Quest and PET, without the Game Boy | `firmware-both.bin` | `firmware-x4-both.bin` |
+
+The X4 never has the Game Boy or the Apple II: both need the X4 Pro's PSRAM.
 
 Open [**crosspointreader.com/install**](https://crosspointreader.com/install) in
-Chrome or Edge on a computer, choose **X4 Pro**, then **Advanced options** and
-**Custom .bin**, and pick the image's app file, the `firmware*.bin`. The installer
-refuses a `-full.bin` with "declared size ... does not match file size". Or write the release's
-`crossretro-<version>-x4pro-<image>-full.bin` at `0x0` with esptool
+Chrome or Edge on a computer, choose your device (**X4 Pro** or **X4**), then
+**Advanced options** and **Custom .bin**, and pick the image's app file from the
+table. The installer refuses a `-full.bin` with "declared size ... does not
+match file size". Or write the release's
+`crossretro-<version>-x4pro-<image>-full.bin` (X4 Pro) or
+`crossretro-<version>-x4-<image>-full.bin` (X4) at `0x0` with esptool
 ([docs/install.md](docs/install.md)). A first install over USB is worth doing
 once rather than by OTA, because the partition table only changes on a full
 serial flash. After that, **Settings** finds newer releases and keeps you on
@@ -454,8 +496,9 @@ Confirm exists only on the Sticky, which
 
 ### BOOX Picco (experimental) -- CrossPlay's, not CrossRetro's
 
-> Inherited device support. CrossRetro's own work is X4 Pro only and none of it
-> has been near a Picco; this section is kept because the builds still exist.
+> Inherited device support. CrossRetro's own work is for the X4 Pro and the X4,
+> and none of it has been near a Picco; this section is kept because the builds
+> still exist.
 
 
 The **BOOX Picco** (BOOX Tiles) is an ESP32-S3 with the same 800x480 panel
@@ -559,13 +602,14 @@ Most of the shelf never touches the network. Of the parts that do:
 git clone --recursive https://github.com/hakarune/CrossRetro.git
 cd CrossRetro
 git submodule update --init --recursive   # freeink-sdk, and nothing builds without it
-pio run -e x4pro                          # the firmware (Reading Quest image)
+pio run -e x4pro                          # the X4 Pro firmware (Reading Quest image)
 pio run -e x4pro_pet                      # or x4pro_plain, x4pro_both: the other images
+pio run -e x4_quest                       # the X4 edition (or x4_pet, x4_plain, x4_both)
 pio run -e simulator_x4_pro               # a desktop simulator, SDL2 + a FreeRTOS shim
-./scripts_local/check.sh                  # host tests and both builds
+./scripts_local/check.sh                  # host tests and the device builds
 ```
 
-**You do not have to build to get an image.** GitHub builds all four on every
+**You do not have to build to get an image.** GitHub builds all eight on every
 push to `crossretro/main` (the **CrossRetro build** run on the Actions tab keeps
 them for 14 days), and pushing a tag such as `v1.17.1-alpha.1` publishes them as
 a release. [docs/crossretro/releasing.md](docs/crossretro/releasing.md) covers
@@ -579,8 +623,8 @@ build guide: the toolchain versions, how to read `check.sh`'s verdict, which
 suites run where, and what to do first on a machine that can actually compile.
 
 Always name an environment. A bare `pio run` builds `[env:default]`, which is
-upstream's ESP32-C3 target: the chip the install warning above says not to
-write an S3 image to. [docs/contributing/](docs/contributing/) is the long
+upstream's ESP32-C3 target, not CrossRetro's X4 edition (`x4_quest` and its
+siblings are). [docs/contributing/](docs/contributing/) is the long
 version of all of this -- prerequisites, the clone, the hooks, what CI checks
 and how a branch lands.
 
@@ -613,8 +657,9 @@ are theirs with CrossRetro changes, and 162 of CrossPlay's files were removed
 | **FreeInk SDK** | [freeink.org](https://freeink.org/), the hardware layer under all three |
 
 **Issues and pull requests about the reader and CrossPlay's games belong
-upstream, not here.** CrossRetro's own scope is the Game Boy app, the gamepad,
-Turbo, the games and apps it added, and its privacy changes. If GitHub offers to open a pull request after you push to this fork, it
+upstream, not here.** CrossRetro's own scope is the emulators, the gamepad,
+Turbo, the games and apps it added (the Bible among them), the X4 edition and
+its privacy changes. If GitHub offers to open a pull request after you push to this fork, it
 is proposing to send CrossRetro's commits to CrossPlay -- that is not wanted;
 dismiss it.
 
@@ -662,6 +707,12 @@ Those cores are **Peanut-GB** by Mahyar Koshkouei
 **Walnut-CGB** by Mr. Paul ([Mr-PauI](https://github.com/Mr-PauI), MIT), both
 vendored unmodified. CrossRetro ships no ROMs; the app plays your own dumps from
 `/Games/GB/` on the card.
+
+The Bible app reads [SWORD](https://www.crosswire.org/sword/) modules
+(CrossWire's format) with CrossRetro's own code; its verse-numbering tables are
+generated from [PySword](https://gitlab.com/tgc-dk/pysword)'s (MIT). No Bible
+text is in the firmware: the modules are your own, from CrossWire, eBible.org
+or the Bible app you already use.
 
 The Apple II emulator is CrossRetro's own (GPL-3.0-or-later): the 6502, the
 memory map, the Disk II and the 5x7 text font were written for it, and no

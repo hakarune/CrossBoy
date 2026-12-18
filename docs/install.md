@@ -3,13 +3,25 @@
 > **This is the inherited CrossPlay install guide.** The download links below
 > name `ma-r-s/crossplay` and install CrossPlay, not CrossRetro. CrossRetro's
 > releases are at [github.com/hakarune/CrossRetro/releases](https://github.com/hakarune/CrossRetro/releases),
-> in four images, and the steps below work for them with CrossRetro's file
-> names: write `crossretro-<version>-x4pro-<image>-full.bin` at `0x0` for a first
-> install, or give the browser installer's **X4 Pro -> Advanced options -> Custom .bin**
-> the image's app file (`firmware.bin`, `firmware-pet.bin`, `firmware-plain.bin`
-> or `firmware-both.bin`). [docs/crossretro/releasing.md](crossretro/releasing.md)
-> says which image is which. CrossRetro's own work is the X4 Pro only; the
-> Sticky, PaperMono and Picco instructions below are inherited.
+> in four images for the X4 Pro and four for the X4, and the steps below work
+> for them with CrossRetro's file names.
+>
+> - **X4 Pro** (ESP32-S3): write `crossretro-<version>-x4pro-<image>-full.bin`
+>   at `0x0` with `--chip esp32s3` for a first install, or give the browser
+>   installer's **X4 Pro -> Advanced options -> Custom .bin** the image's app
+>   file (`firmware.bin`, `firmware-pet.bin`, `firmware-plain.bin` or
+>   `firmware-both.bin`).
+> - **X4** (ESP32-C3, the X4 edition, never yet run on a device): write
+>   `crossretro-<version>-x4-<image>-full.bin` at `0x0` with `--chip esp32c3`,
+>   or give the installer's **X4 -> Advanced options -> Custom .bin** the app
+>   file (`firmware-x4.bin`, `firmware-x4-pet.bin`, `firmware-x4-plain.bin` or
+>   `firmware-x4-both.bin`).
+>
+> Where the text below says the plain X4 is not supported, that is
+> CrossPlay's position; CrossRetro's X4 images are built for it.
+> [docs/crossretro/releasing.md](crossretro/releasing.md) says which image is
+> which. The X3 is not supported, and the Sticky, PaperMono and Picco
+> instructions below are inherited.
 
 The README covers the one-click browser install, which is what almost
 everybody wants. This file is the rest: installing by hand, updating a device
