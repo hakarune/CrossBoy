@@ -113,6 +113,7 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/othello/OthelloScreens.cpp \
   ../../src/apps_local/shogi/ShogiCore.cpp \
   ../../src/apps_local/shogi/ShogiScreens.cpp \
+  ../../src/apps_local/mancala/MancalaScreens.cpp \
   ../../src/apps_local/intercept/InterceptCore.cpp \
   ../../src/apps_local/intercept/InterceptStory.cpp \
   ../../src/apps_local/intercept/InterceptScreens.cpp \

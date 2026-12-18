@@ -65,6 +65,7 @@
 #include "knucklebones/KnucklebonesActivity.h"
 #include "mahjong/MahjongActivity.h"
 #include "mahjong/MahjongSolitaireActivity.h"
+#include "mancala/MancalaActivity.h"
 #include "minesweeper/MinesweeperActivity.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
@@ -166,6 +167,7 @@ constexpr shelf::Item kGames[] = {
     // CrossRetro's own. Appended.
     {"ARTILLERY", &icon_artillery_32, &ArtilleryActivity::create},
     {"SHOGI", &icon_shogi_32, &ShogiActivity::create},
+    {"MANCALA", &icon_mancala_32, &MancalaActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

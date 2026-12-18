@@ -284,6 +284,18 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Mancala (2026-12-17)
+
+A new game: **Mancala**, the Kalah rules (six pits a side, four seeds each, a
+store at each end, another go when the last seed lands in your store, and a
+capture from an empty pit of yours). Against the device at EASY, NORMAL or HARD,
+or two players passing it, with the board turned to whoever moves. Each pit
+shows its count as a number and, up to fifteen, as dots, for young players. See
+[docs/apps/mancala.md](../apps/mancala.md). `host-tests/mancala` checks the
+rules, the save, thousands of random games and that each level beats the one
+below; the UI suite checks the layout both ways, the sowing order on screen and
+which pits take taps.
+
 ### Hangman: twelve lives (2026-12-17)
 
 Six wrong guesses ended the game before a young player got going, so

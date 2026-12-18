@@ -525,3 +525,6 @@ wallfind = image
 # SHOGI, 2026-12-16. A shogi piece, the pentagon with the king's mark,
 # hand-spliced into ToyboxIcons.h as icon_shogi_32 (drawn for CrossRetro, no
 # SVG source).
+
+# MANCALA, 2026-12-17. A board with its two stores and six pits, hand-spliced
+# into ToyboxIcons.h as icon_mancala_32 (drawn for CrossRetro, no SVG source).

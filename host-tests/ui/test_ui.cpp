@@ -30,7 +30,6 @@
 #include "../../src/apps_local/dungeon/DungeonScreens.h"
 #include "../../src/apps_local/forehead/ForeheadScreens.h"
 #include "../../src/apps_local/game2048/Game2048Screens.h"
-#include "../../src/apps_local/ui/ToyboxPageBar.h"
 #include "../../src/apps_local/gameboy/GameBoyScreens.h"
 #include "../../src/apps_local/go/GoScreens.h"
 #include "../../src/apps_local/hangman/HangmanScreens.h"
@@ -43,12 +42,12 @@
 #include "../../src/apps_local/jaipur/JaipurScreens.h"
 #include "../../src/apps_local/knucklebones/KnucklebonesScreens.h"
 #include "../../src/apps_local/link/LinkScreens.h"
+#include "../../src/apps_local/mancala/MancalaScreens.h"
 #include "../../src/apps_local/minesweeper/MinesweeperScreens.h"
 #include "../../src/apps_local/murdle/MurdleScreens.h"
 #include "../../src/apps_local/murdle/MurdleText.h"
 #include "../../src/apps_local/notes/NotesScreens.h"
 #include "../../src/apps_local/othello/OthelloScreens.h"
-#include "../../src/apps_local/shogi/ShogiScreens.h"
 #include "../../src/apps_local/picross/PicrossScreens.h"
 #include "../../src/apps_local/player/PlayerAvatar.h"
 #include "../../src/apps_local/player/PlayerScreen.h"
@@ -56,6 +55,7 @@
 #include "../../src/apps_local/readingstats/ReadingStatsTitles.h"
 #include "../../src/apps_local/rss/RssScreens.h"
 #include "../../src/apps_local/seasalt/SeaSaltScreens.h"
+#include "../../src/apps_local/shogi/ShogiScreens.h"
 #include "../../src/apps_local/solitaire/SolitaireScreens.h"
 #include "../../src/apps_local/study/StudyScreens.h"
 #include "../../src/apps_local/sudoku/SudokuScreens.h"
@@ -67,6 +67,7 @@
 #include "../../src/apps_local/ui/ToyboxFormat.h"
 #include "../../src/apps_local/ui/ToyboxIcons.h"
 #include "../../src/apps_local/ui/ToyboxInk.h"
+#include "../../src/apps_local/ui/ToyboxPageBar.h"
 #include "../../src/apps_local/ui/ToyboxText.h"
 #include "../../src/apps_local/ui/ToyboxWrappedText.h"
 #include "../../src/apps_local/wavelength/WavelengthScreens.h"
@@ -19476,6 +19477,209 @@ void shogiHeadlineIsFromThePlayersSide() {
   CHECK(std::strcmp(shogiui::headline(state, true), "A DRAW") == 0);
 }
 
+// --- Mancala ----------------------------------------------------------------
+
+bool mancalaInside(const fui::Rect& inner, const fui::Rect& outer) {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.right() <= outer.right() && inner.bottom() <= outer.bottom();
+}
+
+bool mancalaApart(const fui::Rect& a, const fui::Rect& b) {
+  return !(a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom());
+}
+
+// Whether two holes touch along the board's path: next to each other with only
+// the gap between, in a row or a column.
+bool mancalaNeighbours(const fui::Rect& a, const fui::Rect& b) {
+  const int gapX = a.right() <= b.x ? b.x - a.right() : (b.right() <= a.x ? a.x - b.right() : -1);
+  const int gapY = a.bottom() <= b.y ? b.y - a.bottom() : (b.bottom() <= a.y ? a.y - b.bottom() : -1);
+  const bool overlapX = a.x < b.right() && b.x < a.right();
+  const bool overlapY = a.y < b.bottom() && b.y < a.bottom();
+  return (overlapX && gapY >= 0 && gapY <= 12) || (overlapY && gapX >= 0 && gapX <= 12);
+}
+
+void mancalaEveryScreenHasItsChevron() {
+  mancala::State state;
+  mancala::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  const mancalaui::View views[] = {mancalaui::View::Menu, mancalaui::View::Board, mancalaui::View::HowTo,
+                                   mancalaui::View::Result};
+  for (const auto& ctx : devices) {
+    for (const auto view : views) {
+      for (int page = 0; page < (view == mancalaui::View::HowTo ? mancalaui::kHowToPages : 1); ++page) {
+        Rendered out;
+        mancalaui::Model model;
+        model.state = &state;
+        model.view = view;
+        model.howToPage = page;
+        model.awaitingTap = view == mancalaui::View::Board;
+        buildOn<mancalaui::Model, mancalaui::build>(out, ctx, model);
+        CHECK(chevronRoutes(out, mancalaui::ActionBack));
+        CHECK(!out.interactions.overflowed());
+      }
+    }
+  }
+}
+
+// Fourteen holes, each on its own ground inside the board, the board clear of
+// the pill, and pits big enough for a small finger.
+void mancalaTheBoardFitsBothWays() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    const mancalaui::Layout l = mancalaui::layoutFor(ctx);
+    const fui::Rect screenRect = fui::makeRect(0, 0, ctx.width, ctx.height);
+    CHECK(mancalaInside(l.board, screenRect) && mancalaInside(l.bar, screenRect));
+    CHECK(mancalaApart(l.board, l.bar));
+    CHECK(l.board.y >= toybox::kBodyTop);
+    for (const uint8_t viewer : {uint8_t{0}, uint8_t{1}}) {
+      for (int a = 0; a < mancala::kHoles; ++a) {
+        const fui::Rect ra = mancalaui::holeRect(l.board, a, viewer);
+        CHECK(mancalaInside(ra, l.board));
+        if (!mancala::isStore(a)) CHECK(ra.width >= 60 && ra.height >= 56);
+        for (int b = a + 1; b < mancala::kHoles; ++b) CHECK(mancalaApart(ra, mancalaui::holeRect(l.board, b, viewer)));
+      }
+    }
+  }
+}
+
+// The holes follow each other round the board in sowing order, and the
+// player's store is the one nearest them: the bottom, or the right.
+void mancalaTheSeedsGoRoundInOrder() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    const fui::Rect board = mancalaui::layoutFor(ctx).board;
+    for (const uint8_t viewer : {uint8_t{0}, uint8_t{1}}) {
+      for (int hole = 0; hole < mancala::kHoles; ++hole) {
+        const int next = (hole + 1) % mancala::kHoles;
+        CHECK(mancalaNeighbours(mancalaui::holeRect(board, hole, viewer), mancalaui::holeRect(board, next, viewer)));
+      }
+      const fui::Rect mine = mancalaui::holeRect(board, mancala::storeOf(viewer), viewer);
+      const fui::Rect theirs = mancalaui::holeRect(board, mancala::storeOf(mancala::other(viewer)), viewer);
+      if (ctx.height > ctx.width) {
+        CHECK(mine.y > theirs.y);
+      } else {
+        CHECK(mine.x > theirs.x);
+      }
+    }
+  }
+}
+
+// On your turn your pits with seeds take taps, and the tap lands on the pit
+// drawn there; empty pits, their pits and the device's turn take nothing.
+void mancalaOnlyYourFullPitsAreTappable() {
+  mancala::State state;
+  mancala::start(state.game);
+  state.game.holes[2] = 0;
+  state.game.holes[mancala::storeOf(0)] = 4;
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    Rendered out;
+    mancalaui::Model model;
+    model.state = &state;
+    model.view = mancalaui::View::Board;
+    model.viewer = 0;
+    model.awaitingTap = true;
+    buildOn<mancalaui::Model, mancalaui::build>(out, ctx, model);
+    const fui::Rect board = mancalaui::layoutFor(ctx).board;
+    int pits = 0;
+    for (size_t i = 0; i < out.interactions.count(); ++i) {
+      const auto& hit = out.interactions.data()[i];
+      if (hit.action != mancalaui::ActionPit) continue;
+      ++pits;
+      CHECK(hit.value >= 0 && hit.value < mancala::kPits && hit.value != 2);
+      const fui::Rect drawn = mancalaui::holeRect(board, hit.value, 0);
+      CHECK(out.tap(drawn.x + drawn.width / 2, drawn.y + drawn.height / 2).value == hit.value);
+    }
+    CHECK(pits == 5);
+    CHECK(drewText(out, "YOUR TURN: TAP A PIT"));
+    CHECK(drewText(out, "YOU") && drewText(out, "DEVICE"));
+
+    Rendered waiting;
+    model.awaitingTap = false;
+    buildOn<mancalaui::Model, mancalaui::build>(waiting, ctx, model);
+    CHECK(!waiting.has(mancalaui::ActionPit));
+    CHECK(drewText(waiting, "THINKING"));
+  }
+}
+
+void mancalaTheStatusSaysWhatHappened() {
+  mancala::State state;
+  mancala::start(state.game);
+  mancalaui::Model model;
+  model.state = &state;
+  model.view = mancalaui::View::Board;
+  model.awaitingTap = true;
+  char buffer[48];
+  CHECK(std::strcmp(mancalaui::statusLabel(model, buffer, sizeof(buffer)), "YOUR TURN: TAP A PIT") == 0);
+  mancala::play(state.game, 2);  // ends in the store
+  CHECK(std::strcmp(mancalaui::statusLabel(model, buffer, sizeof(buffer)), "GO AGAIN!") == 0);
+  state.game.lastEvent = mancala::Event::Capture;
+  state.game.lastMover = 1;
+  state.game.lastTaken = 5;
+  CHECK(std::strcmp(mancalaui::statusLabel(model, buffer, sizeof(buffer)), "THE DEVICE TOOK 5. YOUR TURN") == 0);
+  state.twoPlayers = true;
+  state.game.turn = 1;
+  state.game.lastEvent = mancala::Event::None;
+  CHECK(std::strcmp(mancalaui::statusLabel(model, buffer, sizeof(buffer)), "PLAYER 2: TAP A PIT") == 0);
+  // Every status fits the pill without being cut.
+  const char* labels[] = {"THE DEVICE TOOK 13. YOUR TURN", "YOU TOOK 13! THINKING", "P1 TOOK 13. PLAYER 2",
+                          "PLAYER 1, GO AGAIN!", "THE DEVICE GOES AGAIN"};
+  for (const char* label : labels) CHECK(std::strlen(label) < sizeof(buffer));
+}
+
+void mancalaPitsShowTheirCount() {
+  mancala::State state;
+  mancala::start(state.game);
+  state.game.holes[0] = 15;
+  state.game.holes[1] = 0;
+  state.game.holes[2] = 0;
+  state.game.holes[3] = 1;
+  state.game.holes[4] = 4;
+  state.game.holes[5] = 4;
+  state.game.holes[mancala::storeOf(0)] = 0;
+  CHECK(mancala::plausible(state.game));
+  Rendered out;
+  mancalaui::Model model;
+  model.state = &state;
+  model.view = mancalaui::View::Board;
+  model.awaitingTap = true;
+  buildOn<mancalaui::Model, mancalaui::build>(out, device(), model);
+  CHECK(drewText(out, "15") && drewText(out, "0") && drewText(out, "1") && drewText(out, "4"));
+}
+
+void mancalaMenuRowsGoWhereTheySay() {
+  mancala::State state;
+  mancala::start(state.game);
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    Rendered out;
+    mancalaui::Model model;
+    model.state = &state;
+    buildOn<mancalaui::Model, mancalaui::build>(out, ctx, model);
+    int rows = 0;
+    for (size_t i = 0; i < out.interactions.count(); ++i) {
+      const auto& hit = out.interactions.data()[i];
+      if (hit.action != mancalaui::ActionMenuRow) continue;
+      CHECK(out.tap(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2).value == hit.value);
+      ++rows;
+    }
+    CHECK(rows == static_cast<int>(mancalaui::MenuRow::Count));
+  }
+}
+
+void mancalaHeadlineIsFromThePlayersSide() {
+  mancala::State state;
+  mancala::start(state.game);
+  state.game.outcome = mancala::Outcome::Side1Wins;
+  state.human = 1;
+  CHECK(std::strcmp(mancalaui::headline(state), "YOU WIN") == 0);
+  state.human = 0;
+  CHECK(std::strcmp(mancalaui::headline(state), "THE DEVICE WINS") == 0);
+  state.twoPlayers = true;
+  CHECK(std::strcmp(mancalaui::headline(state), "PLAYER 2 WINS") == 0);
+  state.game.outcome = mancala::Outcome::Draw;
+  CHECK(std::strcmp(mancalaui::headline(state), "A DRAW") == 0);
+}
+
 }  // namespace crossnexttest
 #include "flashcards_ui.inc"
 #include "freecell_ui.inc"
@@ -19670,7 +19874,6 @@ void theCardFollowsTheSelection() {
 
 }  // namespace homestylestest
 
-
 // --- Artillery -------------------------------------------------------------
 //
 // The cannon duel is landscape on both X4 panels. These renders cover all four
@@ -19803,8 +20006,8 @@ void artilleryScreens() {
       model.game = &game;
       artilleryui::buildBoard(screen, model);
     }
-    for (const char* label : {"YOUR TURN", "ANGLE 45", "POWDER 60", "WIND", "ANGLE -", "ANGLE +", "POWDER -",
-                              "POWDER +", "FIRE"}) {
+    for (const char* label :
+         {"YOUR TURN", "ANGLE 45", "POWDER 60", "WIND", "ANGLE -", "ANGLE +", "POWDER -", "POWDER +", "FIRE"}) {
       CHECK(drewLabelWhole(sized, label));
     }
     CHECK(bandRectOf(board.target).height == artilleryui::kHeaderBand);
@@ -20354,6 +20557,14 @@ int main() {
   crossnexttest::shogiPromotionAsksBothWays();
   crossnexttest::shogiMenuRowsGoWhereTheySay();
   crossnexttest::shogiHeadlineIsFromThePlayersSide();
+  crossnexttest::mancalaEveryScreenHasItsChevron();
+  crossnexttest::mancalaTheBoardFitsBothWays();
+  crossnexttest::mancalaTheSeedsGoRoundInOrder();
+  crossnexttest::mancalaOnlyYourFullPitsAreTappable();
+  crossnexttest::mancalaTheStatusSaysWhatHappened();
+  crossnexttest::mancalaPitsShowTheirCount();
+  crossnexttest::mancalaMenuRowsGoWhereTheySay();
+  crossnexttest::mancalaHeadlineIsFromThePlayersSide();
   crossnexttest::interceptEveryScreenHasItsChevron();
   crossnexttest::interceptChoicesCarryTheirIndex();
 
