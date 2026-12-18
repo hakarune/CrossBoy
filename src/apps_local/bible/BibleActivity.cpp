@@ -27,7 +27,6 @@ constexpr char kPlacePath[] = "/.crosspoint/bible.txt";
 // the one the instructions name.
 const char* const kRoots[] = {"/Bible", "/sword"};
 constexpr size_t kMaxConfBytes = 64 * 1024;
-constexpr size_t kInputBytes = 2048;
 constexpr size_t kOutputBytes = 1024;
 
 // The card and the decompressor, for BibleModule. Keeps the last file open,
@@ -46,44 +45,32 @@ class DeviceIo final : public b::BibleIo {
     return static_cast<int>(done);
   }
 
-  bool inflate(const char* path, const uint32_t offset, const uint32_t length, const Sink sink,
-               void* context) override {
-    if (!open(path) || !file.seekSet(offset)) return false;
-    auto input = makeUniqueNoThrow<uint8_t[]>(kInputBytes);
+  // The compressed bytes come from BibleModule (read through readAt and, for
+  // a locked module, deciphered), so this is only the streaming inflater: its
+  // 32 KB window and a small output buffer.
+  bool inflate(const Fill fill, void* fillContext, const Sink sink, void* sinkContext) override {
     auto output = makeUniqueNoThrow<uint8_t[]>(kOutputBytes);
-    if (!input || !output) return false;
-    Source source{&file, length, input.get()};
+    if (!output) return false;
     InflateStream stream;
     if (!stream.init(true)) return false;
     stream.setZlibWrapped();
-    stream.setFill(&fill, &source);
+    stream.setFill(fill, fillContext);
+    bool ok = true;
     for (;;) {
       size_t produced = 0;
       const InflateStream::Status status = stream.readAtMost(output.get(), kOutputBytes, &produced);
-      if (status == InflateStream::Status::Error) return false;
-      if (produced > 0 && !sink(context, output.get(), produced)) return true;
-      if (status == InflateStream::Status::Done) return true;
+      if (status == InflateStream::Status::Error) {
+        ok = false;
+        break;
+      }
+      if (produced > 0 && !sink(sinkContext, output.get(), produced)) break;
+      if (status == InflateStream::Status::Done) break;
     }
+    stream.deinit();
+    return ok;
   }
 
  private:
-  struct Source {
-    HalFile* file;
-    uint32_t remaining;
-    uint8_t* buffer;
-  };
-
-  static size_t fill(void* context, const uint8_t** data) {
-    auto* s = static_cast<Source*>(context);
-    if (s->remaining == 0) return 0;
-    const size_t want = s->remaining < kInputBytes ? s->remaining : kInputBytes;
-    const int n = s->file->read(s->buffer, want);
-    if (n <= 0) return 0;
-    s->remaining -= static_cast<uint32_t>(n);
-    *data = s->buffer;
-    return static_cast<size_t>(n);
-  }
-
   bool open(const char* path) {
     if (file && openPath == path) return true;
     if (file) file.close();
@@ -136,6 +123,7 @@ void BibleActivity::scanLibrary() {
       module.folder = std::string(root) + "/" + module.conf.dataPath;
       if (module.folder.back() != '/') module.folder.push_back('/');
       module.problem = b::unsupportedReason(module.conf);
+      module.canon = module.problem == nullptr ? b::canonOf(module.conf) : &b::kjv();
       if (module.problem == nullptr && !Storage.exists(module.folder.substr(0, module.folder.size() - 1).c_str())) {
         module.problem = "ITS modules FOLDER IS MISSING";
       }
@@ -164,7 +152,7 @@ void BibleActivity::loadPlace() {
       p.book = static_cast<uint8_t>(bk);
       p.chapter = static_cast<uint8_t>(ch);
       p.verse = static_cast<uint8_t>(vs);
-      if (b::valid(p)) place = p;
+      if (p.book < b::kCatalogBooks) place = p;  // made exact by the Bible it opens in
     }
   }
   while (!savedModule.empty() && (savedModule.back() == '\r' || savedModule.back() == ' ')) savedModule.pop_back();
@@ -207,16 +195,19 @@ void BibleActivity::onExit() {
   Activity::onExit();
 }
 
-bool BibleActivity::openChapter(const int module, const b::Place& at, const bool atEnd) {
+bool BibleActivity::openChapter(const int module, const b::Place& wanted, const bool atEnd) {
   if (module < 0 || module >= static_cast<int>(modules.size())) return false;
   const Module& m = modules[static_cast<size_t>(module)];
   if (m.problem != nullptr) {
     showNotice(m.conf.name.c_str(), m.problem);
     return false;
   }
-  b::RawChapter raw;
+  // The same place where this Bible has it, else the nearest it does.
+  b::Place at = wanted;
+  const bool moved = !b::nearest(*m.canon, at);
+  b::ChapterWords words(b::versesIn(*m.canon, at.book, at.chapter), m.conf.markup, m.conf.encoding);
   DeviceIo io;
-  const b::LoadError error = b::loadChapter(io, m.conf, m.folder, at.book, at.chapter, raw);
+  const b::LoadError error = b::loadChapter(io, m.conf, m.folder, at.book, at.chapter, &b::ChapterWords::add, &words);
   if (error != b::LoadError::None) {
     LOG_ERR("BIBLE", "%s %s %d: error %d", m.conf.name.c_str(), b::kBooks[at.book].osis, at.chapter,
             static_cast<int>(error));
@@ -226,11 +217,23 @@ bool BibleActivity::openChapter(const int module, const b::Place& at, const bool
                                         : "THIS CHAPTER COULD NOT BE READ. THE MODULE MAY BE DAMAGED.");
     return false;
   }
-  b::ChapterDoc next = b::layoutChapter(raw, m.conf.markup, m.conf.encoding);
+  b::ChapterDoc next = b::layoutChapter(words);
+  words.entries.clear();
+  words.entries.shrink_to_fit();
+  if (next.versesWithText == 0) next.text = "THIS BIBLE DOES NOT HAVE THIS CHAPTER.";
+  if (moved && wanted.book < b::kCatalogBooks) {
+    // Say so, above the chapter, rather than open somewhere else silently.
+    const std::string note = !b::hasBook(*m.canon, wanted.book)
+                                 ? std::string("(") + m.conf.name + " HAS NO " + b::kBooks[wanted.book].name + ")\n"
+                                 : std::string("(") + m.conf.name + " HAS NO " + b::kBooks[wanted.book].name + " " +
+                                       std::to_string(wanted.chapter) + ":" + std::to_string(wanted.verse) + ")\n";
+    const uint32_t shift = static_cast<uint32_t>(note.size());
+    next.text.insert(0, note);
+    for (uint32_t& start : next.verseStart) start += shift;
+  }
   {
     RenderLock lock;
     doc = std::move(next);
-    if (doc.versesWithText == 0) doc.text = "THIS BIBLE DOES NOT HAVE THIS CHAPTER.";
     current = module;
     place = at;
     chapterOpen = true;
@@ -274,7 +277,7 @@ void BibleActivity::goBack() {
       return;
     case bibleui::View::Verses:
       gridPage = 0;
-      goTo(b::kBooks[browse.book].chapters == 1 ? bibleui::View::Books : bibleui::View::Chapters);
+      goTo(b::chaptersIn(canon(), browse.book) == 1 ? bibleui::View::Books : bibleui::View::Chapters);
       return;
   }
 }
@@ -297,7 +300,7 @@ void BibleActivity::pageNext() {
     return;
   }
   b::Place next = place;
-  if (b::nextChapter(next)) openChapter(current, next, false);
+  if (b::nextChapter(canon(), next)) openChapter(current, next, false);
 }
 
 void BibleActivity::pagePrev() {
@@ -309,7 +312,7 @@ void BibleActivity::pagePrev() {
     return;
   }
   b::Place previous = place;
-  if (b::previousChapter(previous)) openChapter(current, previous, true);
+  if (b::previousChapter(canon(), previous)) openChapter(current, previous, true);
 }
 
 void BibleActivity::tapModule(const int index) {
@@ -321,12 +324,12 @@ void BibleActivity::tapModule(const int index) {
 }
 
 void BibleActivity::tapBook(const int book) {
-  if (book < 0 || book >= b::kBookCount) return;
+  if (book < 0 || !b::hasBook(canon(), book)) return;
   browse.book = static_cast<uint8_t>(book);
   browse.chapter = 1;
   browse.verse = 0;  // none marked yet
   gridPage = 0;
-  goTo(b::kBooks[book].chapters == 1 ? bibleui::View::Verses : bibleui::View::Chapters);
+  goTo(b::chaptersIn(canon(), book) == 1 ? bibleui::View::Verses : bibleui::View::Chapters);
 }
 
 void BibleActivity::tapTile(const int value) {
@@ -336,7 +339,7 @@ void BibleActivity::tapTile(const int value) {
       tapBook(value);
       return;
     case bibleui::View::Chapters:
-      if (value >= 1 && value <= b::kBooks[browse.book].chapters) {
+      if (value >= 1 && value <= b::chaptersIn(canon(), browse.book)) {
         browse.chapter = static_cast<uint8_t>(value);
         browse.verse = 0;
         gridPage = 0;
@@ -344,7 +347,7 @@ void BibleActivity::tapTile(const int value) {
       }
       return;
     case bibleui::View::Verses:
-      if (value >= 1 && value <= b::versesIn(browse.book, browse.chapter) && current >= 0) {
+      if (value >= 1 && value <= b::versesIn(canon(), browse.book, browse.chapter) && current >= 0) {
         b::Place at = browse;
         at.verse = static_cast<uint8_t>(value);
         openChapter(current, at, false);
@@ -407,7 +410,7 @@ void BibleActivity::loop() {
     case bibleui::ActionGoTo:
       if (chapterOpen) place.verse = static_cast<uint8_t>(topVerse());
       browse = place;
-      testament = b::testamentOf(place.book);
+      testament = bibleui::tabOf(place.book);
       goTo(bibleui::View::Books);
       return;
     case bibleui::ActionBibles:
@@ -455,6 +458,7 @@ void BibleActivity::render(RenderLock&&) {
   bibleui::Model model;
   model.view = view;
   model.place = view == bibleui::View::Reader ? place : browse;
+  model.canon = &canon();
   model.libraryPage = libraryPage;
   model.testament = testament;
   model.gridPage = gridPage;
@@ -505,9 +509,9 @@ void BibleActivity::render(RenderLock&&) {
     model.wrap = &wrap;
     model.topLine = topLine;
     b::Place probe = place;
-    model.canPrev = topLine > 0 || b::previousChapter(probe);
+    model.canPrev = topLine > 0 || b::previousChapter(canon(), probe);
     probe = place;
-    model.canNext = topLine + visibleLines < lineCount || b::nextChapter(probe);
+    model.canNext = topLine + visibleLines < lineCount || b::nextChapter(canon(), probe);
   }
   if (view == bibleui::View::Books || view == bibleui::View::Chapters || view == bibleui::View::Verses) {
     lastGrid = bibleui::gridFor(device, model);

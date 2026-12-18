@@ -106,7 +106,8 @@ void drawGrid(toybox::Screen& screen, const Grid& grid, const int currentValue, 
   for (int i = 0; i < grid.count; ++i) {
     char number[12];
     std::snprintf(number, sizeof(number), "%d", grid.first + i);
-    drawTile(screen, tileRect(grid, i), labels != nullptr ? labels[i] : number, grid.first + i == currentValue);
+    const int value = grid.books ? grid.values[i] : grid.first + i;
+    drawTile(screen, tileRect(grid, i), labels != nullptr ? labels[i] : number, value == currentValue);
   }
   if (grid.count > 0) screen.frame().hit(grid.area, ActionGrid, 0);
 }
@@ -182,22 +183,37 @@ void buildBooks(toybox::Screen& screen, const Model& model) {
   toybox::backChrome(screen, "BOOKS", ActionBack);
   const fui::DeviceContext& device = screen.device();
   const int16_t usable = static_cast<int16_t>(device.width - 2 * toybox::kMargin);
-  const int16_t half = static_cast<int16_t>((usable - toybox::kGutter) / 2);
   const int16_t top = static_cast<int16_t>(toybox::kBodyTop);
-  tab(screen, fui::makeRect(toybox::kMargin, top, half, kTabHeight), "OLD TESTAMENT", 0, model.testament == 0);
-  tab(screen,
-      fui::makeRect(static_cast<int16_t>(toybox::kMargin + half + toybox::kGutter), top,
-                    static_cast<int16_t>(usable - half - toybox::kGutter), kTabHeight),
-      "NEW TESTAMENT", 1, model.testament == 1);
+  const b::Canon& canon = *model.canon;
+  uint8_t scratch[b::kCatalogBooks];
+  int tabs[kBookTabs];
+  int tabCount = 0;
+  for (int t = 0; t < kBookTabs; ++t) {
+    if (booksOnTab(canon, t, scratch) > 0) tabs[tabCount++] = t;
+  }
+  const int current = shownTab(canon, model.testament);
+  // Two tabs have room for their full names; three share it.
+  const char* const longNames[kBookTabs] = {"OLD TESTAMENT", "NEW TESTAMENT", "MORE BOOKS"};
+  const char* const shortNames[kBookTabs] = {"OLD", "NEW", "MORE BOOKS"};
+  const int16_t width =
+      static_cast<int16_t>((usable - (tabCount - 1) * toybox::kGutter) / (tabCount > 0 ? tabCount : 1));
+  for (int i = 0; i < tabCount; ++i) {
+    const int16_t x = static_cast<int16_t>(toybox::kMargin + i * (width + toybox::kGutter));
+    const int16_t w = i == tabCount - 1 ? static_cast<int16_t>(toybox::kMargin + usable - x) : width;
+    tab(screen, fui::makeRect(x, top, w, kTabHeight), (tabCount > 2 ? shortNames : longNames)[tabs[i]],
+        static_cast<int16_t>(tabs[i]), tabs[i] == current);
+  }
   const Grid grid = gridFor(device, model);
-  const char* labels[b::kBookCount];
-  for (int i = 0; i < grid.count; ++i) labels[i] = b::kBooks[grid.first + i].label;
+  const char* labels[b::kCatalogBooks];
+  for (int i = 0; i < grid.count; ++i) labels[i] = b::kBooks[grid.values[i]].label;
   drawGrid(screen, grid, model.place.book, labels);
 }
 
 void buildNumbers(toybox::Screen& screen, const Model& model, const View view) {
   const b::Place& place = model.place;
-  const int count = view == View::Chapters ? b::kBooks[place.book].chapters : b::versesIn(place.book, place.chapter);
+  const b::Canon& canon = *model.canon;
+  const int count =
+      view == View::Chapters ? b::chaptersIn(canon, place.book) : b::versesIn(canon, place.book, place.chapter);
   if (view == View::Chapters) {
     toybox::backChrome(screen, b::kBooks[place.book].name, ActionBack);
   } else {
@@ -237,12 +253,14 @@ Grid gridFor(const fui::DeviceContext& device, const Model& model) {
   grid.area = gridArea(device, view);
   grid.columns = columnsFor(device, view);
   if (view == View::Books) {
-    grid.first = model.testament == 0 ? 0 : b::kOldTestamentBooks;
-    grid.count = model.testament == 0 ? b::kOldTestamentBooks : b::kBookCount - b::kOldTestamentBooks;
-    grid.rows = (grid.count + grid.columns - 1) / grid.columns;
+    grid.books = true;
+    grid.count = booksOnTab(*model.canon, shownTab(*model.canon, model.testament), grid.values);
+    grid.rows = grid.count > 0 ? (grid.count + grid.columns - 1) / grid.columns : 1;
   } else {
     const b::Place& place = model.place;
-    const int total = view == View::Chapters ? b::kBooks[place.book].chapters : b::versesIn(place.book, place.chapter);
+    const b::Canon& canon = *model.canon;
+    const int total =
+        view == View::Chapters ? b::chaptersIn(canon, place.book) : b::versesIn(canon, place.book, place.chapter);
     const int per = tilesPerPage(device, view);
     const int pages = pagesFor(device, view, total);
     const int page = model.gridPage < 0 ? 0 : (model.gridPage >= pages ? pages - 1 : model.gridPage);
@@ -275,7 +293,30 @@ int tileAt(const Grid& grid, const int x, const int y) {
   if (index >= grid.count) return -1;
   const fui::Rect r = tileRect(grid, index);
   if (x >= r.right() || y >= r.bottom()) return -1;
-  return grid.first + index;
+  return grid.books ? grid.values[index] : grid.first + index;
+}
+
+int tabOf(const int book) {
+  if (book >= b::kStandardBooks) return TabMore;
+  return book < b::kStandardOldTestament ? TabOld : TabNew;
+}
+
+int booksOnTab(const b::Canon& canon, const int tab, uint8_t* out) {
+  int n = 0;
+  for (int i = 0; i < b::bookCount(canon); ++i) {
+    const int book = canon.books[i].book;
+    if (tabOf(book) == tab) out[n++] = static_cast<uint8_t>(book);
+  }
+  return n;
+}
+
+int shownTab(const b::Canon& canon, const int wanted) {
+  uint8_t scratch[b::kCatalogBooks];
+  if (wanted >= 0 && wanted < kBookTabs && booksOnTab(canon, wanted, scratch) > 0) return wanted;
+  for (int t = 0; t < kBookTabs; ++t) {
+    if (booksOnTab(canon, t, scratch) > 0) return t;
+  }
+  return TabOld;
 }
 
 fui::Rect readerBody(const fui::DeviceContext& device) {
@@ -311,7 +352,7 @@ int rowsPerPage(const fui::DeviceContext& device) {
 }
 
 std::string chapterTitle(const bible::Place& place) {
-  if (place.book >= bible::kBookCount) return "BIBLE";
+  if (place.book >= bible::kCatalogBooks) return "BIBLE";
   return std::string(bible::kBooks[place.book].name) + " " + std::to_string(place.chapter);
 }
 

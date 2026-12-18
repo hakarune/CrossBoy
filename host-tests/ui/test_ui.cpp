@@ -19737,9 +19737,9 @@ void bibleEveryBookIsOneTap() {
       model.testament = t;
       buildOn<bibleui::Model, bibleui::build>(out, ctx, model);
       const bibleui::Grid grid = bibleui::gridFor(ctx, model);
-      const int first = t == 0 ? 0 : bible::kOldTestamentBooks;
-      const int count = t == 0 ? bible::kOldTestamentBooks : bible::kBookCount - bible::kOldTestamentBooks;
-      CHECK(grid.count == count && grid.first == first);
+      const int first = t == 0 ? 0 : bible::kStandardOldTestament;
+      const int count = t == 0 ? bible::kStandardOldTestament : bible::kStandardBooks - bible::kStandardOldTestament;
+      CHECK(grid.count == count && grid.values[0] == first);
       CHECK(insidePanel(grid.area, ctx));
       for (int i = 0; i < grid.count; ++i) {
         const fui::Rect r = bibleui::tileRect(grid, i);
@@ -19756,6 +19756,58 @@ void bibleEveryBookIsOneTap() {
       CHECK(bibleValues(out, bibleui::ActionTestament).size() == 2);
     }
   }
+}
+
+// Every versification's books, on their tabs: three tabs for a Bible with the
+// Apocrypha, one for an Old Testament alone, every book one tap and fitting.
+void bibleEveryVersificationsBooks() {
+  const fui::DeviceContext devices[] = {device(), landscapeDevice()};
+  for (const auto& ctx : devices) {
+    for (const bible::Canon& canon : bible::kCanons) {
+      int onTabs = 0;
+      int tabsShown = 0;
+      for (int t = 0; t < bibleui::kBookTabs; ++t) {
+        uint8_t books[bible::kCatalogBooks];
+        if (bibleui::booksOnTab(canon, t, books) == 0) continue;
+        ++tabsShown;
+        Rendered out;
+        bibleui::Model model = bibleModel(bibleui::View::Books);
+        model.canon = &canon;
+        model.testament = t;
+        buildOn<bibleui::Model, bibleui::build>(out, ctx, model);
+        CHECK(!out.interactions.overflowed());
+        const bibleui::Grid grid = bibleui::gridFor(ctx, model);
+        onTabs += grid.count;
+        for (int i = 0; i < grid.count; ++i) {
+          const fui::Rect r = bibleui::tileRect(grid, i);
+          CHECK(insidePanel(r, ctx) && r.height >= 44 && r.width >= 44);
+          CHECK(bibleui::tileAt(grid, r.x + r.width / 2, r.y + r.height / 2) == grid.values[i]);
+          CHECK(bible::hasBook(canon, grid.values[i]));
+          CHECK(drewLabelWhole(out, bible::kBooks[grid.values[i]].label));
+        }
+        if (tabsShown == 1) CHECK(drewLabelWhole(out, "OLD TESTAMENT") || drewLabelWhole(out, "OLD"));
+      }
+      CHECK(onTabs == bible::bookCount(canon));
+    }
+  }
+  // The KJVA has its Apocrypha on a third tab, under the short names.
+  Rendered out;
+  bibleui::Model model = bibleModel(bibleui::View::Books);
+  model.canon = bible::findCanon("KJVA");
+  model.testament = bibleui::TabMore;
+  buildOn<bibleui::Model, bibleui::build>(out, device(), model);
+  CHECK(bibleValues(out, bibleui::ActionTestament).size() == 3);
+  CHECK(drewLabelWhole(out, "MORE BOOKS"));
+  CHECK(bibleui::gridFor(device(), model).values[0] >= bible::kStandardBooks);
+  // The Masoretic text has no New Testament: one tab, and a New Testament
+  // asked for shows the Old.
+  Rendered mt;
+  bibleui::Model only = bibleModel(bibleui::View::Books);
+  only.canon = bible::findCanon("MT");
+  only.testament = bibleui::TabNew;
+  buildOn<bibleui::Model, bibleui::build>(mt, device(), only);
+  CHECK(bibleValues(mt, bibleui::ActionTestament).size() == 1);
+  CHECK(bibleui::gridFor(device(), only).count == 39);
 }
 
 // Psalms' 150 chapters and Psalm 119's 176 verses: every number on exactly one
@@ -21163,6 +21215,7 @@ int main() {
   crossnexttest::mancalaHeadlineIsFromThePlayersSide();
   crossnexttest::bibleEveryScreenHasItsChevron();
   crossnexttest::bibleEveryBookIsOneTap();
+  crossnexttest::bibleEveryVersificationsBooks();
   crossnexttest::bibleEveryChapterAndVerseIsReachable();
   crossnexttest::bibleReaderControls();
   crossnexttest::bibleLibraryRowsAndEmptyShelf();

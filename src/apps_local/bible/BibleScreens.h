@@ -56,7 +56,12 @@ struct Model {
   // Where the Bibles go, for the empty library's instructions.
   const char* folderHint = "/Bible/";
 
-  // Books: which testament is showing. Chapters and Verses: which page.
+  // The versification of the Bible being read: which books there are, in
+  // what order, and their chapters and verses.
+  const bible::Canon* canon = &bible::kjv();
+
+  // Books: which shelf of books is showing (a BookTab). Chapters and Verses:
+  // which page.
   int testament = 0;
   int gridPage = 0;
 
@@ -80,6 +85,18 @@ fui::TextStyle readerStyle();
 // The book, chapter or verse grid as drawn: one hit area for all of it (a
 // screen has room for 24 hit areas and Psalms has 150 chapters), so the
 // activity asks tileAt() which tile a tap landed on.
+// The book grid's tabs: the Old Testament, the New, and the books beyond the
+// KJV's 66 (the Apocrypha, or the deuterocanonical books) when the Bible has
+// any. A tab with no books is not shown.
+enum BookTab : int { TabOld = 0, TabNew = 1, TabMore = 2 };
+constexpr int kBookTabs = 3;
+// The tab a book is on.
+int tabOf(int book);
+// The books of `tab` in `canon`, in its order, into `out`; returns how many.
+int booksOnTab(const bible::Canon& canon, int tab, uint8_t* out);
+// The tab to show for `wanted`: itself, or the first with any books.
+int shownTab(const bible::Canon& canon, int wanted);
+
 struct Grid {
   fui::Rect area;
   int columns = 1;
@@ -87,7 +104,10 @@ struct Grid {
   int16_t tileW = 0;
   int16_t tileH = 0;
   int count = 0;  // tiles on this page
-  int first = 0;  // the value of the first: a book number, or a chapter or verse
+  int first = 0;  // the value of the first: a chapter or verse number
+  // The books, for the book grid: each tile's value is its book's number.
+  bool books = false;
+  uint8_t values[bible::kCatalogBooks] = {};
 };
 
 // The grid `model` shows: its view, its testament or page.

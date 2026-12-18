@@ -284,6 +284,22 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Bible: every versification, locked and LZSS modules, less memory (2026-12-18)
+
+The Bible app now reads all eighteen of SWORD's versifications (NRSV, NRSVA,
+Vulg, Catholic, Luther, Synodal, LXX and the rest), so Bibles such as the
+Catholic Public Domain Version, the Geneva Bible 1599, the Easy-to-Read Version
+and eBible.org's KJV with the Apocrypha open. Books beyond the 66 go on a third
+tab, MORE BOOKS, and the books follow each Bible's own order. Switching to a
+Bible without the place you were at opens the nearest one and says so.
+LZSS-compressed modules and locked modules whose key is in their `.conf` are
+read too. Each verse is now reduced to plain words as it is read, so a chapter
+needs about 75 KB at its peak instead of its whole markup (113 KB for Psalm
+119 of the KJV) on top: enough headroom for the X4. Verses a translation joins
+into one paragraph are shown once. Checked against twenty real Bibles exported
+from AndBible: every chapter of every one opens. See
+[docs/apps/bible.md](../apps/bible.md).
+
 ### Bible (2026-12-18)
 
 A new app: **Bible**, a reader for SWORD Bible modules (the format of the

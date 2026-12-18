@@ -81,8 +81,7 @@ void testEveryVersification() {
       const int lastBook = canon.books[to - 1].book;
       const int lastChapter = chaptersIn(canon, lastBook);
       CHECK(indexOf(canon, firstBook, 1, 1) == 4);
-      CHECK(indexOf(canon, lastBook, lastChapter, versesIn(canon, lastBook, lastChapter)) ==
-            entriesIn(canon, t) - 1);
+      CHECK(indexOf(canon, lastBook, lastChapter, versesIn(canon, lastBook, lastChapter)) == entriesIn(canon, t) - 1);
     }
     // No book twice, and every chapter has verses.
     for (int i = 0; i < bookCount(canon); ++i) {
@@ -592,7 +591,8 @@ bool checkChapter(MemIo& io, const Conf& conf, const int bk, const int c) {
   const int verses = versesIn(*canonOf(conf), bk, c);
   bool ok = l.error == LoadError::None && static_cast<int>(l.words.entries.size()) == verses + 1 && l.twice == 0;
   for (int v = 1; ok && v <= verses; ++v) {
-    ok = l.words.entries[static_cast<size_t>(v)].text == plainVerse(verseText(bk, c, v), Markup::Osis, Encoding::Utf8).text;
+    ok = l.words.entries[static_cast<size_t>(v)].text ==
+         plainVerse(verseText(bk, c, v), Markup::Osis, Encoding::Utf8).text;
   }
   if (ok) ok = l.words.entries[0].heading == (c == 2 ? "Chapter heading" : "");
   CHECK(ok);

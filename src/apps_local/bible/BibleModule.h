@@ -43,13 +43,13 @@ enum class Encoding : uint8_t { Utf8, Latin1 };
 
 // What a module's .conf says, as far as reading it goes.
 struct Conf {
-  std::string name;         // the [Section] name, such as KJV
-  std::string description;  // Description=
-  std::string dataPath;     // DataPath=, without a leading "./"
-  std::string driverName;   // ModDrv= as written, for the message when unsupported
+  std::string name;           // the [Section] name, such as KJV
+  std::string description;    // Description=
+  std::string dataPath;       // DataPath=, without a leading "./"
+  std::string driverName;     // ModDrv= as written, for the message when unsupported
   std::string versification;  // Versification=; empty is the KJV's
   std::string compress;       // CompressType=: ZIP, LZSS, BZIP2, XZ or empty
-  std::string language;  // Lang=
+  std::string language;       // Lang=
   Driver driver = Driver::Unsupported;
   Markup markup = Markup::Plain;
   Encoding encoding = Encoding::Latin1;
@@ -95,7 +95,7 @@ using EntryFn = void (*)(void* context, int entry, std::string& raw);
 
 // Reads chapter `chapter` of `book` (a catalogue number) from the module whose
 // data folder is `folder` (ending in '/').
-LoadError loadChapter(BibleIo& io, const Conf& conf, const std::string& folder, int book, int chapter,
-                      EntryFn entry, void* context);
+LoadError loadChapter(BibleIo& io, const Conf& conf, const std::string& folder, int book, int chapter, EntryFn entry,
+                      void* context);
 
 }  // namespace bible

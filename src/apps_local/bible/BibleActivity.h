@@ -40,12 +40,18 @@ class BibleActivity final : public Activity {
     bible::Conf conf;
     std::string folder;  // the data folder, ending in '/'
     const char* problem = nullptr;
+    const bible::Canon* canon = &bible::kjv();
   };
+
+  // The versification of the Bible being read, or the KJV's before one is.
+  const bible::Canon& canon() const {
+    return current >= 0 ? *modules[static_cast<size_t>(current)].canon : bible::kjv();
+  }
 
   void scanLibrary();
   void loadPlace();
   void savePlace();
-  bool openChapter(int module, const bible::Place& place, bool atEnd);
+  bool openChapter(int module, const bible::Place& wanted, bool atEnd);
   void showNotice(const char* title, const char* text);
   void goTo(bibleui::View next);
   void goBack();
