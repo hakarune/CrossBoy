@@ -284,6 +284,18 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Artillery and Ballerburg menus fit; Wikipedia packs without zstd (2026-12-18)
+
+Both games' main menus cut off their last row, HOW TO PLAY, on the device: the
+list was sized for rows of the standard height, and a row with a subtitle is
+taller. The lists now take the rest of the screen, and Ballerburg's menu rows
+lose their subtitles so all five fit. The screen tests draw these two games at
+the real font sizes, which is how they now catch it.
+
+The Wikipedia pack tools fall back to Python 3.14's built-in zstd when the
+`zstd` program is not installed, and print their summary safely on a Windows
+console.
+
 ### Bible: every versification, locked and LZSS modules, less memory (2026-12-18)
 
 The Bible app now reads all eighteen of SWORD's versifications (NRSV, NRSVA,
