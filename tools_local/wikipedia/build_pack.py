@@ -394,7 +394,9 @@ def main(argv=None):
     for k, v in sorted(stats.items()):
         if isinstance(v, int) and k not in summary:
             summary[k] = v
-    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    # ASCII escapes keep the report printable on a Windows console whose
+    # codepage cannot encode a removed Unicode run from the ZIM.
+    print(json.dumps(summary, indent=2, ensure_ascii=True))
     if args.summary_json:
         with open(args.summary_json, "w", encoding="utf-8") as f:
             json.dump(summary, f, indent=2, ensure_ascii=False)
