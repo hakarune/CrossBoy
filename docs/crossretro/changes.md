@@ -284,6 +284,20 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Labels clear the back arrow; the screen tests run on every push (2026-12-18)
+
+Since every header gained its back arrow, a few screens still drew into the
+corner it took. Forehead, Trivia, Underhand and Toy Battle drew their counts
+in a box that ran across it, and so did the home shelf's page counter while
+choosing a folder; they now keep to the right half of the band. The note
+shown as the sleep screen had an arrow too, on a device nobody can press;
+it has none now. Wavelength's dial ran a long clue under the round tag: the
+word stops short of the tag where it fits, and otherwise keeps the row and
+the tag is left off that screen.
+
+The screen test suite (host-tests/ui) is back to zero failures and runs in
+the CrossRetro build on every push, so new failures are no longer silent.
+
 ### Artillery and Ballerburg menus fit; Wikipedia packs without zstd (2026-12-18)
 
 Both games' main menus cut off their last row, HOW TO PLAY, on the device: the
