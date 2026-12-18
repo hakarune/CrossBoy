@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.dirname(HERE)
@@ -488,6 +489,42 @@ class Sample(unittest.TestCase):
                 flush=True,
             )
             p.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class ZstdFallback(unittest.TestCase):
+    """Python 3.14 carries zstd itself, so a machine with no zstd CLI can
+    still train the dictionary and write checksummed frames for the pack."""
+
+    def test_stdlib_round_trip(self):
+        if pf.stdlib_zstd() is None:
+            self.skipTest("compression.zstd needs Python 3.14")
+        tmp = tempfile.mkdtemp(prefix="wkzstd-")
+        try:
+            samples = [
+                pf.encode_article(
+                    f"Article {i}",
+                    ["History"],
+                    f"<p>Sample article {i} with enough repeated prose for a dictionary.</p>".encode(),
+                )
+                for i in range(200)
+            ]
+            dict_path = os.path.join(tmp, "dict.zst")
+            raw = [samples[i] + samples[i + 1] for i in range(0, 160, 2)]
+            with mock.patch.object(pf.shutil, "which", return_value=None):
+                self.assertGreater(pf.train_dictionary(samples, dict_path, 2048), 0)
+                frames = pf.compress_frames(raw, dict_path, level=3)
+            self.assertEqual(len(frames), len(raw))
+            for frame, body in zip(frames, raw):
+                info = pf.stdlib_zstd().get_frame_info(frame)
+                self.assertTrue(frame[4] & 0x04, "frame carries a content checksum")
+                self.assertEqual(info.decompressed_size, len(body))
+                self.assertEqual(pf.decompress_frame(frame, dict_path, len(body)), body)
+            corrupt = bytearray(frames[0])
+            corrupt[-1] ^= 0x55
+            with self.assertRaises(pf.PackError):
+                pf.decompress_frame(bytes(corrupt), dict_path)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
