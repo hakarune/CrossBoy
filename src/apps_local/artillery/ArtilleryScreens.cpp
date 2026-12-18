@@ -437,9 +437,10 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
                                                                             : model.selected;
   list.selectedIndex = static_cast<int16_t>(selected);
   list.action = ActionMenuRow;
-  const int count = static_cast<int>(MenuRow::Count);
-  const int16_t listHeight = static_cast<int16_t>(count * toybox::kRowHeight + (count - 1) * 4 + toybox::kGutter);
-  screen.list(list, listHeight, fui::LayoutAnchor::Bottom);
+  // The rest of the screen, not count * kRowHeight: kRowHeight is a row's
+  // minimum, and a row with a subtitle grows past it (label line, subtitle line
+  // and padding), so a list sized from it held one row fewer than the menu.
+  screen.list(list, 0, fui::LayoutAnchor::Top);
 }
 
 void buildHowTo(toybox::Screen& screen, const HowToModel& model) {

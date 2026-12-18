@@ -39,9 +39,7 @@ fui::Rect worldRect(const FieldGeometry& field, const bal::Rect r) {
                        static_cast<int16_t>(mapWorldY(field, r.y + r.h) - mapWorldY(field, r.y)));
 }
 
-bool inWorld(const int x, const int y) {
-  return x >= 0 && x <= bal::kWorldWidth && y >= 0 && y <= bal::kWorldHeight;
-}
+bool inWorld(const int x, const int y) { return x >= 0 && x <= bal::kWorldWidth && y >= 0 && y <= bal::kWorldHeight; }
 
 const char* sideLabel(const bal::Game& game, const bal::Side side) {
   if (game.mode == bal::Mode::TwoPlayer) return side == bal::Side::Left ? "PLAYER 1" : "PLAYER 2";
@@ -142,7 +140,7 @@ void drawCastleBody(toybox::Screen& screen, const FieldGeometry& field, const ba
 
   auto fillRect = [&](const int x, const int y, const int w, const int h) {
     screen.target().fill(worldRect(field, bal::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y),
-                                                     static_cast<int16_t>(w), static_cast<int16_t>(h)}),
+                                                    static_cast<int16_t>(w), static_cast<int16_t>(h)}),
                          paper);
   };
   auto strokeRect = [&](const int x, const int y, const int w, const int h, const int thickness) {
@@ -181,10 +179,9 @@ void drawCastleBody(toybox::Screen& screen, const FieldGeometry& field, const ba
   const int gateW = 24;
   const int gateH = 26;
   const int gateLeft = left + bal::kCastleWidth / 2 - gateW / 2;
-  screen.target().fill(
-      worldRect(field, bal::Rect{static_cast<int16_t>(gateLeft), static_cast<int16_t>(ground - gateH),
-                                 static_cast<int16_t>(gateW), static_cast<int16_t>(gateH)}),
-      ink);
+  screen.target().fill(worldRect(field, bal::Rect{static_cast<int16_t>(gateLeft), static_cast<int16_t>(ground - gateH),
+                                                  static_cast<int16_t>(gateW), static_cast<int16_t>(gateH)}),
+                       ink);
 
   // Wall damage: cracks for lost wall points.
   const int missing = bal::kWallHp - static_cast<int>(game.wallHp[bal::sideIndex(owner)]);
@@ -231,8 +228,8 @@ void drawDestroyedMark(toybox::Screen& screen, const FieldGeometry& field, const
   const fui::Rect r = worldRect(field, part);
   const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
   screen.target().line(fui::Point{static_cast<int16_t>(r.x + 4), static_cast<int16_t>(r.y + 4)},
-                       fui::Point{static_cast<int16_t>(r.x + r.width - 4), static_cast<int16_t>(r.y + r.height - 4)},
-                       3, ink);
+                       fui::Point{static_cast<int16_t>(r.x + r.width - 4), static_cast<int16_t>(r.y + r.height - 4)}, 3,
+                       ink);
   screen.target().line(fui::Point{static_cast<int16_t>(r.x + r.width - 4), static_cast<int16_t>(r.y + 4)},
                        fui::Point{static_cast<int16_t>(r.x + 4), static_cast<int16_t>(r.y + r.height - 4)}, 3, ink);
 }
@@ -252,8 +249,7 @@ void drawKing(toybox::Screen& screen, const FieldGeometry& field, const bal::Gam
   const int cx = r.x + r.width / 2;
   const int baseY = r.y + static_cast<int16_t>(r.height - 5);
   const int topY = r.y + 5;
-  screen.target().fill(
-      fui::makeRect(static_cast<int16_t>(cx - 9), static_cast<int16_t>(baseY - 8), 18, 8), ink);
+  screen.target().fill(fui::makeRect(static_cast<int16_t>(cx - 9), static_cast<int16_t>(baseY - 8), 18, 8), ink);
   screen.target().triangle(fui::Point{static_cast<int16_t>(cx - 10), static_cast<int16_t>(baseY - 8)},
                            fui::Point{static_cast<int16_t>(cx - 11), static_cast<int16_t>(topY)},
                            fui::Point{static_cast<int16_t>(cx - 3), static_cast<int16_t>(baseY - 8)}, ink);
@@ -559,8 +555,9 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
                        fui::Paint::solid(fui::Color::Black));
 
   fui::ListItem rows[static_cast<int>(MenuRow::Count)] = {};
+  // No subtitles: on the 480px-tall screen a subtitle row is 100px, and five
+  // rows with two of them do not fit under the band and the caption.
   rows[static_cast<int>(MenuRow::PlayComputer)].label = "PLAY COMPUTER";
-  rows[static_cast<int>(MenuRow::PlayComputer)].subtitle = "YOU AGAINST THE COMPUTER";
   rows[static_cast<int>(MenuRow::PlayComputer)].actionValue = static_cast<int16_t>(MenuRow::PlayComputer);
 
   rows[static_cast<int>(MenuRow::Difficulty)].label = "DIFFICULTY";
@@ -572,7 +569,6 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   rows[static_cast<int>(MenuRow::Castle)].actionValue = static_cast<int16_t>(MenuRow::Castle);
 
   rows[static_cast<int>(MenuRow::TwoPlayers)].label = "TWO PLAYERS";
-  rows[static_cast<int>(MenuRow::TwoPlayers)].subtitle = "PASS AND PLAY";
   rows[static_cast<int>(MenuRow::TwoPlayers)].actionValue = static_cast<int16_t>(MenuRow::TwoPlayers);
 
   rows[static_cast<int>(MenuRow::HowTo)].label = "HOW TO PLAY";
@@ -586,9 +582,10 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
                                                                             : model.selected;
   list.selectedIndex = static_cast<int16_t>(selected);
   list.action = ActionMenuRow;
-  const int count = static_cast<int>(MenuRow::Count);
-  const int16_t listHeight = static_cast<int16_t>(count * toybox::kRowHeight + (count - 1) * 4 + toybox::kGutter);
-  screen.list(list, listHeight, fui::LayoutAnchor::Bottom);
+  // The rest of the screen, not count * kRowHeight: kRowHeight is a row's
+  // minimum, and a row with a subtitle grows past it (label line, subtitle line
+  // and padding), so a list sized from it held one row fewer than the menu.
+  screen.list(list, 0, fui::LayoutAnchor::Top);
 }
 
 void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
@@ -736,8 +733,8 @@ void buildResult(toybox::Screen& screen, const ResultModel& model) {
   fui::TextStyle big;
   big.font = toybox::kDisplayFont;
   big.align = fui::TextAlign::Center;
-  screen.target().text(
-      fui::makeRect(area.x, static_cast<int16_t>(area.y + 12), area.width, 72), endReasonLabel(game), big);
+  screen.target().text(fui::makeRect(area.x, static_cast<int16_t>(area.y + 12), area.width, 72), endReasonLabel(game),
+                       big);
 
   fui::TextStyle body;
   body.font = toybox::kUiFont;

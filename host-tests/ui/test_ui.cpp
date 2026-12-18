@@ -208,7 +208,8 @@ class FakeTarget final : public fui::DrawTarget {
 
   fui::Size measureText(const fui::FontId font, const char* text, const fui::TextStyle style) const override {
     ++measureCalls;
-    if (text == nullptr) return fui::Size{0, lineH};
+    // As the device's renderer: a text's height is its font's line height.
+    if (text == nullptr) return fui::Size{0, lineHeight(font)};
     int16_t cell = charW;
     for (const auto& entry : fontWidths) {
       if (entry.first == font) {
@@ -238,7 +239,7 @@ class FakeTarget final : public fui::DrawTarget {
       }
     }
     if (w < 0) w = 0;
-    return fui::Size{static_cast<int16_t>(w), lineH};
+    return fui::Size{static_cast<int16_t>(w), lineHeight(font)};
   }
   // Per-font line heights, OFF by default like fontWidths below. A screen that
   // places text by its ink needs a target whose slots answer the real cuts'
@@ -20092,7 +20093,21 @@ fui::DeviceContext artilleryDevice() {
   return ctx;
 }
 
+// The two artillery games run a 56px band, shorter than the title cut's 63px
+// line, and headerBand() centres such a title on the band only when it knows
+// the cut from its line height. At the fake's 20px default it never does, and
+// the header-row and band-rule checks measured a title and a label the device
+// never draws. So these renders get the real line heights; a test that sized
+// a slot itself keeps its own (the first entry for a slot wins).
+void realLineHeights(fui::DrawTarget& target) {
+  auto& fake = static_cast<FakeTarget&>(target);
+  fake.fontLines.push_back({toybox::kSmallFont, toybox::kTileCut.lineHeight});
+  fake.fontLines.push_back({toybox::kUiFont, toybox::kUiCut.lineHeight});
+  fake.fontLines.push_back({toybox::kDisplayFont, toybox::kDisplayCut.lineHeight});
+}
+
 toybox::Screen artilleryScreen(toybox::Frame& frame, fui::ThemeTokens& tokens) {
+  realLineHeights(frame.target());
   tokens = toybox::themeTokens();
   tokens.headerHeight = artilleryui::kHeaderBand;
   return toybox::Screen(frame, tokens);
