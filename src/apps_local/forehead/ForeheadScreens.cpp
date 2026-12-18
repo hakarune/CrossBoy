@@ -60,7 +60,7 @@ void toyboxChrome(toybox::Screen& screen, const char* title, const char* rightLa
     // The band's VISIBLE rows, asked for rather than rebuilt: ink placed over
     // the whole band centres partly under the bezel and rides above the title
     // beside it.
-    const fui::Rect band = toybox::headerInkRect(screen).inset(fui::Insets{0, toybox::kMargin, 0, 0});
+    const fui::Rect band = toybox::headerLabelRect(screen, toybox::kMargin);
     drawText(screen, band, rightLabel, toybox::kUiFont, fui::TextAlign::Right, toybox::kUiCut, fui::Color::White);
   }
 

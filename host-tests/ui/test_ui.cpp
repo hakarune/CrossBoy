@@ -1064,10 +1064,15 @@ void testSettingsScreen() {
   const FakeTarget::TextRun* title = vsComputer.target.find("SETTINGS");
   CHECK(title != nullptr && title->color == fui::Color::White);
 
-  // Header text lines up with the rows beneath it. Left to inherit, the raw
-  // component falls back to 6px and the title sits 10px adrift.
+  // The title follows the band's back chevron, which every band has carried
+  // since 2026-12-15, rather than the page margin it started at before.
   const FakeTarget::TextRun* row = vsComputer.target.find("NEW GAME");
-  CHECK(title != nullptr && row != nullptr && title->rect.x == toybox::kMargin);
+  fui::Rect back{};
+  for (size_t i = 0; i < vsComputer.interactions.count(); ++i) {
+    if (vsComputer.interactions.data()[i].action == toybox::kHeaderBack) back = vsComputer.interactions.data()[i].rect;
+  }
+  CHECK(back.width > 0 && back.x <= toybox::kMargin);
+  CHECK(title != nullptr && row != nullptr && title->rect.x >= back.right());
 
   // Rows span the page margins exactly once. The content rect already carries
   // the margin, so a non-zero listInset on top of it indents them twice, which
@@ -1157,7 +1162,21 @@ fui::DeviceContext heartsDevice() {
   return ctx;
 }
 
+// Hearts, Solitaire and the two artillery games run a 56px band, shorter than the title cut's 63px
+// line, and headerBand() centres such a title on the band only when it knows
+// the cut from its line height. At the fake's 20px default it never does, and
+// the header-row and band-rule checks measured a title and a label the device
+// never draws. So these renders get the real line heights; a test that sized
+// a slot itself keeps its own (the first entry for a slot wins).
+void realLineHeights(fui::DrawTarget& target) {
+  auto& fake = static_cast<FakeTarget&>(target);
+  fake.fontLines.push_back({toybox::kSmallFont, toybox::kTileCut.lineHeight});
+  fake.fontLines.push_back({toybox::kUiFont, toybox::kUiCut.lineHeight});
+  fake.fontLines.push_back({toybox::kDisplayFont, toybox::kDisplayCut.lineHeight});
+}
+
 toybox::Screen heartsScreen(toybox::Frame& frame, fui::ThemeTokens& tokens) {
+  realLineHeights(frame.target());
   tokens = toybox::themeTokens();
   tokens.headerHeight = heartsui::kHeaderBand;
   return toybox::Screen(frame, tokens);
@@ -1574,6 +1593,7 @@ fui::DeviceContext solitaireDevice() {
 }
 
 toybox::Screen solitaireScreen(toybox::Frame& frame, fui::ThemeTokens& tokens) {
+  realLineHeights(frame.target());
   tokens = toybox::themeTokens();
   tokens.headerHeight = solitaireui::kHeaderBand;
   return toybox::Screen(frame, tokens);
@@ -4690,7 +4710,8 @@ void testABoardShowsWhoYouArePlaying() {
   toybox::Frame frame(solo.target, device(), noInput, solo.interactions);
   toybox::Screen screen(frame, toybox::themeTokens());
   chessui::buildBoardChrome(screen, alone);
-  CHECK(solo.target.blits.empty());
+  // No face anywhere: the only bitmap is the band's own back chevron.
+  for (const auto& blit : solo.target.blits) CHECK(blit.rect.bottom() <= bandRectOf(solo.target).bottom());
   const FakeTarget::TextRun* soloLabel = solo.target.find("YOUR MOVE");
   CHECK(soloLabel != nullptr);
   if (soloLabel != nullptr && label != nullptr) {
@@ -8882,7 +8903,7 @@ void testTheCheckersHowToPagesAndEnds() {
     buildCk<checkui::HowToModel, checkui::buildHowTo>(out, model);
     CHECK(out.target.drew(page + 1 < checkui::howToPages() ? "TAP TO CONTINUE" : "TAP TO FINISH"));
     char progress[16];
-    std::snprintf(progress, sizeof(progress), "%d OF %d", page + 1, checkui::howToPages());
+    std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, checkui::howToPages());
     CHECK(out.target.drew(progress));
     CHECK(out.tap(240, 300).action == checkui::ActionHowToNext);
   }
@@ -9213,7 +9234,7 @@ void testTheHowToPagesAndEndsOnGotIt() {
     CHECK(out.target.drew(page + 1 < mineui::howToPages() ? "NEXT" : "GOT IT"));
     // The counter lives in the black band, jaipur's way.
     char progress[16];
-    std::snprintf(progress, sizeof(progress), "%d OF %d", page + 1, mineui::howToPages());
+    std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, mineui::howToPages());
     CHECK(out.target.drew(progress));
 
     // The lesson fits the box it is drawn into, measured with the LINE CAP
@@ -10383,6 +10404,10 @@ std::vector<int> sudokuReachableActions(Rendered& out) {
     for (int x = 2; x < 480; x += 7) {
       const fui::ActionEvent event = out.tap(x, y);
       if (event.action == fui::NO_ACTION) continue;
+      // The header's back chevron, which every band has carried since
+      // 2026-12-15, is the system's Back and not one of the screen's own
+      // controls; it is tested where it is set (headerBand, chevronRoutes).
+      if (event.action == toybox::kHeaderBack) continue;
       bool seen = false;
       for (const int action : found) {
         if (action == static_cast<int>(event.action)) seen = true;
@@ -10898,6 +10923,7 @@ void theBoardButtonsKeepThePageMargin() {
     int left = 9999;
     int right = 0;
     for (size_t i = 0; i < out.interactions.count(); ++i) {
+      if (out.interactions.data()[i].action == toybox::kHeaderBack) continue;  // the band's, not the page's
       const fui::Rect& r = out.interactions.data()[i].rect;
       left = std::min<int>(left, r.x);
       right = std::max<int>(right, r.x + r.width);
@@ -14653,7 +14679,8 @@ void testPicrossShowsTheSizeOnlyOnTheTabs() {
   for (int y = 2; y < 800; y += 5)
     for (int x = 2; x < 480; x += 5) {
       const fui::ActionEvent e = menu.tap(x, y);
-      if (e.action == fui::NO_ACTION) continue;
+      // The band's back chevron is the system's Back, not one of the picker's.
+      if (e.action == fui::NO_ACTION || e.action == toybox::kHeaderBack) continue;
       bool seen = false;
       for (const int a : actions) seen = seen || a == static_cast<int>(e.action);
       if (!seen) actions.push_back(static_cast<int>(e.action));
@@ -20091,19 +20118,6 @@ fui::DeviceContext artilleryDevice() {
   ctx.hasTouch = true;
   ctx.hasButtons = true;
   return ctx;
-}
-
-// The two artillery games run a 56px band, shorter than the title cut's 63px
-// line, and headerBand() centres such a title on the band only when it knows
-// the cut from its line height. At the fake's 20px default it never does, and
-// the header-row and band-rule checks measured a title and a label the device
-// never draws. So these renders get the real line heights; a test that sized
-// a slot itself keeps its own (the first entry for a slot wins).
-void realLineHeights(fui::DrawTarget& target) {
-  auto& fake = static_cast<FakeTarget&>(target);
-  fake.fontLines.push_back({toybox::kSmallFont, toybox::kTileCut.lineHeight});
-  fake.fontLines.push_back({toybox::kUiFont, toybox::kUiCut.lineHeight});
-  fake.fontLines.push_back({toybox::kDisplayFont, toybox::kDisplayCut.lineHeight});
 }
 
 toybox::Screen artilleryScreen(toybox::Frame& frame, fui::ThemeTokens& tokens) {

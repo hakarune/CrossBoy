@@ -840,8 +840,11 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model) {
   // Centred on the band, not on a guessed y: the counter sits beside the title
   // and has to share its middle.
   const int16_t bandLine = screen.target().lineHeight(toybox::kUiFont);
-  const fui::Rect medalBox = fui::makeRect(0, toybox::bandCenterY(screen, bandLine),
-                                           static_cast<int16_t>(device.width - toybox::kMargin), bandLine);
+  // The right half of the band: the tally is right-aligned, and a box from
+  // x = 0 crossed the band's back chevron.
+  const fui::Rect medalBox =
+      fui::makeRect(static_cast<int16_t>(device.width / 2), toybox::bandCenterY(screen, bandLine),
+                    static_cast<int16_t>(device.width / 2 - toybox::kMargin), bandLine);
   if (medalWin) {
     // Knocked out of the black band: a white plate with the tally in ink.
     const int16_t w = screen.target().measureText(toybox::kUiFont, medals, band).width;

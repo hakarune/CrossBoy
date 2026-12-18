@@ -241,7 +241,8 @@ inline const freeink::Icon& headerBackIcon() {
 }
 inline void setHeaderBack(freeink::ui::HeaderProps& header);
 
-inline freeink::ui::HeaderProps bandFitted(Screen& screen, const freeink::ui::HeaderProps& props) {
+inline freeink::ui::HeaderProps bandFitted(Screen& screen, const freeink::ui::HeaderProps& props,
+                                           const bool chevron = true) {
   namespace fui = freeink::ui;
   fui::HeaderProps fitted = props;
   // FORK CHANGE (CrossRetro): every header band gets a tappable back chevron
@@ -251,7 +252,11 @@ inline freeink::ui::HeaderProps bandFitted(Screen& screen, const freeink::ui::He
   // The tap arrives as Button::Back (HeaderBackTapTarget), the same door as the
   // swipe, so no app needed a line of its own. Done here, in the fitting, so
   // the title's width accounts for the chevron everywhere it is measured.
-  if (!fitted.leadingIcon && !fitted.leadingIconAsset && fitted.leadingAction == fui::NO_ACTION && !fitted.centered) {
+  // `chevron` false is for a band on a screen that takes no input at all (a
+  // note drawn as the sleep screen): an arrow there is a control that cannot
+  // be pressed.
+  if (chevron && !fitted.leadingIcon && !fitted.leadingIconAsset && fitted.leadingAction == fui::NO_ACTION &&
+      !fitted.centered) {
     setHeaderBack(fitted);
   }
   if (fui::textStyleUnset(fitted.titleText)) {
@@ -327,7 +332,7 @@ inline void setHeaderBack(freeink::ui::HeaderProps& header) {
   header.leadingRadius = kPillRadius / 2;
 }
 
-inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
+inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props, const bool chevron = true) {
   namespace fui = freeink::ui;
   // Absolute chrome, done HERE so no screen can forget it. It was an opt-in
   // call placed before this one, and screens forgot it exactly the way they
@@ -390,7 +395,7 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
   // then never given back.
   const fui::Rect ink = fui::makeRect(band.x, inkTop, band.width, static_cast<int16_t>(band.bottom() - inkTop));
 
-  fui::HeaderProps fitted = bandFitted(screen, props);
+  fui::HeaderProps fitted = bandFitted(screen, props, chevron);
   const fui::TextStyle asked = fitted.titleText;
   std::string title =
       fittedTitle(screen.target(), fitted.title, headerTitleWidth(screen, ink, fitted), fitted.titleText);
@@ -473,6 +478,18 @@ inline freeink::ui::Rect headerInkRect(Screen& screen) {
   const freeink::ui::Rect band = headerBandRect(screen);
   const int16_t top = band.y > screen.frame().safeRect().y ? band.y : screen.frame().safeRect().y;
   return freeink::ui::makeRect(band.x, top, band.width, static_cast<int16_t>(band.bottom() - top));
+}
+
+// The box for a label an app draws right-aligned in the band itself (a count,
+// a page number): the right half of the visible band, short of the margin.
+// The whole band reached back to x = 0, across the back chevron every band
+// carries; the right-aligned ink landed in the same place either way, but the
+// box crossed the chevron's and a long label could too.
+inline freeink::ui::Rect headerLabelRect(Screen& screen, const int16_t margin) {
+  const freeink::ui::Rect ink = headerInkRect(screen);
+  const int16_t half = static_cast<int16_t>(ink.width / 2);
+  return freeink::ui::makeRect(static_cast<int16_t>(ink.x + half), ink.y,
+                               static_cast<int16_t>(ink.width - half - margin), ink.height);
 }
 
 // The width headerBand() will fit `props.title` into, from the same props it

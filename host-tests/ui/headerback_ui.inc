@@ -16,8 +16,10 @@ struct Band {
 void buildBand(toybox::Screen& screen, const Band& band) {
   fui::HeaderProps header;
   header.title = "APP";
+  // Every band carries the chevron unless it says otherwise (since
+  // 2026-12-15), so "without" is a band that opts out.
   if (band.back) toybox::addHeaderBack(header);
-  toybox::headerBand(screen, header);
+  toybox::headerBand(screen, header, band.back);
 }
 
 void theChevronsBoxIsTheBackTarget() {

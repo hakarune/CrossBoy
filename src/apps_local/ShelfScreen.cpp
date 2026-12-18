@@ -251,8 +251,10 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     header.leadingAction = ActionBack;
     header.leadingStyles = back;
     header.leadingRadius = toybox::kPillRadius / 2;
-    header.layoutOut = &headerLayout;
   }
+  // Recorded while choosing too: that band gets headerBand()'s own chevron,
+  // and the page counter below has to start after it either way.
+  header.layoutOut = &headerLayout;
 
   toybox::absoluteChrome(screen);
   toybox::headerBand(screen, header);

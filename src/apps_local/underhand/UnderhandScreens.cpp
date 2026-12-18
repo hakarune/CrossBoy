@@ -269,7 +269,7 @@ void chrome(toybox::Screen& screen, const char* rightLabel, const char* title = 
   toybox::absoluteChrome(screen);
   toybox::headerBand(screen, header);
   if (rightLabel && *rightLabel) {
-    const fui::Rect box = toybox::headerInkRect(screen).inset(fui::Insets{0, kMargin, 0, 0});
+    const fui::Rect box = toybox::headerLabelRect(screen, kMargin);
     small(screen, box, rightLabel, fui::TextAlign::Right, fui::Color::White);
   }
 }

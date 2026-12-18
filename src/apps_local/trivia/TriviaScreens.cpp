@@ -69,7 +69,7 @@ void chrome(toybox::Screen& screen, const char* title, const char* rightLabel) {
     // and rides above the title it is meant to sit beside. Asked for rather
     // than rebuilt from the content top, which was a copy of the chrome's
     // geometry kept in an app file.
-    const fui::Rect box = toybox::headerInkRect(screen).inset(fui::Insets{0, kMargin, 0, 0});
+    const fui::Rect box = toybox::headerLabelRect(screen, kMargin);
     drawLabel(screen, box, rightLabel, toybox::kSmallFont, fui::TextAlign::Right, toybox::kButtonCut,
               fui::Color::White);
   }

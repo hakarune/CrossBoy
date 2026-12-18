@@ -272,14 +272,16 @@ int dialSlotAt(const int16_t screenW, const int16_t screenH, const int16_t x, co
 // "PRACTICE" or "ROUND N", small, in the top-right corner of a play screen.
 // The round number lived only on the pass and result screens -- the two the
 // table looks at least -- so mid-round nobody could answer "what round are we
-// on?" without backing out of it.
-void roundTag(toybox::Screen& screen, const int roundNumber, const bool practice) {
+// on?" without backing out of it. Returns where its ink starts, so a screen
+// with words up there can stop them short of it; with `draw` false it only
+// measures.
+constexpr int16_t kTagTop = 14;
+int16_t roundTag(toybox::Screen& screen, const int roundNumber, const bool practice, const bool draw = true) {
   const int16_t w = screen.device().screen().width;
   // A corner decoration at a fixed panel spot, drawn before absoluteChrome sets
   // the content rect, so it is measured from the panel top rather than from
   // body() -- it may ride in the bezel like the header band, which is why it is
   // not the content-top kEdgeTop.
-  constexpr int16_t kTagTop = 14;
   // "ROUND %d"
   constexpr int kTagChars = toybox::kIntChars + toybox::literalChars("ROUND ") + 1;
   char tag[kTagChars];
@@ -288,14 +290,19 @@ void roundTag(toybox::Screen& screen, const int roundNumber, const bool practice
   } else {
     snprintf(tag, sizeof(tag), "ROUND %d", roundNumber);
   }
-  caps(screen,
-       fui::makeRect(static_cast<int16_t>(w / 2), kTagTop, static_cast<int16_t>(w / 2 - toybox::kMargin),
-                     toybox::kButtonCut.lineHeight),
-       tag, toybox::kSmallFont, fui::TextAlign::Right);
+  if (draw) {
+    caps(screen,
+         fui::makeRect(static_cast<int16_t>(w / 2), kTagTop, static_cast<int16_t>(w / 2 - toybox::kMargin),
+                       toybox::kButtonCut.lineHeight),
+         tag, toybox::kSmallFont, fui::TextAlign::Right);
+  }
+  const int16_t tagWidth =
+      screen.target().measureText(toybox::kSmallFont, tag, textStyle(toybox::kSmallFont, fui::TextAlign::Right)).width;
+  return static_cast<int16_t>(w - toybox::kMargin - tagWidth);
 }
 
 void renderDial(toybox::Screen& screen, const DialModel& model) {
-  roundTag(screen, model.roundNumber, model.practice);
+  const int16_t tagLeft = roundTag(screen, model.roundNumber, model.practice, false);
   toybox::absoluteChrome(screen);
   Geometry g = layout(screen);
   if (fitsBesideBack(screen, g.topWord.width, model.spectrum.top)) {
@@ -304,6 +311,28 @@ void renderDial(toybox::Screen& screen, const DialModel& model) {
   } else {
     HeaderBackTapTarget::clear();
   }
+  // The top end shares its row with the round tag, and a long one ran under
+  // it ("UNDERRATED LETTER OF THE ALPHABET" through "ROUND 12"). Where the
+  // word fits short of the tag it stops there, at the cut chosen for that
+  // width. Where it does not fit even at the small cut, the word keeps the row
+  // and the tag is left off this screen: the clue is what the table has to
+  // read, and the round is on the pass and result screens either way.
+  const int16_t ruleWidth = g.topWord.width;
+  bool tag = true;
+  if (g.topWord.y < kTagTop + toybox::kButtonCut.lineHeight) {
+    const int16_t clear = static_cast<int16_t>(tagLeft - toybox::kGutter - g.topWord.x);
+    if (g.topWord.width > clear) {
+      const fui::TextStyle small = textStyle(toybox::kSmallFont, fui::TextAlign::Left);
+      const bool fits = model.spectrum.top == nullptr ||
+                        screen.target().measureText(toybox::kSmallFont, model.spectrum.top, small).width <= clear;
+      if (fits) {
+        g.topWord.width = clear;
+      } else {
+        tag = false;
+      }
+    }
+  }
+  if (tag) roundTag(screen, model.roundNumber, model.practice);
 
   // The ends frame the board rather than sitting in a header band: they are the
   // one thing a loud table has to be able to re-read, and a header would cost
@@ -313,8 +342,8 @@ void renderDial(toybox::Screen& screen, const DialModel& model) {
   // perfectly fine with any short example word.
   const fui::FontId endSlot = pairSlot(screen, g.topWord.width, model.spectrum.top, model.spectrum.bottom);
   caps(screen, g.topWord, model.spectrum.top, endSlot, fui::TextAlign::Left);
-  fill(screen, fui::makeRect(g.topWord.x, static_cast<int16_t>(g.topWord.y + g.topWord.height + 4), g.topWord.width,
-                             toybox::kRule));
+  fill(screen,
+       fui::makeRect(g.topWord.x, static_cast<int16_t>(g.topWord.y + g.topWord.height + 4), ruleWidth, toybox::kRule));
   caps(screen, g.bottomWord, model.spectrum.bottom, endSlot, fui::TextAlign::Left);
 
   drawScale(screen, g);

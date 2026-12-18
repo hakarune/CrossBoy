@@ -68,7 +68,7 @@ void chrome(toybox::Screen& screen, const char* title, const char* rightLabel = 
   // The chevron is Back: a tap on it arrives as the Back key does. Not on the
   // note drawn as the sleep screen, which is a picture and takes no taps.
   if (back) toybox::addHeaderBack(header);
-  toybox::headerBand(screen, header);
+  toybox::headerBand(screen, header, back);
   screen.insetContent(fui::Insets{toybox::kBodyGutter, toybox::kMargin, toybox::kMargin, toybox::kMargin});
 }
 
