@@ -47,7 +47,7 @@ inline void pageBar(Screen& screen, const int page, const int pages, const freei
     const int16_t x = prev ? body.x : static_cast<int16_t>(body.right() - kPageButtonWidth);
     screen.button(step, fui::makeRect(x, y, kPageButtonWidth, kPageButtonHeight));
   }
-  char label[24];
+  char label[40];  // room for two full ints, so no compiler sees a truncation
   std::snprintf(label, sizeof(label), "PAGE %d OF %d", page + 1, pages);
   fui::TextStyle middle;
   middle.font = kTileFont;

@@ -6718,7 +6718,7 @@ void testALongGameBoyLibraryPagesWithButtons() {
     CHECK(buttonTop + toybox::kPageButtonHeight <= 800);
     CHECK(prev == (page > 0 ? 1 : 0));
     CHECK(next == (page + 1 < pages ? 1 : 0));
-    char page1[24];
+    char page1[32];
     std::snprintf(page1, sizeof(page1), "PAGE %d OF %d", page + 1, pages);
     CHECK(out.target.drew(page1));
     // The first and last game of the page are drawn.
@@ -20451,7 +20451,7 @@ void ballerburgScreens() {
       bui::buildHowTo(screen, model);
     }
     CHECK(howto.target.drew("HOW TO PLAY"));
-    char progress[8];
+    char progress[24];
     std::snprintf(progress, sizeof(progress), "%d/%d", page + 1, bui::howToPages());
     CHECK(howto.target.drew(progress));
     CHECK(howto.target.drew(page + 1 < bui::howToPages() ? "NEXT" : "GOT IT"));

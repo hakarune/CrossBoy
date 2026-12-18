@@ -65,7 +65,7 @@ CONST = re.compile(r"constexpr\s+(?:int|size_t|std::size_t|uint\d+_t)\s+(\w+)\s*
 
 def shared_constants():
     """kIntChars and friends, evaluated once from the header that defines them."""
-    text = FORMAT_H.read_text()
+    text = FORMAT_H.read_text(encoding="utf-8")
     env = {}
     env["kIntChars"] = 11
     env["kUIntChars"] = 10
@@ -155,7 +155,7 @@ def main():
     checked = 0
 
     for path in sorted(ROOT.rglob("*.cpp")) + sorted(ROOT.rglob("*.h")):
-        src = path.read_text()
+        src = path.read_text(encoding="utf-8")
         local = dict(env)
         # Only constants that actually size a buffer here matter; an unrelated
         # kCols defined twice in two scopes is not this gate's business.

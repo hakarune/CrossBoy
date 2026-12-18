@@ -166,7 +166,7 @@ void BibleActivity::savePlace() {
     if (v >= 1) p.verse = static_cast<uint8_t>(v);
   }
   const std::string name = current >= 0 ? modules[static_cast<size_t>(current)].conf.name : savedModule;
-  char line[32];
+  char line[48];
   std::snprintf(line, sizeof(line), "place=%d %d %d\n", p.book, p.chapter, p.verse);
   const std::string text = "module=" + name + "\n" + line;
   Storage.writeFile(kPlacePath, String(text.c_str()));

@@ -177,7 +177,7 @@ void drawHand(toybox::Screen& screen, const fui::Rect& band, const s::Game& game
     drawPiece(screen, fui::makeRect(static_cast<int16_t>(box.x + 4), static_cast<int16_t>(box.y + 4), glyph, glyph),
               kind, up);
     if (n > 1) {
-      char text[8];
+      char text[12];
       std::snprintf(text, sizeof(text), "%d", n);
       screen.target().text(
           fui::makeRect(static_cast<int16_t>(box.x + glyph + 6), static_cast<int16_t>(box.y + band.height / 2 - 11),
@@ -286,7 +286,7 @@ void buildHowTo(toybox::Screen& screen, const Model& model) {
       "NO DROPPED PAWN THAT GIVES CHECKMATE.\n\nTHE SAME POSITION FOUR TIMES IS A DRAW.",
   };
   const int page = model.howToPage < 0 ? 0 : (model.howToPage >= kHowToPages ? kHowToPages - 1 : model.howToPage);
-  char title[24];
+  char title[40];
   std::snprintf(title, sizeof(title), "HOW TO PLAY %d/%d", page + 1, kHowToPages);
   toybox::backChrome(screen, title, ActionBack);
   pill(screen, screen.takeBottom(toybox::kPillHeight, toybox::kGutter), page + 1 < kHowToPages ? "NEXT" : "GOT IT",

@@ -65,14 +65,17 @@ class Machine {
   static constexpr int kMaxLocals = 15;
   static constexpr int kUpperRows = 24;
   static constexpr int kUpperCols = 80;
-  static constexpr size_t kTranscriptCap = 8192;
+  static constexpr bool kSmallTranscript = true;
 #else
   static constexpr int kMaxEval = 256;
   static constexpr int kMaxLocals = 15;
   static constexpr int kUpperRows = 24;
   static constexpr int kUpperCols = 80;
-  static constexpr size_t kTranscriptCap = 24576;
+  static constexpr bool kSmallTranscript = false;
 #endif
+  // One definition, so host-tests/fmtwidth can size it: 8 KB on the X4, 24 KB
+  // on the X4 Pro.
+  static constexpr size_t kTranscriptCap = kSmallTranscript ? 8192 : 24576;
 
   Machine();
   ~Machine();

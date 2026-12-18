@@ -721,7 +721,7 @@ void ZMachineActivity::drawLibrary() {
       const int labelWidth = renderer.getTextWidth(UI_12_FONT_ID, label, EpdFontFamily::BOLD);
       renderer.drawText(UI_12_FONT_ID, b.x + (b.w - labelWidth) / 2, b.y + 12, label, !live, EpdFontFamily::BOLD);
     }
-    char pageLabel[24];
+    char pageLabel[40];
     std::snprintf(pageLabel, sizeof(pageLabel), "PAGE %d OF %d", page + 1, pages);
     const int labelWidth = renderer.getTextWidth(UI_10_FONT_ID, pageLabel);
     renderer.drawText(UI_10_FONT_ID, (width - labelWidth) / 2, prevPageRect.y + 15, pageLabel, true,
