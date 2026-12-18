@@ -44,13 +44,13 @@ bool holds(const WordList& list, const char* word) {
 //
 // Every other test reads kMaxWrong symbolically, which is right -- and it means
 // none of them can see the constant CHANGE: a mutation to 5 moves the code and
-// the expectations together and the whole suite stays green. Six is not an
-// internal choice, though. It is the gallows' stage count, named in PLAN.md
-// ("draw the gallows in 6 stages"), and the drawing takes its stage count from
-// this constant, so the two cannot drift. So it is pinned here, once, against
-// the number the plan asks for.
-void testSixLivesIsTheNumberTheGallowsHasStagesFor() {
-  CHECK(kMaxWrong == 6);
+// the expectations together and the whole suite stays green. Twelve is not an
+// internal choice, though. It is the figure's stage count (PLAN.md asked for 6;
+// it went to 12 on 2026-12-17 with hands, feet and eyes, because six ended a
+// young player's game too soon), and the drawing takes its stage count from
+// this constant, so the two cannot drift. So it is pinned here, once.
+void testTwelveLivesIsTheNumberTheGallowsHasStagesFor() {
+  CHECK(kMaxWrong == 12);
   // And the bounds the blanks row and the parser share, for the same reason:
   // a silent change to either drops words from every card.
   CHECK(kMinWordLength == 3);
@@ -135,10 +135,10 @@ void testARepeatedGuessCostsNothingAndChangesNothing() {
   CHECK(std::memcmp(&game, &afterHit, sizeof(Game)) == 0);
 }
 
-void testSixWrongGuessesEndsItAndShowsTheWord() {
+void testTwelveWrongGuessesEndsItAndShowsTheWord() {
   Game game{};
   CHECK(start(game, "PENCIL"));
-  const char* misses = "ZQWRTY";  // none of them in PENCIL
+  const char* misses = "ZQWRTYUOABDF";  // none of them in PENCIL
   for (int i = 0; i < kMaxWrong; ++i) {
     CHECK(!over(game));
     CHECK(livesLeft(game) == kMaxWrong - i);
@@ -152,7 +152,7 @@ void testSixWrongGuessesEndsItAndShowsTheWord() {
   // The word is shown on a loss, which is what the player wants at that moment
   // and what PLAN.md asks for by name.
   for (int i = 0; i < game.length; ++i) CHECK(revealed(game, i));
-  // And a seventh guess does nothing at all.
+  // And another guess does nothing at all.
   CHECK(guess(game, 'P') == Guess::Rejected);
   CHECK(game.wrong == kMaxWrong);
 }
@@ -177,7 +177,7 @@ void testTheLastLetterWins() {
 void testAWinOnTheLastLifeIsAWin() {
   Game game{};
   CHECK(start(game, "CAT"));
-  const char* misses = "ZQWRT";
+  const char* misses = "ZQWRTYUOBDFG";
   for (int i = 0; i < kMaxWrong - 1; ++i) {
     // 'T' is in CAT, so walk the misses that are not.
     const char letter = misses[i] == 'T' ? 'X' : misses[i];
@@ -244,7 +244,7 @@ void testPlausibleRejectsWhatPlayCannotProduce() {
   {  // Running with no lives left: the wedge the outcome check exists for.
     Game bad{};
     CHECK(start(bad, "PENCIL"));
-    const char* misses = "ZQWRTY";
+    const char* misses = "ZQWRTYUOABDF";
     for (int i = 0; i < kMaxWrong; ++i) guess(bad, misses[i]);
     bad.outcome = Outcome::Running;
     CHECK(!plausible(bad));
@@ -619,12 +619,12 @@ void testTheRecordCountsSettledGamesOnly() {
 }  // namespace
 
 int main() {
-  testSixLivesIsTheNumberTheGallowsHasStagesFor();
+  testTwelveLivesIsTheNumberTheGallowsHasStagesFor();
   testAFreshGameHidesEverythingAndHasEveryLife();
   testStartRefusesAWordTheRulesCannotPlay();
   testAHitRevealsEveryCopyOfTheLetter();
   testARepeatedGuessCostsNothingAndChangesNothing();
-  testSixWrongGuessesEndsItAndShowsTheWord();
+  testTwelveWrongGuessesEndsItAndShowsTheWord();
   testTheLastLetterWins();
   testAWinOnTheLastLifeIsAWin();
   testTheWrongLettersAreTheMissesInOrder();

@@ -282,7 +282,7 @@ leaving this page.
 | **Hex**          | Join your two edges before they join theirs. No captures, and no draws.      |
 | **Wordle**       | Six guesses for the day's word, with every past day in an archive.           |
 | **Tic Tac Toe**  | Against the device at two strengths, or two of you passing it across.        |
-| **Hangman**      | Six lives and a word, from your own lists on the card or the built-in one.   |
+| **Hangman**      | Twelve lives and a word, from your own lists on the card or the built-in one.|
 | **Game Boy**     | Your own .gb and .gbc dumps from `/Games/GB/`, saves beside them.            |
 | **Apple II**     | Apple II+ disk images from `/Games/Apple2/`, with your own ROMs.             |
 | **2048**         | Slide the tiles, merge the pairs, by swipe or by arrow.                      |

@@ -284,6 +284,14 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Hangman: twelve lives (2026-12-17)
+
+Six wrong guesses ended the game before a young player got going, so
+`hangman::kMaxWrong` is now 12. The figure gains six stages after the legs:
+two hands, two feet, then two eyes (`drawGallows` in
+`src/apps_local/hangman/HangmanScreens.cpp`). The how-to page, README and both
+test suites follow the constant.
+
 ### Artillery: hills, moving castles, powder barrels (2026-12-16)
 
 Every game rolls a new field: the castles stand at new spots near their edges

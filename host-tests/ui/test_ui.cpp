@@ -7198,7 +7198,7 @@ void testTheBoardShowsTheLivesTheWordAndTheMisses() {
   Rendered fresh;
   buildHm<hmui::BoardModel, hmui::buildBoard>(fresh, model);
   // The lives ride in the band's right label, so they cost no body space.
-  CHECK(fresh.target.drew("6 LEFT"));
+  CHECK(fresh.target.drew("12 LEFT"));
   CHECK(fresh.target.drew("EVERYDAY"));
 
   CHECK(hangman::guess(model.game, 'Z') == hangman::Guess::Miss);
@@ -7206,7 +7206,7 @@ void testTheBoardShowsTheLivesTheWordAndTheMisses() {
   CHECK(hangman::guess(model.game, 'P') == hangman::Guess::Hit);
   Rendered played;
   buildHm<hmui::BoardModel, hmui::buildBoard>(played, model);
-  CHECK(played.target.drew("4 LEFT"));
+  CHECK(played.target.drew("10 LEFT"));
   // The spent letters, alphabetical, and hits are not among them.
   CHECK(played.target.drew("QZ"));
   // The revealed letter is on its slot; the hidden ones are not spelled out.
@@ -7215,7 +7215,7 @@ void testTheBoardShowsTheLivesTheWordAndTheMisses() {
   CHECK(!played.interactions.overflowed());
 }
 
-// Six wrong guesses is a complete gallows, and the stage count comes from the
+// Twelve wrong guesses is a complete figure, and the stage count comes from the
 // rules' own constant. More ink at every stage, so no stage is a no-op: a
 // drawing that stopped growing at four would still look like it was working.
 void testTheGallowsGrowsWithEveryWrongGuess() {
@@ -7223,7 +7223,7 @@ void testTheGallowsGrowsWithEveryWrongGuess() {
   for (int wrong = 0; wrong <= hangman::kMaxWrong; ++wrong) {
     hmui::BoardModel model;
     CHECK(hangman::start(model.game, "PENCIL"));
-    const char* misses = "ZQWRTY";
+    const char* misses = "ZQWRTYUOABDF";
     for (int i = 0; i < wrong; ++i) CHECK(hangman::guess(model.game, misses[i]) == hangman::Guess::Miss);
     CHECK(static_cast<int>(model.game.wrong) == wrong);
     Rendered out;
@@ -7239,7 +7239,7 @@ void testTheGallowsGrowsWithEveryWrongGuess() {
 void testTheResultShowsTheWordWhicheverWayItWent() {
   hmui::ResultModel lost;
   CHECK(hangman::start(lost.game, "PENCIL"));
-  const char* misses = "ZQWRTY";
+  const char* misses = "ZQWRTYUOABDF";
   for (int i = 0; i < hangman::kMaxWrong; ++i) hangman::guess(lost.game, misses[i]);
   lost.outcome = lost.game.outcome;
   CHECK(lost.outcome == hangman::Outcome::Lost);

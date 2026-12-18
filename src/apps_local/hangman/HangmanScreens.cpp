@@ -74,10 +74,11 @@ int16_t playTop() { return static_cast<int16_t>(toybox::kChromeHeight + toybox::
 // area has a shape to read at zero wrong guesses instead of being blank until
 // you get something wrong.
 //
-// The six STAGES are the figure: head, body, two arms, two legs. Six parts for
-// six lives, and the count comes from hm::kMaxWrong rather than from a literal
-// here, so a seventh stage nobody can reach and a sixth that kills you a guess
-// early are both impossible rather than merely unlikely.
+// The twelve STAGES are the figure: head, body, two arms, two legs, then two
+// hands, two feet and two eyes. Twelve parts for twelve lives, and the count
+// comes from hm::kMaxWrong rather than from a literal here, so a stage nobody
+// can reach and a last one that ends the game a guess early are both impossible
+// rather than merely unlikely.
 constexpr int16_t kStroke = 6;
 
 void drawGallows(toybox::Screen& screen, const fui::Rect& area, const int wrong) {
@@ -138,6 +139,27 @@ void drawGallows(toybox::Screen& screen, const fui::Rect& area, const int wrong)
   if (wrong >= 6) {
     line(headCx, bodyBottom, static_cast<int16_t>(headCx + limb), static_cast<int16_t>(bodyBottom + limb));
   }
+  // Hands: a round blob at the end of each arm.
+  constexpr int16_t kHandR = 8;
+  const int16_t handY = static_cast<int16_t>(bodyTop + 18 + limb / 2);
+  if (wrong >= 7) toybox::disc(screen, static_cast<int16_t>(headCx - limb), handY, kHandR, fui::Color::Black);
+  if (wrong >= 8) toybox::disc(screen, static_cast<int16_t>(headCx + limb), handY, kHandR, fui::Color::Black);
+  // Feet: a short bar pointing outward from the end of each leg.
+  constexpr int16_t kFootLength = 18;
+  const int16_t footY = static_cast<int16_t>(bodyBottom + limb - kStroke / 2);
+  if (wrong >= 9) {
+    bar(static_cast<int16_t>(headCx - limb - kFootLength), footY, static_cast<int16_t>(kFootLength + kStroke / 2),
+        kStroke);
+  }
+  if (wrong >= 10) {
+    bar(static_cast<int16_t>(headCx + limb - kStroke / 2), footY, static_cast<int16_t>(kFootLength + kStroke / 2),
+        kStroke);
+  }
+  // Eyes last: two dots in the face.
+  constexpr int16_t kEyeR = 4;
+  const int16_t eyeY = static_cast<int16_t>(headCy - 4);
+  if (wrong >= 11) toybox::disc(screen, static_cast<int16_t>(headCx - 9), eyeY, kEyeR, fui::Color::Black);
+  if (wrong >= 12) toybox::disc(screen, static_cast<int16_t>(headCx + 9), eyeY, kEyeR, fui::Color::Black);
 }
 
 // The word as slots: a rule under each letter, with the revealed letters sitting
@@ -280,7 +302,7 @@ void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
   const fui::Rect area = screen.body();
   static const char* const kLines[] = {
       "TAP A LETTER. IF IT IS IN THE WORD IT FILLS IN EVERY PLACE IT APPEARS.",
-      "A LETTER THAT IS NOT IN THE WORD COSTS A LIFE. SIX WRONG AND THE GAME ENDS.",
+      "A LETTER THAT IS NOT IN THE WORD COSTS A LIFE. TWELVE WRONG AND THE GAME ENDS.",
   };
   fui::TextStyle body;
   body.font = toybox::kBodyFont;
@@ -290,7 +312,7 @@ void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
 
   // The real drawing at the real size, so the picture cannot teach a gallows
   // the game does not draw. Page 0 shows the frame with no mistakes on it;
-  // page 1 shows it complete, which is what six lives spent looks like.
+  // page 1 shows it complete, which is what twelve lives spent looks like.
   const fui::Rect gallows =
       fui::makeRect(static_cast<int16_t>(area.x + area.width / 6), static_cast<int16_t>(area.y + 150),
                     static_cast<int16_t>(area.width * 2 / 3), 240);

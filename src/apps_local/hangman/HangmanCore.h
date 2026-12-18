@@ -3,7 +3,7 @@
 // Hangman, the rules. Freestanding: no renderer, no Activity, no storage.
 //
 // A word, a set of letters already asked for, and a count of the wrong ones.
-// Six wrong guesses is a complete gallows and the end of the game, so the
+// Twelve wrong guesses is a complete figure and the end of the game, so the
 // drawing has exactly as many stages as the rules have lives and neither can
 // drift from the other: `kMaxWrong` is both numbers.
 //
@@ -16,11 +16,12 @@
 
 namespace hangman {
 
-// Six wrong guesses, which is a complete gallows: post, beam, rope, head, body,
-// legs. The drawing reads its stage count from here rather than keeping its own,
-// because a seventh stage nobody can reach and a sixth that kills you one guess
-// early are both silent.
-constexpr int kMaxWrong = 6;
+// Twelve wrong guesses, which is a complete figure: head, body, two arms, two
+// legs, two hands, two feet and two eyes. It was six (no hands, feet or eyes),
+// and a six-year-old's game was over before it got going. The drawing reads its
+// stage count from here rather than keeping its own, because a stage nobody can
+// reach and a last one that ends the game a guess early are both silent.
+constexpr int kMaxWrong = 12;
 
 // The longest word the blanks row can hold on a 480px panel. Words longer than
 // this are refused by the parser rather than drawn off the edge.
