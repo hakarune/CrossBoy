@@ -15,11 +15,18 @@
 //                       each), and `ot.bzv` says for each verse which block,
 //                       where in it, and how long (4, 4 and 2 bytes, or 4 for
 //                       zText4). The `b` is `c` or `v` for modules blocked by
-//                       chapter or by verse. Blocks are zlib streams.
+//                       chapter or by verse. Blocks are zlib streams
+//                       (CompressType=ZIP) or LZSS ones (CompressType=LZSS).
+//
+// A locked module's .conf has CipherKey=; once unlocked it holds the key, and
+// each block (or, in a RawText module, each verse) is enciphered with it.
 //
 // A chapter is read by looking up its verses, then reading (or inflating) only
 // as far into the file as the last of them, so even a module compressed a
-// whole book at a time never needs the book in memory.
+// whole book at a time never needs the book in memory. Each verse is handed
+// over as soon as it is complete and its markup dropped, so not even the
+// chapter's markup is held at once: Psalm 119 of a KJV with Strong's numbers is
+// 113 KB of markup and 14 KB of words.
 
 #include <cstddef>
 #include <cstdint>
@@ -40,14 +47,15 @@ struct Conf {
   std::string description;  // Description=
   std::string dataPath;     // DataPath=, without a leading "./"
   std::string driverName;   // ModDrv= as written, for the message when unsupported
-  std::string versification = "KJV";
-  std::string compress;  // CompressType=: ZIP, LZSS, BZIP2, XZ or empty
+  std::string versification;  // Versification=; empty is the KJV's
+  std::string compress;       // CompressType=: ZIP, LZSS, BZIP2, XZ or empty
   std::string language;  // Lang=
   Driver driver = Driver::Unsupported;
   Markup markup = Markup::Plain;
   Encoding encoding = Encoding::Latin1;
   char blockLetter = 'b';  // BlockType=BOOK, CHAPTER or VERSE
-  bool locked = false;     // CipherKey= present: a paid module needing its key
+  bool hasCipher = false;  // CipherKey= present: a locked module
+  std::string cipherKey;   // its key, empty until it is unlocked
 };
 
 // Reads a .conf file's text. Returns false if it has no [Section] name.
@@ -64,23 +72,30 @@ class BibleIo {
   // Reads up to `length` bytes at `offset` of `path`. Returns the number read,
   // or -1 if the file cannot be opened.
   virtual int readAt(const char* path, uint32_t offset, uint8_t* out, uint32_t length) = 0;
-  // Inflates the zlib stream of `length` bytes at `offset` of `path`, handing
-  // the output to `sink` a piece at a time; stops when `sink` returns false.
-  // Returns false if the file cannot be read or the stream is corrupt.
+  // Inflates one zlib stream. Its bytes come from `fill`, a piece at a time
+  // (a return of 0 is the end of them); the output goes to `sink` a piece at a
+  // time, and inflating stops when `sink` returns false. Returns false if the
+  // stream is corrupt.
+  using Fill = size_t (*)(void* context, const uint8_t** data);
   using Sink = bool (*)(void* context, const uint8_t* data, size_t size);
-  virtual bool inflate(const char* path, uint32_t offset, uint32_t length, Sink sink, void* context) = 0;
+  virtual bool inflate(Fill fill, void* fillContext, Sink sink, void* sinkContext) = 0;
 };
 
-// One chapter, as raw verse text straight from the module (markup and all).
-struct RawChapter {
-  // Index 0 is the chapter's heading entry, 1..n the verses.
-  std::vector<std::string> entries;
-};
+// The versification a module is numbered by, or nullptr if it is one this
+// reader does not know.
+const Canon* canonOf(const Conf& conf);
 
 enum class LoadError : uint8_t { None, Unsupported, NoChapter, Missing, Corrupt };
 
-// Reads chapter `chapter` of `book` from the module whose data folder is
-// `folder` (ending in '/'). Verses the module leaves out come back empty.
-LoadError loadChapter(BibleIo& io, const Conf& conf, const std::string& folder, int book, int chapter, RawChapter& out);
+// Called for each entry of the chapter as soon as it is complete: 0 is the
+// chapter's heading entry, 1..n the verses. Not in order: a chapter that spans
+// two blocks comes as the blocks do. `raw` is the module's text, markup and
+// all; the callee may take it. Entries the module leaves out are not called.
+using EntryFn = void (*)(void* context, int entry, std::string& raw);
+
+// Reads chapter `chapter` of `book` (a catalogue number) from the module whose
+// data folder is `folder` (ending in '/').
+LoadError loadChapter(BibleIo& io, const Conf& conf, const std::string& folder, int book, int chapter,
+                      EntryFn entry, void* context);
 
 }  // namespace bible

@@ -1,14 +1,19 @@
 #pragma once
 
-// FORK CHANGE (CrossRetro): the shape of the Bible the reader navigates: 66
-// books, their chapters, and the verses in each chapter, in the KJV
-// versification most English SWORD modules use.
+// FORK CHANGE (CrossRetro): the shape of the Bible the reader navigates: its
+// books, their chapters, and the verses in each chapter.
 //
-// A SWORD module stores its verses as one flat list per testament. Where a
-// verse sits in that list is worked out from this table, which is why it has
-// to be exact: one wrong count would shift every verse after it. The table was
-// checked against the published totals (929 and 260 chapters, 23,145 and 7,957
-// verses).
+// SWORD modules are numbered by one of eighteen versifications (KJV, NRSV,
+// Vulg, Synodal and so on). They differ in which books there are, in what
+// order, and in how many verses some chapters have. A module stores its verses
+// as one flat list per testament, and where a verse sits in that list is
+// worked out from its versification's table, which is why the tables have to
+// be exact: one wrong count would shift every verse after it.
+//
+// Books are known by their number in kBooks, a catalogue of every book any
+// versification has: the 66 of the KJV first, in its order, then the others.
+// A Place is in catalogue numbers, so switching to a Bible with another
+// versification opens the same book, chapter and verse.
 //
 // Freestanding: no renderer, no storage.
 
@@ -16,9 +21,11 @@
 
 namespace bible {
 
-constexpr int kBookCount = 66;
-constexpr int kOldTestamentBooks = 39;
-constexpr int kChapters = 1189;
+// The 66 books of the KJV are catalogue numbers 0..65 in their usual order;
+// 66 and up are the books only some versifications have.
+constexpr int kStandardBooks = 66;
+constexpr int kStandardOldTestament = 39;
+constexpr int kCatalogBooks = 90;
 
 struct Book {
   // The OSIS name SWORD uses, such as "1Sam".
@@ -27,19 +34,55 @@ struct Book {
   const char* name;
   // A tile label of at most six characters: "1 SAM".
   const char* label;
-  uint8_t chapters;
-  // Where this book's first chapter is in the table of verse counts.
-  uint16_t firstChapter;
 };
 
-extern const Book kBooks[kBookCount];
+extern const Book kBooks[kCatalogBooks];
 
-// 0 for the Old Testament, 1 for the New.
-constexpr int testamentOf(const int book) { return book < kOldTestamentBooks ? 0 : 1; }
+// The catalogue number of the book with this OSIS name, or -1.
+int findBook(const char* osis);
 
-// Verses in `chapter` (from 1) of `book` (from 0), or 0 if there is no such
-// chapter.
-uint8_t versesIn(int book, int chapter);
+struct Shape {
+  uint16_t first;  // where its verse counts start in the pool
+  uint8_t chapters;
+};
+
+struct CanonBook {
+  uint8_t book;    // catalogue number
+  uint16_t shape;  // its chapters and verses
+};
+
+struct Canon {
+  const char* name;  // as a .conf's Versification= writes it
+  uint8_t oldTestament;
+  uint8_t newTestament;
+  const CanonBook* books;  // the Old Testament's, then the New's
+};
+
+constexpr int kCanonCount = 18;
+extern const Canon kCanons[kCanonCount];
+
+// The KJV versification, SWORD's default.
+inline const Canon& kjv() { return kCanons[0]; }
+
+// The versification a .conf names (any case), the KJV's for an empty name, or
+// nullptr for one this table does not know.
+const Canon* findCanon(const char* versification);
+
+inline int bookCount(const Canon& canon) { return canon.oldTestament + canon.newTestament; }
+
+// Where a catalogue book is in this versification's list, or -1 if it has no
+// such book.
+int positionOf(const Canon& canon, int book);
+inline bool hasBook(const Canon& canon, const int book) { return positionOf(canon, book) >= 0; }
+
+// 0 for the Old Testament, 1 for the New; -1 for a book it does not have.
+int testamentOf(const Canon& canon, int book);
+
+// Chapters in a book, or 0 if the versification does not have it.
+int chaptersIn(const Canon& canon, int book);
+
+// Verses in `chapter` (from 1) of `book`, or 0 if there is no such chapter.
+int versesIn(const Canon& canon, int book, int chapter);
 
 // Where verse `verse` of `chapter` of `book` is in its testament's index.
 //
@@ -47,24 +90,30 @@ uint8_t versesIn(int book, int chapter);
 // then each book has an introduction entry, and each chapter a heading entry
 // before its verses. So Genesis 1:1, and Matthew 1:1, are entry 4. Verse 0 is
 // the chapter's heading entry and chapter 0 the book's introduction.
-uint32_t indexOf(int book, int chapter, int verse);
+uint32_t indexOf(const Canon& canon, int book, int chapter, int verse);
 
-// The book with this OSIS name, or -1.
-int findBook(const char* osis);
+// The number of entries in a testament's index: what its .bzv or .vss file
+// holds, an entry per verse, chapter, book and the two headings.
+uint32_t entriesIn(const Canon& canon, int testament);
 
-// A place in the Bible. Kept as numbers, so switching to another Bible opens
-// the same place.
+// A place in the Bible, in catalogue numbers.
 struct Place {
   uint8_t book = 42;  // John
   uint8_t chapter = 3;
   uint8_t verse = 16;
 };
 
-bool valid(const Place& place);
+bool valid(const Canon& canon, const Place& place);
 
-// The next and the previous chapter, across book boundaries. Return false at
-// Revelation 22 and Genesis 1.
-bool nextChapter(Place& place);
-bool previousChapter(Place& place);
+// The nearest place this versification has: the same book, chapter and verse
+// where it can, else the last chapter or verse there is, else the first
+// chapter of the book's testament (or of the Bible). Returns false if it had
+// to move.
+bool nearest(const Canon& canon, Place& place);
+
+// The next and the previous chapter, across book boundaries, in this
+// versification's order. Return false at its last and first chapter.
+bool nextChapter(const Canon& canon, Place& place);
+bool previousChapter(const Canon& canon, Place& place);
 
 }  // namespace bible

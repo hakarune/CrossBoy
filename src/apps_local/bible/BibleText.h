@@ -42,7 +42,22 @@ struct ChapterDoc {
   int versesWithText = 0;
 };
 
-ChapterDoc layoutChapter(const RawChapter& raw, Markup markup, Encoding encoding);
+// Gathers a chapter as loadChapter hands it over, a verse at a time, each
+// reduced to plain words as it comes so its markup is never kept.
+//
+//   ChapterWords words(count, conf.markup, conf.encoding);
+//   loadChapter(io, conf, folder, book, chapter, &ChapterWords::add, &words);
+struct ChapterWords {
+  ChapterWords(int verses, Markup markup, Encoding encoding)
+      : entries(static_cast<size_t>(verses) + 1), markup(markup), encoding(encoding) {}
+  // Index 0 is the chapter's heading entry, 1..n the verses.
+  std::vector<VerseText> entries;
+  Markup markup;
+  Encoding encoding;
+  static void add(void* context, int entry, std::string& raw);
+};
+
+ChapterDoc layoutChapter(const ChapterWords& words);
 
 // Latin-1 (cp1252 for 0x80-0x9F) to UTF-8.
 std::string latin1ToUtf8(const std::string& in);

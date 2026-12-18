@@ -171,7 +171,12 @@ bool validUtf8(const std::string& in) {
 }
 
 VerseText plainVerse(const std::string& raw, const Markup markup, const Encoding encoding) {
-  const std::string source = encoding == Encoding::Utf8 && validUtf8(raw) ? raw : latin1ToUtf8(raw);
+  // Converted only when it has to be: a verse's markup can be 40 KB, and a
+  // copy of it is memory the X4 does not have to spare.
+  const bool asIs = encoding == Encoding::Utf8 && validUtf8(raw);
+  std::string converted;
+  if (!asIs) converted = latin1ToUtf8(raw);
+  const std::string& source = asIs ? raw : converted;
   VerseText result;
   if (markup == Markup::Plain) {
     result.text = tidy(source);
@@ -242,18 +247,24 @@ VerseText plainVerse(const std::string& raw, const Markup markup, const Encoding
   return result;
 }
 
-ChapterDoc layoutChapter(const RawChapter& raw, const Markup markup, const Encoding encoding) {
+void ChapterWords::add(void* context, const int entry, std::string& raw) {
+  auto* words = static_cast<ChapterWords*>(context);
+  if (entry < 0 || static_cast<size_t>(entry) >= words->entries.size()) return;
+  words->entries[static_cast<size_t>(entry)] = plainVerse(raw, words->markup, words->encoding);
+}
+
+ChapterDoc layoutChapter(const ChapterWords& words) {
   ChapterDoc doc;
-  const size_t count = raw.entries.size();
+  const size_t count = words.entries.size();
   doc.verseStart.assign(count == 0 ? 1 : count, 0);
   if (count == 0) return doc;
   // The chapter's own heading entry, if the module has one.
-  const VerseText top = plainVerse(raw.entries[0], markup, encoding);
+  const VerseText& top = words.entries[0];
   std::string title = top.heading;
   if (!top.text.empty()) title += (title.empty() ? "" : " ") + top.text;
   if (!title.empty()) doc.text += title + "\n";
   for (size_t v = 1; v < count; ++v) {
-    const VerseText verse = plainVerse(raw.entries[v], markup, encoding);
+    const VerseText& verse = words.entries[v];
     if (!verse.heading.empty()) {
       if (!doc.text.empty()) doc.text += "\n";
       doc.text += verse.heading + "\n";
