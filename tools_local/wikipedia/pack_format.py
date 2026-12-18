@@ -10,8 +10,9 @@ everything, so a test can round-trip a build. The device reader
 
 zstd is the command-line tool (1.5.7 here) driven through subprocess:
 training with `zstd --train`, frames with `zstd -19 -D dict`, which keeps
-zstd's content checksum on so a corrupt frame fails to decode. No Python
-package is needed.
+zstd's content checksum on so a corrupt frame fails to decode. Where the
+tool is not installed, Python 3.14's standard-library compression.zstd does
+the same work. No Python package is needed.
 
     python3 tools_local/wikipedia/pack_format.py info <dir>
     python3 tools_local/wikipedia/pack_format.py verify <dir>
@@ -153,94 +154,168 @@ def decode_block(buf):
 
 
 # --- zstd --------------------------------------------------------------------
+# The zstd CLI is preferred where it exists. Python 3.14 also carries zstd in
+# the standard library (compression.zstd), so a machine with no zstd on PATH
+# can still train the dictionary and read and write the pack's frames.
+def stdlib_zstd():
+    try:
+        from compression import zstd
+    except ImportError:
+        return None
+    return zstd
+
+
 def zstd_bin():
     z = shutil.which("zstd")
     if not z:
-        raise PackError("zstd is not on PATH")
+        raise PackError("zstd is not on PATH (or use Python 3.14+ for built-in zstd)")
     return z
+
+
+def stdlib_dict(zstd, dict_path):
+    with open(dict_path, "rb") as f:
+        return zstd.ZstdDict(f.read())
 
 
 def train_dictionary(samples, out_path, dict_bytes=DICT_BYTES):
     """samples: iterable of bytes (article records). Writes out_path."""
-    with tempfile.TemporaryDirectory(prefix="wkdict-") as d:
-        n = 0
-        for i, s in enumerate(samples):
-            with open(os.path.join(d, f"{i:08d}"), "wb") as f:
-                f.write(s)
-            n += 1
-        if n < 8:
-            raise PackError(f"{n} training samples; zstd needs more")
-        r = subprocess.run(
-            [
-                zstd_bin(),
-                "--train",
-                "-r",
-                d,
-                f"--maxdict={dict_bytes}",
-                "-o",
-                out_path,
-                "-q",
-                "-f",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if r.returncode != 0:
-            raise PackError(f"zstd --train failed: {r.stderr.strip()}")
+    cli = shutil.which("zstd")
+    if cli:
+        with tempfile.TemporaryDirectory(prefix="wkdict-") as d:
+            n = 0
+            for i, s in enumerate(samples):
+                with open(os.path.join(d, f"{i:08d}"), "wb") as f:
+                    f.write(s)
+                n += 1
+            if n < 8:
+                raise PackError(f"{n} training samples; zstd needs more")
+            r = subprocess.run(
+                [
+                    cli,
+                    "--train",
+                    "-r",
+                    d,
+                    f"--maxdict={dict_bytes}",
+                    "-o",
+                    out_path,
+                    "-q",
+                    "-f",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode != 0:
+                raise PackError(f"zstd --train failed: {r.stderr.strip()}")
+        return os.path.getsize(out_path)
+
+    zstd = stdlib_zstd()
+    if zstd is None:
+        raise PackError("zstd is not on PATH; use Python 3.14+ or install zstd")
+    count = 0
+
+    def counted():
+        nonlocal count
+        for s in samples:
+            count += 1
+            yield s
+
+    try:
+        dictionary = zstd.train_dict(counted(), dict_bytes)
+    except zstd.ZstdError as e:
+        if count < 8:
+            raise PackError(f"{count} training samples; zstd needs more") from e
+        raise PackError(f"zstd --train failed: {e}") from e
+    if count < 8:
+        raise PackError(f"{count} training samples; zstd needs more")
+    with open(out_path, "wb") as f:
+        f.write(dictionary.dict_content)
     return os.path.getsize(out_path)
 
 
 def compress_frames(raw_blocks, dict_path, level=ZSTD_LEVEL, workers=None):
     """One zstd frame per raw block, in order, compressed with the
-    dictionary. Batched through the CLI: each worker gets a directory of
-    inputs and one zstd process, which is 50x faster than a process per
-    frame."""
+    dictionary. With the CLI each worker gets a directory of inputs and one
+    zstd process, which is 50x faster than a process per frame; without it
+    the standard library compressors run on a thread pool instead."""
     if not raw_blocks:
         return []
     workers = workers or max(1, min(8, os.cpu_count() or 1))
-    with tempfile.TemporaryDirectory(prefix="wkblk-") as d:
-        paths = []
-        for i, raw in enumerate(raw_blocks):
-            p = os.path.join(d, f"{i:08d}.raw")
-            with open(p, "wb") as f:
-                f.write(raw)
-            paths.append(p)
-        chunks = [paths[i::workers] for i in range(workers)]
-        chunks = [c for c in chunks if c]
+    cli = shutil.which("zstd")
+    if cli:
+        with tempfile.TemporaryDirectory(prefix="wkblk-") as d:
+            paths = []
+            for i, raw in enumerate(raw_blocks):
+                p = os.path.join(d, f"{i:08d}.raw")
+                with open(p, "wb") as f:
+                    f.write(raw)
+                paths.append(p)
+            chunks = [paths[i::workers] for i in range(workers)]
+            chunks = [c for c in chunks if c]
 
-        def run(chunk):
-            r = subprocess.run(
-                [zstd_bin(), f"-{level}", "-D", dict_path, "-q", "-f"] + chunk,
-                capture_output=True,
-                text=True,
-            )
-            if r.returncode != 0:
-                raise PackError(f"zstd failed: {r.stderr.strip()}")
+            def run(chunk):
+                r = subprocess.run(
+                    [cli, f"-{level}", "-D", dict_path, "-q", "-f"] + chunk,
+                    capture_output=True,
+                    text=True,
+                )
+                if r.returncode != 0:
+                    raise PackError(f"zstd failed: {r.stderr.strip()}")
 
-        with ThreadPoolExecutor(max_workers=len(chunks)) as ex:
-            list(ex.map(run, chunks))
-        out = []
-        for p in paths:
-            with open(p + ".zst", "rb") as f:
-                out.append(f.read())
-    return out
+            with ThreadPoolExecutor(max_workers=len(chunks)) as ex:
+                list(ex.map(run, chunks))
+            out = []
+            for p in paths:
+                with open(p + ".zst", "rb") as f:
+                    out.append(f.read())
+        return out
+
+    zstd = stdlib_zstd()
+    if zstd is None:
+        raise PackError("zstd is not on PATH; use Python 3.14+ or install zstd")
+    dictionary = stdlib_dict(zstd, dict_path)
+    options = {
+        zstd.CompressionParameter.compression_level: level,
+        zstd.CompressionParameter.checksum_flag: 1,
+        zstd.CompressionParameter.content_size_flag: 1,
+    }
+
+    def compress(raw):
+        c = zstd.ZstdCompressor(options=options, zstd_dict=dictionary)
+        c.set_pledged_input_size(len(raw))
+        return c.compress(raw) + c.flush()
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        return list(ex.map(compress, raw_blocks))
 
 
 def decompress_frame(frame, dict_path, usize=None):
-    r = subprocess.run(
-        [zstd_bin(), "-d", "-D", dict_path, "-q", "-c"],
-        input=frame,
-        capture_output=True,
-    )
-    if r.returncode != 0:
-        raise PackError(
-            f"frame does not decode: {r.stderr.decode(errors='replace').strip()}"
+    cli = shutil.which("zstd")
+    if cli:
+        r = subprocess.run(
+            [cli, "-d", "-D", dict_path, "-q", "-c"],
+            input=frame,
+            capture_output=True,
         )
-    if usize is not None and len(r.stdout) != usize:
+        if r.returncode != 0:
+            raise PackError(
+                f"frame does not decode: {r.stderr.decode(errors='replace').strip()}"
+            )
+        raw = r.stdout
+    else:
+        zstd = stdlib_zstd()
+        if zstd is None:
+            raise PackError("zstd is not on PATH; use Python 3.14+ or install zstd")
+        try:
+            raw = zstd.ZstdDecompressor(
+                zstd_dict=stdlib_dict(zstd, dict_path)
+            ).decompress(frame)
+        except zstd.ZstdError as e:
+            raise PackError(f"frame does not decode: {e}") from e
+    if usize is not None and len(raw) != usize:
         raise PackError(
-            f"frame decoded to {len(r.stdout)} bytes, directory says {usize}"
+            f"frame decoded to {len(raw)} bytes, directory says {usize}"
         )
-    return r.stdout
+    return raw
 
 
 def sha256_file(path):
