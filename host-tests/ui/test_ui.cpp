@@ -3028,9 +3028,10 @@ void testBattleshipStartMenu() {
   // saved game there is nothing to continue, so the first row is NEW GAME.
   bshipui::StartModel fresh;
   fresh.played = 0;
-  CHECK(bshipui::startRows(fresh) == 2);
+  CHECK(bshipui::startRows(fresh) == 3);
   CHECK(bshipui::startRowAt(fresh, 0) == bshipui::StartRow::NewGame);
-  CHECK(bshipui::startRowAt(fresh, 1) == bshipui::StartRow::PlayNearby);
+  CHECK(bshipui::startRowAt(fresh, 1) == bshipui::StartRow::Level);
+  CHECK(bshipui::startRowAt(fresh, 2) == bshipui::StartRow::PlayNearby);
   // Out of range clamps rather than reading past the end.
   CHECK(bshipui::startRowAt(fresh, 9) == bshipui::StartRow::PlayNearby);
   CHECK(bshipui::startRowAt(fresh, -1) == bshipui::StartRow::NewGame);
@@ -3040,11 +3041,24 @@ void testBattleshipStartMenu() {
   saved.played = 12;
   saved.won = 7;
   saved.streak = 3;
-  CHECK(bshipui::startRows(saved) == 3);
+  saved.level = "EASY";
+  CHECK(bshipui::startRows(saved) == 4);
   CHECK(bshipui::startRowAt(saved, 0) == bshipui::StartRow::Continue);
 
   Rendered out;
   buildBattleshipStart(out, saved);
+  // The computer's strength is on the menu, with its value beside it, and
+  // tapping it reaches the LEVEL row.
+  CHECK(out.target.drew("LEVEL"));
+  CHECK(out.target.drew("EASY"));
+  const FakeTarget::TextRun* levelRow = out.target.find("LEVEL");
+  CHECK(levelRow != nullptr);
+  if (levelRow != nullptr) {
+    const fui::ActionEvent event =
+        out.tap(levelRow->rect.x + levelRow->rect.width / 2, levelRow->rect.y + levelRow->rect.height / 2);
+    CHECK(event.action == bshipui::ActionStartRow);
+    CHECK(bshipui::startRowAt(saved, event.value) == bshipui::StartRow::Level);
+  }
   CHECK(out.target.drew("BATTLESHIP"));
   CHECK(out.target.drew("CONTINUE"));
   // No receipt beside the word: how the game stands is drawn in the slot this

@@ -26,6 +26,9 @@ constexpr int kMissRing = 3;
 
 constexpr char kSavePath[] = "/.crosspoint/bship.sav";
 constexpr char kStatsPath[] = "/.crosspoint/bship.cfg";
+// FORK CHANGE (CrossRetro): the computer's strength, in a file of its own like
+// Connect Four's, so the record's format is untouched.
+constexpr char kLevelPath[] = "/.crosspoint/bship.lvl";
 constexpr int kSaveVersion = 1;
 
 char hexDigit(const int value) { return static_cast<char>(value < 10 ? '0' + value : 'A' + value - 10); }
@@ -53,6 +56,7 @@ void BattleshipActivity::onEnter() {
   // would be noticed by the second session.
   seed = toybox::seed();
   loadStats();
+  loadLevel();
   hasSavedGame = loadGame();
   goToMenu();
 }
@@ -395,6 +399,7 @@ bshipui::StartModel BattleshipActivity::startModel() const {
   model.won = won;
   model.streak = streak;
   model.selected = startIndex;
+  model.level = bship::levelLabel(level);
   return model;
 }
 
@@ -556,6 +561,10 @@ void BattleshipActivity::activateStartRow(const bshipui::StartRow row) {
     case bshipui::StartRow::NewGame:
       startNewGame();
       return;
+    case bshipui::StartRow::Level:
+      level = static_cast<bship::Level>((static_cast<int>(level) + 1) % static_cast<int>(bship::Level::Count_));
+      saveLevel();
+      break;
     case bshipui::StartRow::PlayNearby:
       // An action, taken now and remembered nowhere. Leaving multiplayer puts
       // the single-player game back exactly as it was.
@@ -872,7 +881,7 @@ void BattleshipActivity::fireAtAimed() {
 
 void BattleshipActivity::playComputerShot() {
   computerThinking = false;
-  const int cell = bship::chooseShot(game.side[mySide], seed);
+  const int cell = bship::chooseShot(game.side[mySide], seed, level);
   if (cell < 0 || !bship::fire(game, cell)) {
     LOG_ERR("BSHIP", "the gunner had nowhere left to shoot");
     return;
@@ -1160,6 +1169,19 @@ void BattleshipActivity::saveStats() const {
   char line[kLineChars];
   std::snprintf(line, sizeof(line), "%d %d %d %d\n", kSaveVersion, played, won, streak);
   Storage.writeFile(kStatsPath, String(line));
+}
+
+void BattleshipActivity::saveLevel() const {
+  const char line[3] = {static_cast<char>('0' + static_cast<int>(level)), '\n', '\0'};
+  Storage.writeFile(kLevelPath, String(line));
+}
+
+void BattleshipActivity::loadLevel() {
+  if (!Storage.exists(kLevelPath)) return;
+  char buffer[8] = {};
+  if (Storage.readFileToBuffer(kLevelPath, buffer, sizeof(buffer)) == 0) return;
+  const int value = buffer[0] - '0';
+  if (value >= 0 && value < static_cast<int>(bship::Level::Count_)) level = static_cast<bship::Level>(value);
 }
 
 void BattleshipActivity::loadStats() {

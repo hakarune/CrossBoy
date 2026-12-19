@@ -27,7 +27,8 @@ enum : fui::ActionId {
 
 // The front door. Battleship opens here rather than on a board, so that "tap
 // where it says multiplayer" is literally true.
-enum class StartRow : uint8_t { Continue, NewGame, PlayNearby, Count };
+// FORK CHANGE (CrossRetro): LEVEL, the computer's strength, steps on each tap.
+enum class StartRow : uint8_t { Continue, NewGame, Level, PlayNearby, Count };
 
 struct StartModel {
   // No game to continue means no CONTINUE row, rather than one that does
@@ -37,6 +38,8 @@ struct StartModel {
   int won = 0;
   int streak = 0;
   int selected = 0;
+  // Shown beside LEVEL: EASY, NORMAL or HARD.
+  const char* level = "NORMAL";
 };
 
 int startRows(const StartModel& model);

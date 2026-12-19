@@ -280,14 +280,28 @@ int lastShotSank(const Game& game) {
   return sunk(target, ship) ? ship : -1;
 }
 
-int chooseShot(const Side& target, uint32_t& seed) {
+const char* levelLabel(const Level level) {
+  switch (level) {
+    case Level::Easy:
+      return "EASY";
+    case Level::Hard:
+      return "HARD";
+    default:
+      return "NORMAL";
+  }
+}
+
+int chooseShot(const Side& target, uint32_t& seed, const Level level) {
   int candidates[kCells];
   int count = 0;
 
+  // EASY follows up a hit only one shot in eight, and otherwise shoots anywhere.
+  const bool followUp = level != Level::Easy || (nextRandom(seed) & 7u) == 0;
+
   // Finish a ship you have already found, before looking for another one.
   // A run of two or more hits gives a direction, and the rest of that ship can
-  // only be off one of its two ends.
-  for (int cell = 0; cell < kCells && count < kCells; ++cell) {
+  // only be off one of its two ends. EASY does not reason about lines at all.
+  for (int cell = 0; level != Level::Easy && cell < kCells && count < kCells; ++cell) {
     if (!unresolvedHit(target, cell)) continue;
     for (int axis = 0; axis < 2; ++axis) {
       const int deltaRow = axis == 0 ? 0 : 1;
@@ -302,7 +316,7 @@ int chooseShot(const Side& target, uint32_t& seed) {
   }
 
   // A lone hit: no direction yet, so try its four neighbours.
-  if (count == 0) {
+  if (count == 0 && followUp) {
     for (int cell = 0; cell < kCells && count < kCells; ++cell) {
       if (!unresolvedHit(target, cell)) continue;
       for (int dir = 0; dir < 4; ++dir) {
@@ -320,7 +334,7 @@ int chooseShot(const Side& target, uint32_t& seed) {
   // Lth cell cannot miss it. That is half the board while the destroyer is
   // alive and a third of it once it is sunk, which is most of the difference
   // between this gunner and one that shoots at random.
-  if (count == 0) {
+  if (count == 0 && level == Level::Hard) {
     const int stride = smallestAfloat(target);
     for (int cell = 0; cell < kCells; ++cell) {
       if (shotAt(target, cell)) continue;

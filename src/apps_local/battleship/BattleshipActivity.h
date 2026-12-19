@@ -174,6 +174,8 @@ class BattleshipActivity final : public linkplay::LinkActivity {
   bool loadGame();
   void saveStats() const;
   void loadStats();
+  void saveLevel() const;
+  void loadLevel();
 
   bship::Game game;
   // Your fleet while you are still arranging it, before it is handed to the
@@ -220,6 +222,8 @@ class BattleshipActivity final : public linkplay::LinkActivity {
   int played = 0;
   int won = 0;
   int streak = 0;
+  // FORK CHANGE (CrossRetro): the computer's strength. NORMAL until changed.
+  bship::Level level = bship::Level::Normal;
 
   // ~2KB: the radio's receive ring plus the session. A member rather than a
   // local because it lives for the whole activity, and activities are

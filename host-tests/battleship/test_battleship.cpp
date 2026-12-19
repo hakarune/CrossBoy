@@ -492,6 +492,47 @@ void testGunnerAlwaysFinishes() {
   CHECK(worst <= kCells);
 }
 
+// FORK CHANGE (CrossRetro): the three levels. Each must finish every fleet
+// without repeating a shot, and they must be really different strengths:
+// shots needed to sink a whole fleet, on average, rising from HARD to EASY.
+double averageShots(const Level level, uint32_t seed, const int trials) {
+  int total = 0;
+  for (int trial = 0; trial < trials; ++trial) {
+    Side side;
+    randomFleet(side.fleet, seed);
+    side.placed = 1;
+    int shots = 0;
+    while (!defeated(side) && shots <= kCells) {
+      const int cell = chooseShot(side, seed, level);
+      CHECK(cell >= 0 && cell < kCells);
+      if (cell < 0 || cell >= kCells) break;
+      CHECK(!shotAt(side, cell));
+      markShot(side, cell);
+      ++shots;
+    }
+    CHECK(defeated(side));
+    total += shots;
+  }
+  return static_cast<double>(total) / trials;
+}
+
+void testLevelsAreDifferentStrengths() {
+  const double easy = averageShots(Level::Easy, 777, 3000);
+  const double normal = averageShots(Level::Normal, 777, 3000);
+  const double hard = averageShots(Level::Hard, 777, 3000);
+  std::printf("  levels: easy %.1f, normal %.1f, hard %.1f shots to sink a fleet\n", easy, normal, hard);
+  // HARD is the gunner the test above bounds. NORMAL is plain hunt-and-target
+  // (about 65 published). EASY must sit well above NORMAL, close to the 96 of
+  // pure random fire, so a child who follows up their own hits wins most games.
+  CHECK(hard < 56.0);
+  CHECK(normal > hard + 5.0);
+  CHECK(normal < 72.0);
+  CHECK(easy > normal + 12.0);
+  CHECK(std::strcmp(levelLabel(Level::Easy), "EASY") == 0);
+  CHECK(std::strcmp(levelLabel(Level::Normal), "NORMAL") == 0);
+  CHECK(std::strcmp(levelLabel(Level::Hard), "HARD") == 0);
+}
+
 // Two gunners playing each other to the end, which is also the shape a match
 // takes. Exercises fire() and the derived winner rather than the AI.
 void testTwoGunnersPlayAWholeGame() {
@@ -608,6 +649,7 @@ int main() {
   testHitsAndSinking();
   testWinningStopsTheGame();
   testGunnerAlwaysFinishes();
+  testLevelsAreDifferentStrengths();
   testTwoGunnersPlayAWholeGame();
   testGunnerFinishesWhatItStarts();
   testStateFitsOnePacket();

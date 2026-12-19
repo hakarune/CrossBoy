@@ -284,6 +284,17 @@ Z-machine runs, restart from source, Quetzal restore including CMem, checksum
 verification and the Quest streaming index parsers. All four X4 envs and
 `x4pro` build; none has been run on hardware.
 
+### Battleship gets a level (2026-12-18)
+
+Battleship's computer had one strength, and it was hard to beat: it finishes
+every ship it hits and searches on a lattice that halves the board. The menu
+now has a LEVEL row that steps through EASY, NORMAL and HARD, remembered in
+`/.crosspoint/bship.lvl`. EASY shoots at random and follows up a hit only one
+shot in eight, so it needs about 87 shots to sink a fleet; NORMAL finishes the
+ships it finds but searches at random (about 59); HARD is the old gunner
+(about 51). NORMAL is the default. `host-tests/battleship` measures all three
+over 3,000 fleets each and fails if they stop being different strengths.
+
 ### Labels clear the back arrow; the screen tests run on every push (2026-12-18)
 
 Since every header gained its back arrow, a few screens still drew into the

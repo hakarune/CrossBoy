@@ -40,6 +40,8 @@ const char* startRowLabel(const StartRow row) {
       return "CONTINUE";
     case StartRow::NewGame:
       return "NEW GAME";
+    case StartRow::Level:
+      return "LEVEL";
     case StartRow::PlayNearby:
       // The same words chess uses, and for the same reason: "tap where it says
       // multiplayer" only works if something says it, and NEARBY is what it is.
@@ -73,6 +75,7 @@ fui::Rect buildStartMenu(toybox::Screen& screen, const StartModel& model) {
     // No value on CONTINUE. "14 SHOTS, 2 SUNK" beside the word was a label
     // wearing a receipt; the artwork above says how the game stands, in marks.
     rows[i].actionValue = static_cast<int16_t>(i);
+    if (row == StartRow::Level) rows[i].value = model.level;
   }
 
   fui::ListProps list;

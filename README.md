@@ -296,7 +296,7 @@ On the X4 the Game Boy and Apple II are left out.
 |                  |                                                                              | From |
 | ---------------- | ---------------------------------------------------------------------------- | --- |
 | **Chess**        | A full engine on the device, or a board between two of them.                 | CrossPlay |
-| **Battleship**   | Lay out a fleet, then hunt someone else's.                                   | CrossPlay |
+| **Battleship**   | Lay out a fleet, then hunt someone else's. The computer plays at three levels; EASY is one a young child can beat. | CrossPlay |
 | **Connections**  | The daily word grid, with an archive of past boards.                         | CrossPlay |
 | **Solitaire**    | Klondike, turned sideways because that is the shape of a tableau.            | CrossPlay |
 | **Hearts**       | Duck the tricks. Every heart costs one and the queen of spades costs 13.     | CrossPlay |

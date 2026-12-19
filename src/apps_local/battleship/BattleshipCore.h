@@ -161,6 +161,21 @@ int lastShotSank(const Game& game);
 // cruiser" and usually deduces which run of hits that was; the gunner reads it
 // off the fleet. That is a real advantage in the ambiguous cases and it is the
 // only one it has.
-int chooseShot(const Side& target, uint32_t& seed);
+//
+// FORK CHANGE (CrossRetro): three strengths, because the one above is hard to
+// beat for a young player.
+//   EASY   shoots at random, and after a hit tries a neighbour only one shot
+//          in eight, so it usually wanders off a ship it has found (about 87
+//          shots to sink a fleet, against 59 for NORMAL and 51 for HARD).
+//   NORMAL finishes every ship it hits, but searches the board at random.
+//   HARD   is the gunner described above, lattice and all.
+// The level is read on every shot and nothing else is stored, so the gunner
+// stays stateless and a level changed between games applies to a continued
+// game too.
+enum class Level : uint8_t { Easy = 0, Normal, Hard, Count_ };
+
+const char* levelLabel(Level level);
+
+int chooseShot(const Side& target, uint32_t& seed, Level level = Level::Hard);
 
 }  // namespace bship
